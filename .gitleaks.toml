@@ -3,7 +3,9 @@
 useDefault = true
 
 [allowlist]
-description = "Publicly known passwords for local development only (see deploy/dev-secrets/README.md)"
+description = "Publicly known passwords: local development only (deploy/dev-secrets/README.md) and the password blocklist"
 paths = [
   '''^deploy/dev-secrets/''',
+  # Public list of common passwords for the password policy (see its README.md)
+  '''^core/src/main/resources/nexura/auth/common-passwords\.txt$''',
 ]
