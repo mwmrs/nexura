@@ -54,6 +54,14 @@ class DatabaseRolesTest {
     }
 
     @Test
+    void accessSourceViewIsReadOnly() throws SQLException {
+        assertEquals("0", queryString("SELECT count(*) FROM content_access_source WHERE content_id = -1"));
+        assertThrows(SQLException.class,
+                () -> execute("INSERT INTO content_access_source (content_id, source_id) VALUES (1, 1)"));
+        assertThrows(SQLException.class, () -> execute("CREATE OR REPLACE VIEW content_access_source AS SELECT 1"));
+    }
+
+    @Test
     void applicationRoleCannotTouchMigrationHistory() {
         assertThrows(SQLException.class, () -> execute("DELETE FROM flyway_schema_history"));
     }
