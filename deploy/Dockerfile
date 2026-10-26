@@ -10,7 +10,7 @@ COPY . .
 RUN --mount=type=cache,target=/root/.m2 \
     mvn -B -ntp package -pl app -am -DskipTests -Dquarkus.quinoa.run-tests=false
 
-FROM eclipse-temurin:21-jre-alpine@sha256:b48e02e0ea88d7bfb305335df94923bdef394905f4147dccd52e873cf17b1088
+FROM eclipse-temurin:25-jre-alpine@sha256:b7528962e65d43064d8a8b67ba175367896bc948363ea2d3fcd7f10d34e1f048
 RUN apk upgrade --no-cache \
     && addgroup -S -g 10001 nexura \
     && adduser -S -D -H -u 10001 -G nexura nexura
