@@ -16,9 +16,10 @@ import org.junit.jupiter.api.Test;
 @WithTestResource(PostgresTestResource.class)
 class ErrorResponseTest {
 
+    /** Below a REST resource; unknown site paths get the theme's HTML 404 page (PublicSiteTest). */
     @Test
     void notFoundIsProblemDetails() {
-        given().get("/does-not-exist")
+        given().get("/test-only/does-not-exist")
                 .then()
                 .statusCode(404)
                 .contentType(Problem.MEDIA_TYPE)

@@ -1,0 +1,17 @@
+{#include partials/layout sidebar=false wide=true}
+{#title}{content.seo.title} – {site.title}{/title}
+{#meta}{#include partials/meta /}{/meta}
+{#hero}
+<div class="entry-hero">
+  <div class="entry-hero-inner">{#include partials/entry-header /}
+    {#if content.excerpt}<p class="entry-hero-lead">{content.excerpt}</p>{/if}
+  </div>
+</div>
+{/hero}
+{#main}
+<article class="entry entry-with-hero" aria-label="{content.title}">
+  <div class="entry-content nx-content">{content.body}</div>
+  {#include partials/entry-footer /}
+</article>
+{/main}
+{/include}

@@ -16,6 +16,8 @@ public interface NexuraConfig {
 
     Themes themes();
 
+    Site site();
+
     /** Database location. Credentials come from secrets ({@code db_app_password}, {@code db_migrator_password}). */
     Db db();
 
@@ -54,6 +56,23 @@ public interface NexuraConfig {
 
         @WithDefault("false")
         boolean preload();
+    }
+
+    interface Site {
+
+        Cache cache();
+    }
+
+    /** Caching of public pages for anonymous visitors (SPEC §8.3). Everything else is private, no-store. */
+    interface Cache {
+
+        /** Browser cache lifetime in seconds. */
+        @WithDefault("60")
+        int maxAge();
+
+        /** Lifetime in shared caches (proxy, CDN) in seconds. */
+        @WithDefault("300")
+        int sharedMaxAge();
     }
 
     interface Themes {

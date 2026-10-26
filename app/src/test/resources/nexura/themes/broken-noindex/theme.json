@@ -1,0 +1,11 @@
+{
+  "name": "broken-noindex",
+  "version": "1",
+  "regions": {
+    "sidebar": "S"
+  },
+  "menuLocations": {
+    "primary": "P"
+  },
+  "defaultWidgets": {}
+}

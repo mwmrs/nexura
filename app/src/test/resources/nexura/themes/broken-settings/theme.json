@@ -1,0 +1,21 @@
+{
+  "name": "broken-settings",
+  "version": "1",
+  "regions": {
+    "sidebar": "S"
+  },
+  "menuLocations": {
+    "primary": "P"
+  },
+  "defaultWidgets": {
+    "sidebar": [
+      {
+        "type": "recent-posts",
+        "settings": {
+          "count": 99,
+          "style": "x"
+        }
+      }
+    ]
+  }
+}

@@ -19,6 +19,9 @@ public final class NexuraArchRules {
     // Referenced by name so that modules without these APIs on the classpath can use the rules.
     private static final String HTTP_METHOD = "jakarta.ws.rs.HttpMethod";
     private static final String RAW_STRING = "io.quarkus.qute.RawString";
+    private static final String TEMPLATE_DATA = "io.quarkus.qute.TemplateData";
+    private static final String ENTITY = "jakarta.persistence.Entity";
+    private static final String WIDGET_TYPE = "de.mwmrs.nexura.core.widget.WidgetType";
     private static final List<String> ACCESS_ANNOTATIONS = List.of(
             "jakarta.annotation.security.RolesAllowed",
             "jakarta.annotation.security.PermitAll",
@@ -58,6 +61,24 @@ public final class NexuraArchRules {
                     "de.mwmrs.nexura.importer..")
             .allowEmptyShould(true);
 
+    /** Widget types load content only through permission-checking services (SPEC §10.6, §18). */
+    public static final ArchRule WIDGETS_DO_NOT_USE_REPOSITORIES = noClasses()
+            .that()
+            .implement(WIDGET_TYPE)
+            .should()
+            .dependOnClassesThat()
+            .haveSimpleNameEndingWith("Repository")
+            .allowEmptyShould(true);
+
+    /** Template data never exposes entities (SPEC §10.5). */
+    public static final ArchRule TEMPLATE_DATA_HAS_NO_ENTITIES = noClasses()
+            .that()
+            .areAnnotatedWith(TEMPLATE_DATA)
+            .should()
+            .dependOnClassesThat()
+            .areAnnotatedWith(ENTITY)
+            .allowEmptyShould(true);
+
     /** Unescaped HTML (Qute's RawString) is produced only by the renderer and sanitizer (SPEC §2.2). */
     public static final ArchRule RAW_HTML_ONLY_FROM_RENDERER = noClasses()
             .that()
@@ -78,6 +99,8 @@ public final class NexuraArchRules {
             CORE_INTERNALS_STAY_IN_CORE,
             PLUGIN_API_IS_SELF_CONTAINED,
             RAW_HTML_ONLY_FROM_RENDERER,
+            WIDGETS_DO_NOT_USE_REPOSITORIES,
+            TEMPLATE_DATA_HAS_NO_ENTITIES,
             NO_PACKAGE_CYCLES);
 
     private NexuraArchRules() {

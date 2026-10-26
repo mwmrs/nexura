@@ -1,0 +1,12 @@
+{#if content.tags}
+<p class="entry-tags">Schlagwörter: {#for term in content.tags}<a href="{term.url}" rel="tag">{term.name}</a>{#if term_hasNext}, {/if}{/for}</p>
+{/if}
+{#if content.type == 'post' && theme.settings.showAuthorBox && content.author}
+<p class="entry-author">Geschrieben von <a href="{content.author.url}">{content.author.name}</a></p>
+{/if}
+{#if previous || next}
+<nav class="post-navigation" aria-label="Beiträge">
+  {#if previous}<a class="post-navigation-previous" href="{previous.url}" rel="prev"><span>Vorheriger Beitrag</span> {previous.title}</a>{/if}
+  {#if next}<a class="post-navigation-next" href="{next.url}" rel="next"><span>Nächster Beitrag</span> {next.title}</a>{/if}
+</nav>
+{/if}

@@ -1,0 +1,13 @@
+{! Body of the front page. Parameter: region (widgets region for front = 'widgets') !}
+{#if front == 'widgets'}
+<h1 class="nx-sr-only">{site.title}</h1>
+<div class="front-widgets">{#region region /}</div>
+{#else if content}
+<article class="entry">
+  {#include partials/entry-header /}
+  <div class="entry-content nx-content">{content.body}</div>
+</article>
+{#else}
+<h1 class="nx-sr-only">{site.title}</h1>
+{#include partials/post-list /}
+{/if}

@@ -1,0 +1,8 @@
+<ul{#if listId??} id="{listId}-items"{/if} class="nx-menu-items">
+  {#for item in items}
+  <li class="nx-menu-item{#if item.current} is-current{/if}">
+    <a href="{item.url}"{#if item.current} aria-current="page"{/if}{#if item.newTab} target="_blank"{/if}{#if item.external} rel="noopener noreferrer"{/if}>{item.label}</a>
+    {#if item.children}{#include widgets/menu-items items=item.children listId='' /}{/if}
+  </li>
+  {/for}
+</ul>

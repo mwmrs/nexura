@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>de.mwmrs.nexura</groupId>
+        <artifactId>nexura-parent</artifactId>
+        <version>0.1.0-SNAPSHOT</version>
+        <relativePath>../../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>nexura-theme-default</artifactId>
+    <name>Nexura :: Theme :: Default</name>
+    <description>Default theme, packaged on the classpath under nexura/themes/default (SPEC §10.2)</description>
+
+    <properties>
+        <theme.target>${project.build.outputDirectory}/nexura/themes/default</theme.target>
+    </properties>
+
+    <build>
+        <resources>
+            <resource>
+                <directory>${project.basedir}</directory>
+                <targetPath>nexura/themes/default</targetPath>
+                <includes>
+                    <include>theme.json</include>
+                    <include>templates/**</include>
+                    <include>partials/**</include>
+                    <include>blocks/**</include>
+                    <include>widgets/**</include>
+                    <include>assets/**</include>
+                </includes>
+                <excludes>
+                    <exclude>assets/src/**</exclude>
+                </excludes>
+            </resource>
+        </resources>
+    </build>
+</project>

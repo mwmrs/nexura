@@ -1,0 +1,12 @@
+{! A widget front page is wide and without sidebar; posts and static pages keep the sidebar. !}
+{#if front == 'widgets'}
+{#include partials/layout sidebar=false wide=true}
+{#title}{#if content}{content.seo.title} – {/if}{site.title}{/title}
+{#main}{#include partials/front region='front-page-members' /}{/main}
+{/include}
+{#else}
+{#include partials/layout sidebar=true wide=false}
+{#title}{#if content}{content.seo.title} – {/if}{site.title}{/title}
+{#main}{#include partials/front region='front-page-members' /}{/main}
+{/include}
+{/if}

@@ -14,6 +14,7 @@
     <modules>
         <module>plugin-api</module>
         <module>core</module>
+        <module>themes/default</module>
         <module>app</module>
         <module>importer</module>
     </modules>
@@ -62,6 +63,11 @@
                 <artifactId>nexura-core</artifactId>
                 <version>${project.version}</version>
                 <type>test-jar</type>
+            </dependency>
+            <dependency>
+                <groupId>de.mwmrs.nexura</groupId>
+                <artifactId>nexura-theme-default</artifactId>
+                <version>${project.version}</version>
             </dependency>
             <dependency>
                 <groupId>io.quarkiverse.quinoa</groupId>

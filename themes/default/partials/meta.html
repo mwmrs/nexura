@@ -1,0 +1,9 @@
+{! SEO metadata for a single content item (SPEC §8.3). Parameter: content !}
+<meta name="description" content="{content.seo.description}">
+<link rel="canonical" href="{content.seo.canonical}">
+{#if content.seo.noindex}<meta name="robots" content="noindex">{/if}
+<meta property="og:type" content="{content.type == 'post' ? 'article' : 'website'}">
+<meta property="og:title" content="{content.seo.title}">
+<meta property="og:description" content="{content.seo.description}">
+<meta property="og:site_name" content="{site.title}">
+<meta name="twitter:card" content="summary">
