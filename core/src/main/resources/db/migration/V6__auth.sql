@@ -1,4 +1,5 @@
--- Authentication and sessions (SPEC §5.1, §13). Tokens are stored only as SHA-256 hashes.
+-- Authentication and sessions (SPEC §5.1, §13). Tokens and codes are stored only as SHA-256
+-- hashes (lower-case hex).
 
 -- TOTP: key version of the encrypted secret (for later key rotation) and the last accepted
 -- time step, so that a code cannot be used twice (deliberate addition to SPEC §5.1).
@@ -11,14 +12,14 @@ ALTER TABLE app_user
 CREATE TABLE recovery_code (
     id        bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     user_id   bigint      NOT NULL REFERENCES app_user (id) ON DELETE CASCADE,
-    code_hash bytea       NOT NULL UNIQUE CHECK (octet_length(code_hash) = 32),
+    code_hash text        NOT NULL UNIQUE CHECK (code_hash ~ '^[0-9a-f]{64}$'),
     used_at   timestamptz
 );
 
 CREATE INDEX recovery_code_user_idx ON recovery_code (user_id);
 
 CREATE TABLE session (
-    id_hash             bytea       PRIMARY KEY CHECK (octet_length(id_hash) = 32),
+    id_hash             text        PRIMARY KEY CHECK (id_hash ~ '^[0-9a-f]{64}$'),
     user_id             bigint      NOT NULL REFERENCES app_user (id) ON DELETE CASCADE,
     created_at          timestamptz NOT NULL,
     last_seen_at        timestamptz NOT NULL,
@@ -35,7 +36,7 @@ CREATE INDEX session_user_idx ON session (user_id);
 CREATE INDEX session_expires_idx ON session (expires_at);
 
 CREATE TABLE one_time_token (
-    token_hash bytea       PRIMARY KEY CHECK (octet_length(token_hash) = 32),
+    token_hash text        PRIMARY KEY CHECK (token_hash ~ '^[0-9a-f]{64}$'),
     user_id    bigint      NOT NULL REFERENCES app_user (id) ON DELETE CASCADE,
     purpose    text        NOT NULL CHECK (purpose IN ('invite', 'password_reset', 'email_change', 'preview')),
     target_id  bigint,

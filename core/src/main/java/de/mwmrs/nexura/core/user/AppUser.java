@@ -12,7 +12,7 @@ import jakarta.persistence.Table;
 import java.time.OffsetDateTime;
 import org.hibernate.annotations.UpdateTimestamp;
 
-/** A user account (SPEC §5.1). Authentication fields are used from M2 on. */
+/** A user account (SPEC §5.1). */
 @Entity
 @Table(name = "app_user")
 public class AppUser extends PanacheEntityBase {
@@ -34,6 +34,39 @@ public class AppUser extends PanacheEntityBase {
     public Role role;
 
     public boolean active = true;
+
+    /** PHC string; null for invited users who have not chosen a password yet. */
+    @Column(name = "password_hash")
+    public String passwordHash;
+
+    /** {@code argon2id}, or a WordPress scheme for imported users (M5). */
+    @Column(name = "password_scheme")
+    public String passwordScheme;
+
+    @Column(name = "must_change_password")
+    public boolean mustChangePassword;
+
+    /** AES-GCM encrypted, see {@code TotpService}. */
+    @Column(name = "totp_secret")
+    public byte[] totpSecret;
+
+    @Column(name = "totp_key_version")
+    public Short totpKeyVersion;
+
+    @Column(name = "totp_enabled")
+    public boolean totpEnabled;
+
+    @Column(name = "totp_last_step")
+    public Long totpLastStep;
+
+    @Column(name = "failed_logins")
+    public int failedLogins;
+
+    @Column(name = "locked_until")
+    public OffsetDateTime lockedUntil;
+
+    @Column(name = "last_login_at")
+    public OffsetDateTime lastLoginAt;
 
     @Column(name = "created_at", insertable = false, updatable = false)
     public OffsetDateTime createdAt;
