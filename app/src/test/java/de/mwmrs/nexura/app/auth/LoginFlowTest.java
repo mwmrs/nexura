@@ -77,7 +77,8 @@ class LoginFlowTest {
     @Test
     void accountIsLockedAfterRepeatedFailures() {
         long id = accounts.create("login-locked", Role.MEMBER, false);
-        for (int i = 0; i < 4; i++) {
+        // 8 failures: locked for 16 seconds, long enough even on a slow machine.
+        for (int i = 0; i < 8; i++) {
             new Browser().login("login-locked", "falsches passwort " + i, null);
         }
         assertNotNull(accounts.user(id).lockedUntil);
@@ -86,7 +87,7 @@ class LoginFlowTest {
         // Even the right password fails while the account is locked, with the same message.
         ExtractableResponse<Response> response = new Browser().login("login-locked", Accounts.PASSWORD, null);
         assertThat(response.body().asString(), containsString(escape(AuthService.LOGIN_FAILED)));
-        assertTrue(accounts.events(id, "login_failure") >= 5);
+        assertTrue(accounts.events(id, "login_failure") >= 9);
     }
 
     @Test

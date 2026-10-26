@@ -3,6 +3,7 @@ package de.mwmrs.nexura.core.auth;
 import de.mwmrs.nexura.core.config.NexuraConfig;
 import de.mwmrs.nexura.core.setting.SettingsService;
 import io.quarkus.mailer.Mail;
+import io.quarkus.mailer.Mailer;
 import io.quarkus.mailer.reactive.ReactiveMailer;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.jboss.logging.Logger;
@@ -11,7 +12,8 @@ import org.jboss.logging.Logger;
  * E-mails for invitations and password resets (SPEC §13.1). Plain text only: no HTML that could
  * carry injected markup. Links are built from {@code nexura.site.base-url}, never from the
  * request's {@code Host} header. Sending is asynchronous, so that the response time does not tell
- * whether an account exists.
+ * whether an account exists; only the bootstrap invitation is sent synchronously, so that a failure
+ * is noticed.
  */
 @ApplicationScoped
 public class AuthMails {
@@ -19,11 +21,13 @@ public class AuthMails {
     private static final Logger LOG = Logger.getLogger(AuthMails.class);
 
     private final ReactiveMailer mailer;
+    private final Mailer blockingMailer;
     private final SettingsService settings;
     private final NexuraConfig config;
 
-    AuthMails(ReactiveMailer mailer, SettingsService settings, NexuraConfig config) {
+    AuthMails(ReactiveMailer mailer, Mailer blockingMailer, SettingsService settings, NexuraConfig config) {
         this.mailer = mailer;
+        this.blockingMailer = blockingMailer;
         this.settings = settings;
         this.config = config;
     }
@@ -44,9 +48,13 @@ public class AuthMails {
                 ""));
     }
 
-    public void invitation(String to, String displayName, String username, String token) {
+    /**
+     * @param blocking send now and throw if that fails (bootstrap), instead of in the background
+     */
+    public void invitation(String to, String displayName, String username, String token, boolean blocking) {
         String site = siteTitle();
-        send(to, "Einladung zu " + site, String.join("\n",
+        String subject = "Einladung zu " + site;
+        String text = String.join("\n",
                 "Hallo " + oneLine(displayName) + ",",
                 "",
                 "für dich wurde ein Konto bei " + site + " angelegt (Benutzername: " + oneLine(username) + ").",
@@ -55,7 +63,12 @@ public class AuthMails {
                 link("/invite/" + token),
                 "",
                 "Der Link ist 48 Stunden gültig und funktioniert nur einmal.",
-                ""));
+                "");
+        if (blocking) {
+            blockingMailer.send(Mail.withText(to, oneLine(subject), text));
+        } else {
+            send(to, subject, text);
+        }
     }
 
     private void send(String to, String subject, String text) {

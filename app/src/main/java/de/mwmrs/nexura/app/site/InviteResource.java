@@ -43,7 +43,7 @@ public class InviteResource {
     @GET
     @Path("{token: [A-Za-z0-9_-]{22,64}}")
     public Response fromMail(@PathParam("token") String token, @CookieParam(SessionCookies.PRE_SESSION) String pre) {
-        return AuthPages.redirect("/invite/accept", SessionCookies.set(SessionCookies.TOKEN, token),
+        return AuthPages.redirect("/invite/accept", SessionCookies.token(token, InvitationService.VALIDITY),
                 AuthPages.preSessionCookie(pages.preSession(pre)));
     }
 
@@ -66,10 +66,12 @@ public class InviteResource {
     public Response accept(@FormParam("password") String password, @FormParam("repeat") String repeat,
             @FormParam("csrf") String csrf, @CookieParam(SessionCookies.TOKEN) String token,
             @CookieParam(SessionCookies.PRE_SESSION) String pre) {
-        AuthView form = AuthView.of("invite", pages.preSessionToken(pages.preSession(pre)));
         if (!pages.validPreSessionToken(pre, csrf)) {
-            return pages.render("password-reset", form.withError(AuthPages.FORM_EXPIRED), 400, request);
+            String preSession = pages.preSession(null);
+            return pages.render("password-reset", AuthView.of("invite", pages.preSessionToken(preSession))
+                    .withError(AuthPages.FORM_EXPIRED), 400, request, AuthPages.preSessionCookie(preSession));
         }
+        AuthView form = AuthView.of("invite", pages.preSessionToken(pre));
         Optional<String> error = invitations.accept(token, password, repeat, pages.client());
         if (error.isEmpty()) {
             return pages.render("password-reset", AuthView.of("done", null)

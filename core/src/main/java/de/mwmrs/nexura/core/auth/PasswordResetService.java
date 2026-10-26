@@ -19,7 +19,7 @@ import java.util.Optional;
 @ApplicationScoped
 public class PasswordResetService {
 
-    static final Duration VALIDITY = Duration.ofMinutes(30);
+    public static final Duration VALIDITY = Duration.ofMinutes(30);
     /** At most one e-mail per account in this time, against mail bombing. */
     static final Duration RESEND_PAUSE = Duration.ofMinutes(2);
 

@@ -63,7 +63,7 @@ public class PasswordResetResource {
     @GET
     @Path("{token: [A-Za-z0-9_-]{22,64}}")
     public Response fromMail(@PathParam("token") String token, @CookieParam(SessionCookies.PRE_SESSION) String pre) {
-        return AuthPages.redirect("/password-reset/new", SessionCookies.set(SessionCookies.TOKEN, token),
+        return AuthPages.redirect("/password-reset/new", SessionCookies.token(token, PasswordResetService.VALIDITY),
                 AuthPages.preSessionCookie(pages.preSession(pre)));
     }
 
@@ -85,10 +85,12 @@ public class PasswordResetResource {
     public Response setPassword(@FormParam("password") String password, @FormParam("repeat") String repeat,
             @FormParam("csrf") String csrf, @CookieParam(SessionCookies.TOKEN) String token,
             @CookieParam(SessionCookies.PRE_SESSION) String pre) {
-        AuthView form = AuthView.of("new", pages.preSessionToken(pages.preSession(pre)));
         if (!pages.validPreSessionToken(pre, csrf)) {
-            return pages.render("password-reset", form.withError(AuthPages.FORM_EXPIRED), 400, request);
+            String preSession = pages.preSession(null);
+            return pages.render("password-reset", AuthView.of("new", pages.preSessionToken(preSession))
+                    .withError(AuthPages.FORM_EXPIRED), 400, request, AuthPages.preSessionCookie(preSession));
         }
+        AuthView form = AuthView.of("new", pages.preSessionToken(pre));
         Optional<String> error = resets.complete(token, password, repeat, pages.client());
         if (error.isEmpty()) {
             return pages.render("password-reset", AuthView.of("done", null)

@@ -1,47 +1,10 @@
 {
   "openapi" : "3.1.0",
-  "paths" : {
-    "/test-only/failure" : {
-      "get" : {
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "text/plain" : {
-                "schema" : {
-                  "type" : "string"
-                }
-              }
-            }
-          }
-        },
-        "summary" : "Failure",
-        "tags" : [ "Test Only Resource" ]
-      }
-    },
-    "/test-only/unannotated" : {
-      "get" : {
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "text/plain" : {
-                "schema" : {
-                  "type" : "string"
-                }
-              }
-            }
-          }
-        },
-        "summary" : "Unannotated",
-        "tags" : [ "Test Only Resource" ]
-      }
-    }
-  },
   "info" : {
     "title" : "Nexura API",
     "version" : "0.1.0-SNAPSHOT"
   },
+  "paths" : { },
   "servers" : [ {
     "url" : "http://localhost:8080",
     "description" : "Auto generated value"

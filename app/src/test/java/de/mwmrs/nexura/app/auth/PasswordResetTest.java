@@ -54,6 +54,12 @@ class PasswordResetTest {
         ExtractableResponse<Response> moved = browser.get(link);
         assertEquals(303, moved.statusCode());
         assertThat(moved.header("Location"), containsString("/password-reset/new"));
+        // Lax, so that the link also works when opened from a webmail on another site.
+        String tokenCookie = moved.headers().getValues("Set-Cookie").stream()
+                .filter(c -> c.startsWith("__Host-nexura-token=")).findFirst().orElseThrow();
+        assertThat(tokenCookie, containsString("SameSite=Lax"));
+        assertThat(tokenCookie, containsString("Max-Age=1800"));
+        assertThat(tokenCookie, containsString("HttpOnly"));
         assertEquals(200, browser.get("/password-reset/new").statusCode());
 
         assertThat(browser.post("/password-reset/new", "password", "kurz", "repeat", "kurz").body().asString(),

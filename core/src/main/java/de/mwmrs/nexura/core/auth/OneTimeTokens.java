@@ -54,6 +54,15 @@ public class OneTimeTokens {
         return token;
     }
 
+    /** Withdraws the open tokens of the user for this purpose. */
+    @Transactional
+    public void revoke(long userId, Purpose purpose) {
+        entityManager.createNativeQuery("DELETE FROM one_time_token WHERE user_id = ?1 AND purpose = ?2 AND used_at IS NULL")
+                .setParameter(1, userId)
+                .setParameter(2, purpose.code())
+                .executeUpdate();
+    }
+
     /** The user of a valid, unused token, without using it up. */
     @Transactional
     public Optional<Long> peek(String token, Purpose purpose) {

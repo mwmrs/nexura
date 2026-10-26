@@ -27,7 +27,8 @@ public class Browser {
     private static final AtomicInteger CLIENTS = new AtomicInteger();
 
     private final Map<String, String> cookies = new LinkedHashMap<>();
-    private final String ip = "2001:db8::" + Integer.toHexString(CLIENTS.incrementAndGet());
+    // One /64 per browser: IPv6 addresses are throttled per /64.
+    private final String ip = "2001:db8:" + Integer.toHexString(CLIENTS.incrementAndGet()) + "::1";
     private String csrf;
 
     public String ip() {

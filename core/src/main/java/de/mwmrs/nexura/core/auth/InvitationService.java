@@ -24,7 +24,7 @@ import org.jboss.logging.Logger;
 @ApplicationScoped
 public class InvitationService {
 
-    static final Duration VALIDITY = Duration.ofHours(48);
+    public static final Duration VALIDITY = Duration.ofHours(48);
     private static final Logger LOG = Logger.getLogger(InvitationService.class);
 
     private final EntityManager entityManager;
@@ -52,6 +52,10 @@ public class InvitationService {
 
     /** Creates an account without password and sends the invitation. Returns the user ID. */
     public long invite(String email, String displayName, Role role, Long invitedBy) {
+        return invite(email, displayName, role, invitedBy, false);
+    }
+
+    private long invite(String email, String displayName, Role role, Long invitedBy, boolean blocking) {
         record Invitee(long id, String username) {
         }
         Invitee invitee = QuarkusTransaction.requiringNew().call(() -> {
@@ -65,12 +69,20 @@ public class InvitationService {
             entityManager.flush();
             return new Invitee(user.id, user.username);
         });
-        send(invitee.id(), invitedBy);
+        send(invitee.id(), invitedBy, blocking);
         return invitee.id();
     }
 
     /** Sends a new invitation to an account that has no password yet; the old link stops working. */
     public void send(long userId, Long invitedBy) {
+        send(userId, invitedBy, false);
+    }
+
+    /**
+     * @param blocking send synchronously; if that fails, the token is withdrawn and the exception
+     *                 propagates, so that a retry is possible at once
+     */
+    private void send(long userId, Long invitedBy, boolean blocking) {
         AppUser user = QuarkusTransaction.requiringNew().call(() -> {
             AppUser found = entityManager.find(AppUser.class, userId);
             entityManager.detach(found);
@@ -80,16 +92,31 @@ public class InvitationService {
             throw new IllegalStateException("the account already has a password");
         }
         String token = tokens.issue(user.id, Purpose.INVITE, VALIDITY);
-        mails.invitation(user.email, user.displayName, user.username, token);
+        try {
+            mails.invitation(user.email, user.displayName, user.username, token, blocking);
+        } catch (RuntimeException e) {
+            tokens.revoke(user.id, Purpose.INVITE);
+            throw e;
+        }
         events.record(Type.INVITE_SENT, user.id, null, invitedBy == null ? Map.of() : Map.of("by", invitedBy));
     }
 
     /**
      * First start (SPEC §13.1, {@code nexura.bootstrap.admin-email}): if no admin can sign in yet,
      * an admin account for the address is created and invited. Idempotent: nothing happens if an
-     * admin with password exists or the invitation is still open, so restarts send no mail.
+     * admin with password exists or the invitation is still open, so restarts send no mail. The
+     * mail is sent synchronously; if it fails, the next start tries again.
      */
     public void bootstrapAdmin(String email) {
+        try {
+            bootstrap(email);
+        } catch (RuntimeException e) {
+            LOG.errorf("Bootstrap: the invitation of the first admin could not be sent (%s); "
+                    + "check the SMTP settings, the next start tries again", e.getMessage());
+        }
+    }
+
+    private void bootstrap(String email) {
         boolean adminExists = QuarkusTransaction.requiringNew().call(() -> users
                 .count("role = ?1 and active = true and passwordHash is not null", Role.ADMIN) > 0);
         if (adminExists) {
@@ -101,7 +128,7 @@ public class InvitationService {
                     return u;
                 }));
         if (existing.isEmpty()) {
-            long id = invite(email, null, Role.ADMIN, null);
+            long id = invite(email, null, Role.ADMIN, null, true);
             events.record(Type.BOOTSTRAP_ADMIN, id, null);
             LOG.infof("Bootstrap: invited the first admin (user %d); the link is valid for 48 hours", id);
             return;
@@ -114,7 +141,7 @@ public class InvitationService {
         if (tokens.openSince(user.id, Purpose.INVITE, VALIDITY)) {
             return;
         }
-        send(user.id, null);
+        send(user.id, null, true);
         events.record(Type.BOOTSTRAP_ADMIN, user.id, null, Map.of("resent", true));
         LOG.infof("Bootstrap: sent a new invitation to the first admin (user %d)", user.id);
     }
