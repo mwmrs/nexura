@@ -37,6 +37,7 @@
         <enforcer-plugin.version>3.5.0</enforcer-plugin.version>
         <jar-plugin.version>3.4.2</jar-plugin.version>
         <cyclonedx-plugin.version>2.9.3</cyclonedx-plugin.version>
+        <antrun-plugin.version>3.2.0</antrun-plugin.version>
     </properties>
 
     <dependencyManagement>
@@ -102,6 +103,10 @@
                     <configuration>
                         <parameters>true</parameters>
                     </configuration>
+                </plugin>
+                <plugin>
+                    <artifactId>maven-antrun-plugin</artifactId>
+                    <version>${antrun-plugin.version}</version>
                 </plugin>
                 <plugin>
                     <artifactId>maven-surefire-plugin</artifactId>

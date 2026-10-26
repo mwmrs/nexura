@@ -7,6 +7,7 @@ import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.mwmrs.nexura.core.access.Role;
 import de.mwmrs.nexura.core.access.Viewer;
@@ -204,6 +205,17 @@ class PublicSiteTest {
     @ValueSource(strings = {"/admin/missing.js", "/q/health", "/login", "/search", "/UEBER-UNS", "/ueber_uns"})
     void systemAndInvalidPathsAreNotContent(String path) {
         get(path).statusCode(404);
+    }
+
+    @Test
+    void pagesLinkTheHashedStylesheet() {
+        String html = get("/").extract().body().asString();
+        String href = html.replaceAll("(?s).*<link rel=\"stylesheet\" href=\"([^\"]+)\">.*", "$1");
+        assertTrue(href.matches("/theme-assets/default/1\\.0\\.0/css/theme\\.[0-9a-f]{16}\\.css"), href);
+        get(href).statusCode(200)
+                .header("Content-Type", containsString("text/css"))
+                .header("Cache-Control", "public, max-age=31536000, immutable")
+                .body(containsString("--color-primary:#1d4ed8"));
     }
 
     @Test

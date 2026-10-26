@@ -3,8 +3,8 @@
   'use strict';
   document.documentElement.classList.add('js');
 
-  // Collapsible menus on small screens.
-  for (const toggle of document.querySelectorAll('.nx-menu-toggle')) {
+  // Collapsible header menu on small screens.
+  for (const toggle of document.querySelectorAll('.site-header .nx-menu-toggle')) {
     const list = document.getElementById(toggle.getAttribute('aria-controls'));
     if (!list) continue;
     toggle.hidden = false;

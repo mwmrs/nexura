@@ -17,6 +17,15 @@
 
     <properties>
         <theme.target>${project.build.outputDirectory}/nexura/themes/default</theme.target>
+        <!--
+          Tailwind CSS standalone CLI (SPEC §10.2): no Node needed. Version and SHA-256 per
+          platform are pinned (from the GitHub release); the binary is cached in the local Maven
+          repository and verified on every build.
+        -->
+        <tailwind.version>4.3.3</tailwind.version>
+        <tailwind.cache>${settings.localRepository}/.cache/nexura</tailwind.cache>
+        <tailwind.bin>${tailwind.cache}/tailwindcss-${tailwind.version}-${tailwind.platform}</tailwind.bin>
+        <tailwind.work>${project.build.directory}/tailwind</tailwind.work>
     </properties>
 
     <build>
@@ -37,5 +46,111 @@
                 </excludes>
             </resource>
         </resources>
+        <plugins>
+            <plugin>
+                <artifactId>maven-antrun-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>build-stylesheet</id>
+                        <phase>process-resources</phase>
+                        <goals>
+                            <goal>run</goal>
+                        </goals>
+                        <configuration>
+                            <target>
+                                <fail unless="tailwind.platform"
+                                      message="No Tailwind binary pinned for ${os.name} ${os.arch}"/>
+                                <mkdir dir="${tailwind.cache}"/>
+                                <get src="https://github.com/tailwindlabs/tailwindcss/releases/download/v${tailwind.version}/tailwindcss-${tailwind.platform}"
+                                     dest="${tailwind.bin}" skipexisting="true" quiet="true"/>
+                                <checksum file="${tailwind.bin}" algorithm="SHA-256"
+                                          property="${tailwind.sha256}" verifyproperty="tailwind.verified"/>
+                                <condition property="tailwind.corrupt">
+                                    <isfalse value="${tailwind.verified}"/>
+                                </condition>
+                                <delete file="${tailwind.bin}" if:set="tailwind.corrupt"
+                                        xmlns:if="ant:if"/>
+                                <fail if="tailwind.corrupt"
+                                      message="SHA-256 of ${tailwind.bin} does not match; file deleted"/>
+                                <chmod file="${tailwind.bin}" perm="u+x"/>
+
+                                <!-- Entry file: theme stylesheet plus the design tokens from theme.json -->
+                                <exec executable="${java.home}/bin/java" failonerror="true">
+                                    <arg value="${project.basedir}/build/Tokens.java"/>
+                                    <arg value="${project.basedir}/theme.json"/>
+                                    <arg value="${project.basedir}/assets/src/theme.css"/>
+                                    <arg value="${tailwind.work}/entry.css"/>
+                                </exec>
+                                <exec executable="${tailwind.bin}" dir="${project.basedir}" failonerror="true">
+                                    <arg value="--input"/>
+                                    <arg value="${tailwind.work}/entry.css"/>
+                                    <arg value="--output"/>
+                                    <arg value="${tailwind.work}/theme.css"/>
+                                    <arg value="--minify"/>
+                                </exec>
+
+                                <!-- Content hash in the file name; the theme finds it via the manifest -->
+                                <checksum file="${tailwind.work}/theme.css" algorithm="SHA-256" property="css.sha256"/>
+                                <loadresource property="css.hash">
+                                    <propertyresource name="css.sha256"/>
+                                    <filterchain>
+                                        <tokenfilter>
+                                            <replaceregex pattern="^(.{16}).*$" replace="\1"/>
+                                        </tokenfilter>
+                                    </filterchain>
+                                </loadresource>
+                                <copy file="${tailwind.work}/theme.css"
+                                      tofile="${theme.target}/assets/css/theme.${css.hash}.css"/>
+                                <echo file="${theme.target}/assets/manifest.json"
+                                      message="{&quot;stylesheet&quot;: &quot;css/theme.${css.hash}.css&quot;}${line.separator}"/>
+                            </target>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
     </build>
+
+    <profiles>
+        <profile>
+            <id>tailwind-linux-x64</id>
+            <activation>
+                <os><family>unix</family><name>Linux</name><arch>amd64</arch></os>
+            </activation>
+            <properties>
+                <tailwind.platform>linux-x64</tailwind.platform>
+                <tailwind.sha256>dc61b3ac6b8c9ca874c0cc4c57b2409791a64c5540404ca5f5367360babc313a</tailwind.sha256>
+            </properties>
+        </profile>
+        <profile>
+            <id>tailwind-linux-arm64</id>
+            <activation>
+                <os><family>unix</family><name>Linux</name><arch>aarch64</arch></os>
+            </activation>
+            <properties>
+                <tailwind.platform>linux-arm64</tailwind.platform>
+                <tailwind.sha256>55fd0b241214eff3de1e8ee4f22796662f2d2e7a49bcfca7477cfd0bac398195</tailwind.sha256>
+            </properties>
+        </profile>
+        <profile>
+            <id>tailwind-macos-x64</id>
+            <activation>
+                <os><family>mac</family><arch>x86_64</arch></os>
+            </activation>
+            <properties>
+                <tailwind.platform>macos-x64</tailwind.platform>
+                <tailwind.sha256>7922e0953f2110c05976e3bf58f14e643d90427575e766b7d433f5f80cbee7e1</tailwind.sha256>
+            </properties>
+        </profile>
+        <profile>
+            <id>tailwind-macos-arm64</id>
+            <activation>
+                <os><family>mac</family><arch>aarch64</arch></os>
+            </activation>
+            <properties>
+                <tailwind.platform>macos-arm64</tailwind.platform>
+                <tailwind.sha256>cdf646702987a743464dff4d9c60fd4480d1c1e73dd819a9a67f1078815dce9d</tailwind.sha256>
+            </properties>
+        </profile>
+    </profiles>
 </project>
