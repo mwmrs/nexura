@@ -29,7 +29,7 @@
         <quinoa.version>2.9.3</quinoa.version>
         <archunit.version>1.5.1</archunit.version>
 
-        <compiler-plugin.version>3.14.0</compiler-plugin.version>
+        <compiler-plugin.version>3.16.0</compiler-plugin.version>
         <surefire-plugin.version>3.5.3</surefire-plugin.version>
         <jandex-plugin.version>3.3.1</jandex-plugin.version>
         <enforcer-plugin.version>3.5.0</enforcer-plugin.version>
