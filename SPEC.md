@@ -18,7 +18,7 @@ Dieses Dokument ist die Arbeitsgrundlage für die Umsetzung. Es beschreibt Ziele
 - Kommentare, moderiert und gegen Spam geschützt.
 - Blockbasierter Editor (Tiptap) mit einem Funktionsumfang für Redakteure, der dem Gutenberg-*Content-Editor* nahekommt.
 - Öffentliche Website wird serverseitig gerendert (schnell, SEO-tauglich, ohne JavaScript lesbar), **mobile-first** gestaltet und nutzt große Bildschirme sinnvoll aus.
-- Themes, die vor allem aus Templates, CSS und Konfiguration bestehen.
+- Themes, die vor allem aus Templates, CSS und Konfiguration bestehen. Kopf- und Fußzeile, Seitenleisten und Startseite sind aus Widgets in vom Theme definierten Bereichen aufgebaut; Beiträge und Seiten können eine vom Theme angebotene Layout-Variante wählen (siehe 10.6).
 - Erweiterbarkeit über Plugins (zur Build-Zeit).
 - Medien liegen in einem privaten S3-kompatiblen Bucket, nicht im Dateisystem des Servers.
 - Einmaliger, wiederholbarer Import der WordPress-Kerndaten (ohne Plugin-Daten).
@@ -30,7 +30,8 @@ Dieses Dokument ist die Arbeitsgrundlage für die Umsetzung. Es beschreibt Ziele
 - Versionierung bzw. Historie von Beiträgen (für später vorgesehen, siehe Abschnitt 20).
 - Kompatibilität mit WordPress-Plugins oder -Themes.
 - Laufzeitkompatibilität mit dem WordPress-Datenbankschema (das WP-Schema ist nur Importquelle).
-- Full Site Editing (visuelles Bearbeiten von Header, Footer, Templates).
+- Full Site Editing (freies visuelles Gestalten von Header, Footer und Templates im Browser, frei wählbare Spalten, Abstände oder Stile). Die Struktur gehört dem Theme; anpassbar sind Widgets in Bereichen und Layout-Varianten (siehe 10.6).
+- Layout-Editor im Admin (Widgets per Drag & Drop zuordnen). In v1 kommen die Widgets aus den Voreinstellungen des Themes; der Editor folgt als Ausbaustufe (siehe 10.6 und 20).
 - Plugins, die zur Laufzeit hochgeladen werden.
 - Selbstregistrierung von Benutzern (Konten werden von Admins angelegt bzw. eingeladen).
 - Multisite / Mandantenfähigkeit.
@@ -183,7 +184,7 @@ Alle Tabellen werden per Flyway angelegt (`core/src/main/resources/db/migration`
 ### 5.2 Inhalte
 
 **`content`**
-`id`, `type` (`post` | `page`), `status` (`draft` | `pending` | `scheduled` | `published` | `trash`), `visibility` (`public` | `members` | `restricted`), `acl_inherit` (nur Pages), `title`, `slug`, `excerpt`, `body` (`jsonb`, ProseMirror-Dokument, nullable), `body_legacy_html` (`text`, nullable, siehe 7.3), `author_id`, `parent_id` (nur Pages), `menu_order`, `featured_media_id`, `comments_enabled`, `seo` (`jsonb`: title, description, canonical, noindex), `meta` (`jsonb`), `version` (optimistisches Locking), `updated_by`, `published_at`, `created_at`, `updated_at`.
+`id`, `type` (`post` | `page`), `status` (`draft` | `pending` | `scheduled` | `published` | `trash`), `visibility` (`public` | `members` | `restricted`), `acl_inherit` (nur Pages), `title`, `slug`, `excerpt`, `body` (`jsonb`, ProseMirror-Dokument, nullable), `body_legacy_html` (`text`, nullable, siehe 7.3), `author_id`, `parent_id` (nur Pages), `menu_order`, `layout` (nullable, Name einer vom Theme deklarierten Layout-Variante, siehe 10.6), `featured_media_id`, `comments_enabled`, `seo` (`jsonb`: title, description, canonical, noindex), `meta` (`jsonb`), `version` (optimistisches Locking), `updated_by`, `published_at`, `created_at`, `updated_at`.
 Unique: (`type`, `parent_id`, `slug`) für Pages, (`type`, `slug`) für Posts.
 
 **`content_acl`**
@@ -212,7 +213,7 @@ Unique: (`type`, `parent_id`, `slug`) für Pages, (`type`, `slug`) für Posts.
 ### 5.3 System
 
 **`setting`**: `key` (PK), `value` (`jsonb`), `updated_at`, `updated_by`.
-Beispiele: `site.title`, `site.tagline`, `site.timezone`, `site.locale`, `reading.front_page_public` (`posts` | Page-ID), `reading.front_page_members` (`none` | `posts` | Page-ID), `reading.posts_per_page`, `permalink.post_pattern`, `comments.*`, `theme.active`, `theme.settings.<theme>`, `security.*`.
+Beispiele: `site.title`, `site.tagline`, `site.timezone`, `site.locale`, `reading.front_page_public` (`posts` | `widgets` | Page-ID), `reading.front_page_members` (`none` | `posts` | `widgets` | Page-ID), `reading.posts_per_page`, `permalink.post_pattern`, `comments.*`, `theme.active`, `theme.settings.<theme>`, `security.*`.
 
 **`redirect`**: `id`, `source_path` (unique), `target_path`, `status_code` (301 | 302 | 410), `hits`, `created_at`.
 
@@ -235,7 +236,7 @@ Beispiele: `site.title`, `site.tagline`, `site.timezone`, `site.locale`, `readin
 
 | Rolle | Rechte |
 |---|---|
-| `admin` | alles, inkl. Benutzer, Gruppen, Einstellungen, Themes, Plugins, `html`-Block |
+| `admin` | alles, inkl. Benutzer, Gruppen, Einstellungen, Themes, Widgets/Bereiche, Plugins, `html`-Block |
 | `editor` | alle Inhalte mit Sichtbarkeit `public` oder `members` lesen, schreiben, löschen und veröffentlichen; Medien, Taxonomien, Menüs, Kommentare verwalten. Für `restricted`-Inhalte nur über die ACL. |
 | `author` | eigene Inhalte erstellen, bearbeiten, löschen und veröffentlichen; Medien hochladen |
 | `contributor` | eigene Inhalte erstellen und bearbeiten, nur zur Prüfung einreichen (`pending`); löschen nur, solange nicht veröffentlicht |
@@ -310,7 +311,7 @@ Der Inhalt eines Beitrags ist ein ProseMirror-JSON-Dokument. Unterstützte Knote
 
 | Pfad | Inhalt |
 |---|---|
-| `/` | Startseite. Nicht angemeldete Besucher sehen `reading.front_page_public` (Beitragsliste oder statische Seite). Angemeldete Benutzer sehen `reading.front_page_members`, falls gesetzt, sonst ebenfalls die öffentliche Startseite. |
+| `/` | Startseite. Nicht angemeldete Besucher sehen `reading.front_page_public` (Beitragsliste, Widgets im Bereich `front-page` oder statische Seite). Angemeldete Benutzer sehen `reading.front_page_members`, falls gesetzt, sonst ebenfalls die öffentliche Startseite. |
 | Beitrag | gemäß `permalink.post_pattern`: `/{slug}`, `/{yyyy}/{mm}/{slug}` oder `/blog/{slug}` |
 | `/{pfad}` | Seiten, hierarchisch (`/ueber-uns/team`) |
 | `/category/{slug}`, `/tag/{slug}` | Archive je Kategorie / Schlagwort |
@@ -331,8 +332,8 @@ Vor dem Routing wird die Tabelle `redirect` geprüft. Archive sind paginiert (`/
 
 Das erste vorhandene Template gewinnt:
 
-- Beitrag: `single-post-{slug}` → `single-post` → `single` → `index`
-- Seite: `page-{slug}` → `page` → `index`
+- Beitrag: `single-layout-{layout}` → `single-post-{slug}` → `single-post` → `single` → `index`
+- Seite: `page-layout-{layout}` → `page-{slug}` → `page` → `index`
 - Kategorie: `category-{slug}` → `category` → `archive` → `index`
 - Schlagwort: `tag-{slug}` → `tag` → `archive` → `index`
 - Autor: `author` → `archive` → `index`
@@ -340,6 +341,8 @@ Das erste vorhandene Template gewinnt:
 - Suche: `search` → `index`
 - Konto: `login`, `account`, `password-reset` (Fallback im Standard-Theme)
 - Fehler: `404`, `error`
+
+`{layout}` ist die im Inhalt gewählte Layout-Variante (siehe 10.6). Bietet das aktive Theme diese Variante nicht an (z. B. nach einem Theme-Wechsel), wird sie ignoriert.
 
 ### 8.3 SEO und Caching
 
@@ -384,10 +387,11 @@ Das erste vorhandene Template gewinnt:
 
 ```
 themes/<name>/
-├── theme.json            # Metadaten, Design-Tokens, Menü-Orte, Einstellungs-Schema
-├── templates/            # index.html, single.html, page.html, archive.html, login.html, 404.html …
+├── theme.json            # Metadaten, Design-Tokens, Menü-Orte, Bereiche, Layout-Varianten, Widget-Voreinstellungen, Einstellungs-Schema
+├── templates/            # index.html, single.html, page.html, archive.html, single-layout-wide-hero.html, login.html, 404.html …
 ├── partials/             # header.html, footer.html, pagination.html …
 ├── blocks/               # optionale Überschreibungen der Block-Partials
+├── widgets/              # optionale Überschreibungen der Widget-Partials
 └── assets/               # fertig gebautes CSS, Schriften, Bilder, optionales JS
 ```
 
@@ -399,6 +403,33 @@ themes/<name>/
   "title": "Nexura Default",
   "version": "1.0.0",
   "menuLocations": { "primary": "Hauptmenü", "footer": "Fußzeile" },
+  "regions": {
+    "header": "Kopfzeile",
+    "sidebar": "Seitenleiste",
+    "footer": "Fußzeile",
+    "front-page": "Startseite",
+    "front-page-members": "Startseite (Mitglieder)"
+  },
+  "layouts": {
+    "post": { "wide-hero": "Großes Titelbild", "no-sidebar": "Ohne Seitenleiste" },
+    "page": { "landing": "Landingpage (volle Breite)" }
+  },
+  "defaultWidgets": {
+    "header": [
+      { "type": "site-branding" },
+      { "type": "menu", "settings": { "location": "primary" } }
+    ],
+    "sidebar": [
+      { "type": "search" },
+      { "type": "recent-posts", "settings": { "count": 5, "style": "list" } },
+      { "type": "categories" }
+    ],
+    "footer": [{ "type": "menu", "settings": { "location": "footer" } }],
+    "front-page": [
+      { "type": "featured-post" },
+      { "type": "recent-posts", "settings": { "count": 9, "style": "cards" } }
+    ]
+  },
   "tokens": {
     "color": { "primary": "#1d4ed8", "text": "#111827", "background": "#ffffff" },
     "font": { "body": "system-ui, sans-serif", "heading": "Georgia, serif" }
@@ -422,7 +453,41 @@ themes/<name>/
 
 ### 10.5 Template-Datenvertrag
 
-Jedes Template erhält dokumentierte Objekte, u. a. `site`, `theme` (Tokens, Einstellungen), `menus` (nach Ort, bereits nach Berechtigung gefiltert), `request`, `viewer` (angemeldet ja/nein, Anzeigename, Rolle – keine sensiblen Daten), sowie je nach Seitentyp `content`, `posts` (mit `pagination`), `term`, `author`, `query`, `comments`. Diese Objekte sind Java-Records mit `@TemplateData` und werden in `docs/themes.md` beschrieben. Templates greifen nie direkt auf Entities zu.
+Jedes Template erhält dokumentierte Objekte, u. a. `site`, `theme` (Tokens, Einstellungen), `menus` (nach Ort, bereits nach Berechtigung gefiltert), `regions` (je Bereich: ist er belegt?), `layout` (aktive Layout-Variante oder leer), `request`, `viewer` (angemeldet ja/nein, Anzeigename, Rolle – keine sensiblen Daten), sowie je nach Seitentyp `content`, `posts` (mit `pagination`), `term`, `author`, `query`, `comments`. Diese Objekte sind Java-Records mit `@TemplateData` und werden in `docs/themes.md` beschrieben. Templates greifen nie direkt auf Entities zu.
+
+Widget-Partials erhalten `widget` (Typ, ID, validierte Einstellungen) und das Datenobjekt ihres Widget-Typs (z. B. `posts` bei `recent-posts`), dazu `site`, `theme` und `viewer`.
+
+### 10.6 Bereiche, Widgets und Layout-Varianten
+
+**Grundidee:** Das Theme bestimmt die Struktur und das HTML. Anpassbar ist, *welche* Widgets in *welchem* Bereich in *welcher* Reihenfolge erscheinen, und welche vom Theme angebotene Layout-Variante ein Inhalt nutzt. Es gibt keinen freien Seitenaufbau, keine frei wählbaren Spalten und kein CSS pro Widget.
+
+**Bereiche (`regions`):**
+- Das Theme deklariert seine Bereiche in `theme.json` (analog zu `menuLocations`) und rendert sie im Template mit `{#region 'sidebar' /}`. Ein leerer Bereich gibt nichts aus; mit `regions.sidebar` kann das Template prüfen, ob er belegt ist (z. B. um auf eine einspaltige Darstellung umzuschalten).
+- Die Spaltenstruktur (z. B. wo die Seitenleiste auf welcher Bildschirmbreite steht) legt allein das Theme fest.
+
+**Widget-Typen:**
+- Ein Widget-Typ besteht aus einer Java-Klasse in `core` (bzw. in einem Plugin), die die Daten liefert, einem Qute-Partial `widgets/<typ>.html`, das das Theme überschreiben kann, und einem JSON-Schema für die Einstellungen.
+- Einstellungen werden serverseitig gegen das Schema validiert (ungültig → 422 bzw. Startfehler bei fehlerhaften Theme-Voreinstellungen). Darstellungsoptionen sind Auswahlfelder (z. B. `style`: `list` | `cards` | `hero`), die auf Theme-Klassen abgebildet werden. Freie Farben, Maße oder CSS gibt es nicht; es entstehen keine `style`-Attribute (CSP).
+- Widget-Typen in v1: `site-branding` (Logo, Titel, Untertitel), `menu` (Menü-Ort), `search`, `recent-posts` (Anzahl, Kategorie/Schlagwort, Darstellung), `featured-post` (neuester bzw. gewählter Beitrag als Aufmacher), `categories`, `tags`.
+- Jede Widget-Instanz hat eine Anzeigebedingung: `all` | `guests` | `members`.
+- Widgets mit Inhalten laden diese ausschließlich über die berechtigungsprüfenden Services (siehe 6.3). Sie zeigen also nie Inhalte, die der Betrachter nicht lesen darf. Der Render-Cache (8.3) berücksichtigt Widgets; Änderungen an Inhalten invalidieren auch betroffene Widget-Ausgaben.
+
+**Layout-Varianten (`layouts`):**
+- Das Theme bietet je Inhaltstyp benannte Varianten an (z. B. „Großes Titelbild“, „Ohne Seitenleiste“) und liefert dafür Templates `single-layout-<name>.html` bzw. `page-layout-<name>.html` (siehe 8.2).
+- Im Editor wählt man die Variante pro Beitrag oder Seite; gespeichert wird sie in `content.layout`. Ohne Auswahl gilt das Standard-Template.
+
+**v1 – Widgets aus den Theme-Voreinstellungen:**
+- Die Belegung der Bereiche kommt aus `defaultWidgets` in `theme.json`. Kopf- und Fußzeile, Seitenleiste und Startseite des Standard-Themes sind von Anfang an so aufgebaut.
+- Einstellungen der Widgets lassen sich in v1 nur über das Theme ändern.
+
+**Ausbaustufe – Layout-Editor im Admin (siehe 20):**
+- Tabelle `widget_instance`: `id`, `theme`, `region`, `position`, `type`, `settings` (`jsonb`), `display` (`all` | `guests` | `members`), `state` (`draft` | `published`), `updated_by`, `updated_at`. Die Belegung gilt je Theme; ist für ein Theme nichts gespeichert, gelten seine `defaultWidgets`.
+- Admin-Bereich **Design → Bereiche:** Widgets per Drag & Drop (Angular CDK) zwischen Bereichen verschieben und sortieren, Einstellungsformulare aus dem JSON-Schema erzeugt (wie Theme-Einstellungen). Änderungen bleiben Entwurf, bis sie veröffentlicht werden; die Vorschau zeigt die echte, serverseitig gerenderte Seite mit der Entwurfsbelegung in einem iframe (über ein Vorschau-Token wie bei Inhalten).
+- Nur Rolle `admin`. Das Veröffentlichen einer Belegung wird im Auditlog festgehalten.
+- Weitere Widget-Typen dann: `text` (Editor-Dokument, gleicher Renderer und gleiche Schema-Validierung wie Beiträge), `html` (nur Admin, sanitisiert), `page-content` (Inhalt einer gewählten Seite).
+- Optional: Standard-Layout-Variante je Kategorie.
+
+**Bewusst ausgeschlossen:** Qute-Templates werden nie im Admin bearbeitet oder in der Datenbank gespeichert. Templates können Methoden aufrufen; bearbeitbare Templates wären eine Server-Side-Template-Injection-Lücke. Templates bleiben Dateien im Theme.
 
 ---
 
@@ -451,7 +516,8 @@ Plugins sind vertrauenswürdiger Code, der zur Build-Zeit eingebunden und vorher
 - eigene REST-Endpunkte unter `/api/v1/plugins/{pluginId}/…` bereitstellen – mit denselben Berechtigungsregeln (Architekturtest gilt auch hier);
 - eigene Tabellen über Flyway-Migrationen in `db/migration/plugins/{pluginId}` mitbringen (Präfix `plg_{pluginId}_`);
 - Einstellungen per JSON-Schema deklarieren;
-- eigene Block-Partials (Server-Seite) registrieren. Editor-seitige Erweiterungen sind nicht Teil von v1.
+- eigene Block-Partials (Server-Seite) registrieren. Editor-seitige Erweiterungen sind nicht Teil von v1;
+- eigene Widget-Typen registrieren (`WidgetType`: Datenlieferant, Partial, Einstellungs-Schema; siehe 10.6).
 
 Plugins erhalten keinen direkten Zugriff auf `AccessControl`-Umgehungen; Inhalte laden sie nur über Services, die die Berechtigungen des aktuellen Benutzers anwenden.
 
@@ -525,11 +591,11 @@ Ausgeliefert unter `/admin`, nur für Rollen ab `contributor`. Oberfläche zunä
 **Bereiche:**
 - **Übersicht:** zuletzt bearbeitete Inhalte, Entwürfe, wartende Kommentare, letzte Sicherheitsereignisse (Admin).
 - **Beiträge / Seiten:** Liste mit Filter (Status, Sichtbarkeit, Autor, Kategorie, Suche), Bulk-Aktionen.
-- **Editor:** Tiptap mit Blockmenü („/“-Befehle), schwebender Formatierungsleiste, Drag-Handles, Ausrichtung `content`/`wide`/`full`. Seitenleiste für Status, Veröffentlichungszeitpunkt, Slug, **Sichtbarkeit und Berechtigungen** (Benutzer/Gruppen mit Lesen/Schreiben/Löschen, Vererbung bei Seiten), Kategorien, Schlagwörter, Beitragsbild, Auszug, SEO-Felder, Kommentare an/aus. Autosave in `content_autosave`, Vorschau in neuem Tab. Hinweis bei Bearbeitungskonflikt (409).
+- **Editor:** Tiptap mit Blockmenü („/“-Befehle), schwebender Formatierungsleiste, Drag-Handles, Ausrichtung `content`/`wide`/`full`. Seitenleiste für Status, Veröffentlichungszeitpunkt, Slug, **Sichtbarkeit und Berechtigungen** (Benutzer/Gruppen mit Lesen/Schreiben/Löschen, Vererbung bei Seiten), Layout-Variante (vom aktiven Theme angeboten), Kategorien, Schlagwörter, Beitragsbild, Auszug, SEO-Felder, Kommentare an/aus. Autosave in `content_autosave`, Vorschau in neuem Tab. Hinweis bei Bearbeitungskonflikt (409).
 - **Medien:** Rasteransicht, Upload per Drag & Drop, Alt-Text, Bildunterschrift, Sichtbarkeit, Verwendungsnachweis; Auswahl-Dialog für Editor und Beitragsbild.
 - **Kategorien / Schlagwörter**, **Menüs**, **Kommentare** (Moderation), **Weiterleitungen**.
 - **Benutzer und Gruppen:** anlegen, einladen, Rolle, Gruppenmitgliedschaft, sperren, Sitzungen beenden, 2FA zurücksetzen (mit Re-Auth und Auditlog).
-- **Design:** Theme auswählen, Theme-Einstellungen.
+- **Design:** Theme auswählen, Theme-Einstellungen. Bereiche und Widgets folgen mit dem Layout-Editor (siehe 10.6).
 - **Plugins:** Liste, aktivieren/deaktivieren, Einstellungen.
 - **Einstellungen:** Allgemein, Lesen (inkl. beider Startseiten), Permalinks, Kommentare, Sicherheit.
 - **Sicherheitsprotokoll** (nur Admin): Filterbare Ansicht von `security_event`.
@@ -611,9 +677,9 @@ SmallRye Health (`/q/health`), strukturierte Logs ohne personenbezogene Daten od
 
 ## 18. Tests und Qualität
 
-- Unit-Tests für Renderer, Schema-Validierung, Sanitizer, Permalink-Auflösung, Zugriffskontrolle, Passwort-Verifikation (WordPress-Testvektoren), TOTP-Ablauf, PHP-Unserializer.
-- **Berechtigungsmatrix-Tests** für jede Rolle × jede Sichtbarkeit × jede Operation, inklusive Listen, Suche, Feeds, Sitemap, Medien und Kommentare.
-- **Architekturtests** (ArchUnit): jeder Endpunkt mit Berechtigungsannotation; kein Zugriff auf Repositories aus REST-Ressourcen oder Templates; keine Entities in API-Antworten.
+- Unit-Tests für Renderer, Schema-Validierung (Editor-Dokumente und Widget-Einstellungen), Template-Auflösung inkl. Layout-Varianten, Sanitizer, Permalink-Auflösung, Zugriffskontrolle, Passwort-Verifikation (WordPress-Testvektoren), TOTP-Ablauf, PHP-Unserializer.
+- **Berechtigungsmatrix-Tests** für jede Rolle × jede Sichtbarkeit × jede Operation, inklusive Listen, Suche, Feeds, Sitemap, Medien, Kommentare und Widgets mit Inhaltslisten.
+- **Architekturtests** (ArchUnit): jeder Endpunkt mit Berechtigungsannotation; kein Zugriff auf Repositories aus REST-Ressourcen, Templates oder Widget-Typen; keine Entities in API-Antworten.
 - Integrationstests mit Quarkus Dev Services (PostgreSQL; S3 über die Dev Services der S3-Extension).
 - Importer-Tests gegen eine WordPress-Beispieldatenbank (MariaDB-Testcontainer mit SQL-Fixture) inkl. Uploads-Verzeichnis.
 - Sicherheitstests: Header, Cookie-Attribute, CSRF, Rate-Limits, Session-Timeouts, Re-Auth, Upload-Validierung (manipulierte Dateien), Sanitizer gegen bekannte XSS-Payloads.
@@ -632,15 +698,15 @@ Maven-Multi-Modul, Quarkus-App startet, Flyway-Basismigration, getrennte Datenba
 *Abnahme:* `docker compose up` startet alle Dienste; nur die App ist erreichbar; `/q/health` liefert UP; CI ist grün.
 
 **M1 – Inhalte, Zugriffskontrolle, öffentliche Website**
-Entities und Services für Content, Terms, Users, Groups, Settings; `AccessControl` mit Sichtbarkeit, ACL und Vererbung; Renderer für alle v1-Blocktypen; Standard-Theme (Tailwind, mobile-first) mit Template-Hierarchie; öffentliche Startseite; Routen aus 8.1 ohne Konto-Funktionen, Suche und Feeds; Seed-Daten.
-*Abnahme:* Inhalte aller Sichtbarkeitsstufen werden korrekt gerendert bzw. verborgen; Berechtigungsmatrix-Tests für Lesen sind grün; das Theme funktioniert von Smartphone- bis Desktop-Breite.
+Entities und Services für Content, Terms, Users, Groups, Settings; `AccessControl` mit Sichtbarkeit, ACL und Vererbung; Renderer für alle v1-Blocktypen; Standard-Theme (Tailwind, mobile-first) mit Template-Hierarchie inkl. Layout-Varianten; Bereiche und v1-Widget-Typen mit Belegung aus `defaultWidgets` (Kopf- und Fußzeile, Seitenleiste und Startseite darüber aufgebaut, siehe 10.6); öffentliche Startseite; Routen aus 8.1 ohne Konto-Funktionen, Suche und Feeds; Seed-Daten.
+*Abnahme:* Inhalte aller Sichtbarkeitsstufen werden korrekt gerendert bzw. verborgen, auch in Widgets; Berechtigungsmatrix-Tests für Lesen sind grün; ein Seed-Beitrag mit Layout-Variante nutzt das passende Template; das Theme funktioniert von Smartphone- bis Desktop-Breite.
 
 **M2 – Authentifizierung und Mitgliederbereich**
 Login mit serverseitigen Sitzungen, TOTP-Pflicht, Recovery-Codes, Re-Auth, Passwort-Reset und Einladungen per E-Mail, Konto-Seite, Login-Drosselung, Auditlog; Mitglieder-Startseite; `members`- und `restricted`-Inhalte für angemeldete Benutzer.
 *Abnahme:* Alle Abläufe aus Abschnitt 13 sind getestet; Sitzungen lassen sich einzeln beenden; Mitglieder sehen genau die für sie freigegebenen Inhalte.
 
 **M3 – REST API und Admin**
-CRUD-Endpunkte für Inhalte (inkl. ACL), Taxonomien, Benutzer und Gruppen; OpenAPI-Export, generierter Client; Angular-Admin mit Tiptap-Editor (alle v1-Blöcke, Ausrichtungen), Berechtigungsdialog, Autosave, Vorschau, geplante Veröffentlichung, Konflikterkennung.
+CRUD-Endpunkte für Inhalte (inkl. ACL), Taxonomien, Benutzer und Gruppen; OpenAPI-Export, generierter Client; Angular-Admin mit Tiptap-Editor (alle v1-Blöcke, Ausrichtungen), Auswahl der Layout-Variante, Berechtigungsdialog, Autosave, Vorschau, geplante Veröffentlichung, Konflikterkennung.
 *Abnahme:* Ein Beitrag lässt sich im Admin anlegen, mit allen Blocktypen bearbeiten, für eine Gruppe freigeben, planen und erscheint pünktlich nur für die Berechtigten. Berechtigungsmatrix-Tests für Schreiben und Löschen sind grün.
 
 **M4 – Medien**
@@ -656,8 +722,8 @@ Kommentare gemäß Abschnitt 9 inkl. Turnstile und Moderation; Menüs, Suche, Fe
 *Abnahme:* Spam-Schutz greift; Feeds und Sitemap enthalten nur öffentliche Inhalte; Lighthouse-Werte des Standard-Themes für SEO und Barrierefreiheit ≥ 90 auf Mobil und Desktop.
 
 **M7 – Plugins und Themes**
-`plugin-api`, Plugin-Verwaltung, Beispiel-Plugin, Themes aus `/data/themes`, Theme-Einstellungen, Dev-Mode, `docs/themes.md` und `docs/plugins.md`.
-*Abnahme:* Ein zweites Theme (ohne Tailwind) lässt sich aktivieren; das Beispiel-Plugin funktioniert und lässt sich deaktivieren.
+`plugin-api` (inkl. `WidgetType`), Plugin-Verwaltung, Beispiel-Plugin, Themes aus `/data/themes`, Theme-Einstellungen, Dev-Mode, `docs/themes.md` (inkl. Bereiche, Widgets, Layout-Varianten) und `docs/plugins.md`.
+*Abnahme:* Ein zweites Theme (ohne Tailwind, mit eigenen Bereichen und Layout-Varianten) lässt sich aktivieren; Inhalte mit einer Layout-Variante, die das neue Theme nicht kennt, werden mit dem Standard-Template angezeigt; das Beispiel-Plugin funktioniert und lässt sich deaktivieren.
 
 **M8 – Betrieb und abschließende Härtung**
 Verschlüsseltes Backup und getestete Wiederherstellung, Multi-Arch-Images, optionale IP-Beschränkung für den Admin, vollständiger ZAP-Scan ohne offene Befunde der Stufe Mittel oder höher, ASVS-Checkliste vollständig.
@@ -668,6 +734,7 @@ Verschlüsseltes Backup und getestete Wiederherstellung, Multi-Arch-Images, opti
 ## 20. Spätere Ausbaustufen
 
 - **Versionierung von Beiträgen:** Empfohlen ist **Hibernate Envers** (Quarkus-Extension). Envers schreibt Revisionen in derselben Transaktion in Audit-Tabellen, braucht keine zusätzliche Infrastruktur und erlaubt Vergleichen und Wiederherstellen. Change Data Capture mit **Debezium** ist erst sinnvoll, wenn Änderungen zusätzlich an andere Systeme fließen sollen; es benötigt weitere Dienste (Kafka oder Debezium Server) und ist für die Historie innerhalb von Nexura nicht nötig. v1 bereitet das vor durch `version`, `updated_by` und `updated_at` sowie dadurch, dass Inhalte nur über Services geändert werden.
+- **Layout-Editor:** Widgets im Admin per Drag & Drop den Bereichen zuordnen, mit Entwurf, Vorschau und Veröffentlichung; weitere Widget-Typen (`text`, `html`, `page-content`); optional Standard-Layout je Kategorie. Umsetzung mit Angular CDK Drag & Drop und aus dem JSON-Schema erzeugten Formularen, kein Page-Builder-Framework (GrapesJS u. Ä. erzeugen eigenes HTML/CSS und passen nicht zu CSP und serverseitigem Rendering). v1 bereitet das vor durch Bereiche, Widget-Typen mit Schema und `defaultWidgets` (siehe 10.6). Datenmodell und Theme-Format ändern sich dadurch nicht inkompatibel.
 - Passkeys (WebAuthn).
 - Direkt-Uploads per Presigned URL.
 - Editor-Erweiterungen durch Plugins (eigene Blöcke im Admin).
