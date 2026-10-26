@@ -3,7 +3,7 @@
 Selbst gehostetes, schlankes CMS für Artikel, Blogs und Seiten – Sicherheit an erster Stelle.
 Spezifikation: [SPEC.md](SPEC.md).
 
-**Stand:** Meilenstein M0 (Gerüst und Sicherheitsbasis).
+**Stand:** Meilenstein M1 (Inhalte, Zugriffskontrolle, öffentliche Website).
 
 ## Module
 
@@ -13,10 +13,11 @@ Spezifikation: [SPEC.md](SPEC.md).
 | `core/` | Domäne, Services, Konfiguration, Flyway-Migrationen; Test-JAR mit gemeinsamer Testinfrastruktur |
 | `app/` | Quarkus-Anwendung: öffentliche Website, REST API, Auslieferung des Admins |
 | `importer/` | WordPress-Importer (Quarkus Command Mode) |
+| `themes/default/` | Standard-Theme (Qute-Templates, Tailwind-Stylesheet im Maven-Build) |
 | `admin/` | Angular-Admin, per Quinoa unter `/admin` in `app` eingebunden |
 | `api/` | Exportierte `openapi.yaml` |
 | `deploy/` | Docker Compose, Dockerfile, Skripte |
-| `docs/` | [Sicherheit](docs/security.md), [Betrieb](docs/operations.md) |
+| `docs/` | [Sicherheit](docs/security.md), [Betrieb](docs/operations.md), [Themes](docs/themes.md) |
 
 ## Bauen und testen
 

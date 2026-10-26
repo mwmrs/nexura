@@ -155,6 +155,12 @@ public class SiteService {
         return notFound(request(viewer, path));
     }
 
+    /** The theme's error page (status 500), without details. */
+    public SiteResult error(Viewer viewer, String path) {
+        Request request = request(viewer, path);
+        return render(request, TemplateResolver.error(), 500, false);
+    }
+
     private SiteResult single(Request request, ContentLookup lookup) {
         return switch (lookup) {
             case ContentLookup.Found found -> {

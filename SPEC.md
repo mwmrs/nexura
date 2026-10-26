@@ -759,7 +759,7 @@ Verschlüsseltes Backup und getestete Wiederherstellung, Multi-Arch-Images, opti
 ## 22. Offene Punkte
 
 1. **Bildverarbeitung:** Welche Java-Bibliothek kodiert Bilder (inkl. WebP, später AVIF) zuverlässig und sicher auf ARM64? In M4 zwei bis drei Varianten kurz testen und das Ergebnis vorlegen, bevor eine festgelegt wird. Fallback: JPEG/PNG-Varianten.
-2. **Permalink-Standard:** Voreinstellung für `permalink.post_pattern`. Der Importer soll das bestehende WordPress-Schema übernehmen können, damit möglichst wenige Weiterleitungen nötig sind.
+2. ~~**Permalink-Standard:**~~ *Entschieden (M1):* Voreinstellung `/{yyyy}/{mm}/{slug}`. Alle drei Muster aus 8.1 sind umgesetzt; der Importer kann das bestehende WordPress-Schema übernehmen. Beim Muster `/{slug}` gewinnt bei gleichem Slug die Seite.
 3. **UI-Bibliothek im Admin:** Angular Material (Empfehlung) oder Alternative.
 4. **E-Mail-Versand:** SMTP-Zugang für Einladungen, Passwort-Reset und Benachrichtigungen.
 5. **Name:** Das Projekt heißt „Nexura“ (früherer Arbeitstitel „Pagewright“, wegen eines Namensproblems vor dem ersten Check-in geändert). Markenrecherche für „Nexura“ (EUIPO, USPTO, Klassen 9 und 42) vor einer Veröffentlichung.
