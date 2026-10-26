@@ -63,12 +63,15 @@ public class Fixtures {
         return term.id;
     }
 
-    /** A live post or page; {@code parentId} and {@code inherit} only for pages. */
+    /**
+     * A live post or page; {@code parentId} and {@code inherit} only for pages. Published long
+     * ago, so fixtures never push seed posts out of front-page and sidebar lists.
+     */
     @Transactional
     public long content(ContentType type, String slug, Visibility visibility, long authorId, Long parentId,
             boolean inherit, Long termId) {
         return content(type, slug, visibility, authorId, parentId, inherit, termId, ContentStatus.PUBLISHED,
-                OffsetDateTime.now().minusDays(1));
+                OffsetDateTime.parse("2000-01-01T00:00:00Z"));
     }
 
     @Transactional

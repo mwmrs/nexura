@@ -197,6 +197,8 @@ class PublicSiteTest {
         get("/ueber-uns/").statusCode(301).header("Location", "/ueber-uns");
         get("/category/vereinsleben/").statusCode(301).header("Location", "/category/vereinsleben");
         get("/ueber-uns/?a=1").statusCode(301).header("Location", "/ueber-uns?a=1");
+        // Only /admin itself is a system path, not pages that merely start with "admin".
+        get("/administration/").statusCode(301).header("Location", "/administration");
         given().redirects().follow(false).urlEncodingEnabled(false).get("//evil.example/").then()
                 .statusCode(301).header("Location", "/evil.example");
     }

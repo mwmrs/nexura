@@ -13,7 +13,7 @@
 
     <artifactId>nexura-theme-default</artifactId>
     <name>Nexura :: Theme :: Default</name>
-    <description>Default theme, packaged on the classpath under nexura/themes/default (SPEC §10.2)</description>
+    <description>Default theme on the classpath under nexura/themes/default (SPEC §10.2); stylesheet source in src/main/tailwind</description>
 
     <properties>
         <theme.target>${project.build.outputDirectory}/nexura/themes/default</theme.target>
@@ -29,23 +29,6 @@
     </properties>
 
     <build>
-        <resources>
-            <resource>
-                <directory>${project.basedir}</directory>
-                <targetPath>nexura/themes/default</targetPath>
-                <includes>
-                    <include>theme.json</include>
-                    <include>templates/**</include>
-                    <include>partials/**</include>
-                    <include>blocks/**</include>
-                    <include>widgets/**</include>
-                    <include>assets/**</include>
-                </includes>
-                <excludes>
-                    <exclude>assets/src/**</exclude>
-                </excludes>
-            </resource>
-        </resources>
         <plugins>
             <plugin>
                 <artifactId>maven-antrun-plugin</artifactId>
@@ -77,8 +60,8 @@
                                 <!-- Entry file: theme stylesheet plus the design tokens from theme.json -->
                                 <exec executable="${java.home}/bin/java" failonerror="true">
                                     <arg value="${project.basedir}/build/Tokens.java"/>
-                                    <arg value="${project.basedir}/theme.json"/>
-                                    <arg value="${project.basedir}/assets/src/theme.css"/>
+                                    <arg value="${project.basedir}/src/main/resources/nexura/themes/default/theme.json"/>
+                                    <arg value="${project.basedir}/src/main/tailwind/theme.css"/>
                                     <arg value="${tailwind.work}/entry.css"/>
                                 </exec>
                                 <exec executable="${tailwind.bin}" dir="${project.basedir}" failonerror="true">

@@ -8,6 +8,7 @@ import de.mwmrs.nexura.app.testing.Fixtures;
 import de.mwmrs.nexura.core.access.Role;
 import de.mwmrs.nexura.core.access.Viewer;
 import de.mwmrs.nexura.core.content.AccessControl;
+import de.mwmrs.nexura.core.content.Content;
 import de.mwmrs.nexura.core.content.ContentAcl.PrincipalType;
 import de.mwmrs.nexura.core.content.ContentFilter;
 import de.mwmrs.nexura.core.content.ContentLookup;
@@ -30,6 +31,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
@@ -205,6 +207,28 @@ class AccessControlMatrixTest {
             checks.add(() -> assertEquals(expected, listed, who + ": listed posts"));
             checks.add(() -> assertEquals(expected.size(), first.total(), who + ": count"));
             checks.add(() -> assertEquals(expected.size(), termCount(viewer), who + ": term counter"));
+        }
+        assertAll(checks);
+    }
+
+    /** Previous/next links (SPEC §6.3): walking the chain meets exactly the readable posts. */
+    @Test
+    void adjacentPostsSkipUnreadablePosts() {
+        List<Executable> checks = new ArrayList<>();
+        for (Viewer viewer : viewers()) {
+            Set<Long> expected = items.stream()
+                    .filter(i -> i.type() == ContentType.POST && expected(viewer, i))
+                    .map(Item::id)
+                    .collect(Collectors.toSet());
+            Set<Long> visited = new HashSet<>();
+            Optional<Content> current = contentService.latestPost(viewer, ContentFilter.NONE);
+            for (int guard = 0; current.isPresent() && guard < 1000; guard++) {
+                visited.add(current.get().id);
+                current = contentService.adjacentPost(viewer, current.get(), false);
+            }
+            Set<Long> matrixPosts = items.stream().map(Item::id).collect(Collectors.toSet());
+            visited.retainAll(matrixPosts);
+            checks.add(() -> assertEquals(expected, visited, describe(viewer) + ": previous/next chain"));
         }
         assertAll(checks);
     }

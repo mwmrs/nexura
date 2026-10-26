@@ -132,7 +132,7 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 | Maßnahme | Umsetzung | Test |
 |---|---|---|
 | Öffentliche Seiten ohne Inline-Skripte, `<style>`, `style`- oder Event-Handler-Attribute; Theme-Tokens werden beim Build ins CSS geschrieben | Standard-Theme, Renderer | `PublicSiteTest.pagesContainNoInlineScriptsOrStyles`, `BlockRendererTest.outputHasNoInlineScriptsOrStyles` |
-| CSP `frame-src` nur `https://www.youtube-nocookie.com` und `https://player.vimeo.com`; der Player wird erst nach Klick per externem Skript eingefügt | `SecurityHeadersFilter`, `themes/default/assets/js/site.js` | `SecurityHeadersTest`, `PublicSiteTest.allBlockTypesRenderOnThePublicSite` |
+| CSP `frame-src` nur `https://www.youtube-nocookie.com` und `https://player.vimeo.com`; der Player wird erst nach Klick per externem Skript eingefügt | `SecurityHeadersFilter`, `themes/default/src/main/resources/nexura/themes/default/assets/js/site.js` | `SecurityHeadersTest`, `PublicSiteTest.allBlockTypesRenderOnThePublicSite` |
 | Theme-Assets nur aus `assets/` des aktiven Themes, nur bekannte Dateitypen, keine `..`- oder versteckten Pfadsegmente | [ThemeAssets](../app/src/main/java/de/mwmrs/nexura/app/site/ThemeAssets.java), `ThemeFiles` | `PublicSiteTest.themeAssetsAreServedImmutable` |
 | Kein offener Redirect über Pfade mit `//` (Normalisierung abschließender und führender Schrägstriche) | [RedirectFilter](../app/src/main/java/de/mwmrs/nexura/app/site/RedirectFilter.java) | `PublicSiteTest.pathsAreNormalized` |
 | Tailwind-Binary mit gepinnter Version und SHA-256 je Plattform; Abweichung bricht den Build und löscht die Datei | `themes/default/pom.xml` | manuell geprüft (manipulierte Datei im Cache) |

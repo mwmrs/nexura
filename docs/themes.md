@@ -24,7 +24,7 @@ themes/<name>/
 
 ## theme.json
 
-Das vollständige Beispiel steht in SPEC §10.3 und in [themes/default/theme.json](../themes/default/theme.json).
+Das vollständige Beispiel steht in SPEC §10.3 und in [theme.json des Standard-Themes](../themes/default/src/main/resources/nexura/themes/default/theme.json).
 Beim Start wird die Datei vollständig geprüft. Jeder Fehler verhindert den Start, und die Meldung
 nennt alle gefundenen Probleme:
 
@@ -118,7 +118,8 @@ Optionale Attribute fragt man mit `{#if block.attrs.caption??}` ab.
 
 Das Stylesheet des Standard-Themes entsteht im Maven-Build mit der Tailwind-Standalone-CLI.
 Node ist dafür nicht nötig. Die Design-Tokens aus `theme.json` werden zu CSS-Variablen in `@theme`
-(z. B. `tokens.color.primary` → `--color-primary`). Quelle ist `assets/src/theme.css`.
+(z. B. `tokens.color.primary` → `--color-primary`). Quelle ist `themes/default/src/main/tailwind/theme.css`; sie liegt bewusst außerhalb von `assets/` und wird nicht ausgeliefert.
+Im Repository liegt das Standard-Theme als Maven-Modul unter `themes/default/src/main/resources/nexura/themes/default/`.
 Nach Änderungen am CSS oder an den Templates baut `mvn -pl themes/default install` das Stylesheet neu.
 
 ## Hinweise zu Adressen

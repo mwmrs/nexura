@@ -17,7 +17,7 @@ import java.util.List;
 @Singleton
 public class RedirectFilter {
 
-    private static final List<String> SKIPPED = List.of("/admin", "/api/", "/q/", ThemeAssets.PREFIX, "/media/");
+    private static final List<String> SKIPPED = List.of("/admin/", "/api/", "/q/", ThemeAssets.PREFIX, "/media/");
 
     private final RedirectService redirects;
 
@@ -32,7 +32,7 @@ public class RedirectFilter {
                 .order(-80)
                 .handler(rc -> {
                     String path = rc.normalizedPath();
-                    if (path.equals("/") || SKIPPED.stream().anyMatch(path::startsWith)) {
+                    if (path.equals("/") || path.equals("/admin") || SKIPPED.stream().anyMatch(path::startsWith)) {
                         rc.next();
                     } else if (path.endsWith("/")) {
                         // Leading slashes go too: "//host" would be a protocol-relative open redirect.

@@ -6,9 +6,9 @@
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
 
-@source "../../templates";
-@source "../../partials";
-@source "../../../../core/src/main/resources/nexura/defaults";
+@source "../resources/nexura/themes/default/templates";
+@source "../resources/nexura/themes/default/partials";
+@source "../../../../../core/src/main/resources/nexura/defaults";
 
 @theme {
   --color-muted: #4b5563;
