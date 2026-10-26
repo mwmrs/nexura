@@ -10,12 +10,31 @@
 ```sh
 cd deploy
 ./scripts/init-secrets.sh      # erzeugt secrets/ (0700) und garage.toml
-cp .env.example .env           # Werte prüfen, v. a. NEXURA_TRUSTED_PROXIES
+cp .env.example .env           # Werte prüfen, v. a. NEXURA_SITE_BASE_URL, NEXURA_MAIL_*,
+                               # NEXURA_TRUSTED_PROXIES und NEXURA_BOOTSTRAP_ADMIN_EMAIL
+# SMTP-Passwort eintragen (die Datei ist schreibgeschützt, deshalb ersetzen):
+rm secrets/smtp_password && (umask 077; printf '%s' 'geheim' > secrets/smtp_password) && chmod 444 secrets/smtp_password
 docker compose up -d --build --wait
 ./scripts/garage-init.sh       # Bucket "media" und S3-Schlüssel (nur für diesen Bucket)
 ```
 
 `init-secrets.sh` und `garage-init.sh` sind idempotent und überschreiben nichts.
+
+Ohne `NEXURA_SITE_BASE_URL` (https), `NEXURA_MAIL_HOST`/`NEXURA_MAIL_FROM` und die Schlüssel in
+`secrets/` startet die App in Produktion nicht (`WebConfigGuard`).
+
+### Erster Admin
+
+Es gibt keine Selbstregistrierung. Beim ersten Start mit `NEXURA_BOOTSTRAP_ADMIN_EMAIL` legt die App
+ein Admin-Konto für diese Adresse an und schickt eine Einladung (48 Stunden gültig). Über den Link
+wird das Passwort festgelegt; bei der ersten Anmeldung folgt die Einrichtung der
+Zwei-Faktor-Authentifizierung (Authenticator-App, zehn Recovery-Codes).
+
+- Gibt es bereits einen Admin mit Passwort, passiert nichts. Neustarts verschicken keine weitere
+  Mail, solange die Einladung offen ist; nach Ablauf schickt der nächste Start eine neue.
+- Die Einladung wird beim Start direkt verschickt. Schlägt das fehl (SMTP falsch eingestellt),
+  steht ein Fehler im Log, und der nächste Start versucht es erneut.
+- Nach der Einrichtung die Variable wieder entfernen.
 
 Beim ersten Start legt `scripts/db-init/01-roles.sh` die Datenbankrollen an
 (nur bei leerem Datenverzeichnis). Die App führt danach mit der Migrationsrolle die
@@ -41,6 +60,10 @@ PostgreSQL und Garage nur im internen Docker-Netz.
 | `db_app_password` | Rolle `nexura_app` (App, Importer) |
 | `garage_rpc_secret`, `garage_admin_token` | Garage |
 | `s3_access_key`, `s3_secret_key` | S3-Zugang der App (Bucket `media`) |
+| `totp_encryption_key` | AES-256-Schlüssel der TOTP-Secrets in der Datenbank |
+| `ip_hash_key` | HMAC-Schlüssel für die gehashten IP-Adressen |
+| `csrf_key` | HMAC-Schlüssel der CSRF-Tokens |
+| `smtp_password` | Passwort des SMTP-Kontos (leer, wenn der Server keine Anmeldung verlangt) |
 
 Die Dateien werden als Docker Secrets eingebunden. Innerhalb der Container sind sie lesbar
 (0444, Nicht-Root-UIDs), der Schutz liegt im Host-Verzeichnis `secrets/` (0700).
@@ -48,6 +71,64 @@ Die Dateien werden als Docker Secrets eingebunden. Innerhalb der Container sind 
 **Passwörter ändern:** Die Datenbankpasswörter werden nur bei der Initialisierung gesetzt.
 Später: `ALTER ROLE … PASSWORD …` als `postgres` ausführen, dann die Datei ersetzen und
 `docker compose up -d` ausführen.
+
+**Schlüssel nicht verlieren:** Ohne `totp_encryption_key` lassen sich die gespeicherten
+TOTP-Secrets nicht mehr entschlüsseln; alle Konten mit 2FA müssten sie neu einrichten. Den
+Schlüssel deshalb zusammen mit dem Datenbank-Backup sichern. `csrf_key` und `ip_hash_key` dürfen
+jederzeit neu erzeugt werden (offene Formulare werden ungültig, IP-Hashes sind danach nicht mehr
+mit älteren vergleichbar).
+
+## Anmeldung und Sitzungen
+
+| Variable | Standard | Bedeutung |
+|---|---|---|
+| `NEXURA_SITE_BASE_URL` | – (Pflicht) | Öffentliche Adresse; daraus entstehen die Links in E-Mails |
+| `NEXURA_MAIL_HOST`, `NEXURA_MAIL_FROM` | – (Pflicht) | SMTP-Server und Absender |
+| `NEXURA_MAIL_PORT`, `NEXURA_MAIL_START_TLS`, `NEXURA_MAIL_TLS`, `NEXURA_MAIL_USERNAME` | `587`, `REQUIRED`, `false`, – | SMTP-Verbindung; für implizites TLS `465`, `DISABLED`, `true` |
+| `NEXURA_AUTH_IDLE_TIMEOUT` | `PT30M` | Sitzung endet nach dieser Zeit ohne Anfrage |
+| `NEXURA_AUTH_ABSOLUTE_TIMEOUT` | `PT12H` | Sitzung endet spätestens so lange nach der Anmeldung |
+| `NEXURA_AUTH_REAUTH_WINDOW` | `PT10M` | so lange gilt eine Passwortbestätigung für sensible Änderungen |
+| `NEXURA_AUTH_ARGON2_MEMORY_KIB`, `…_ITERATIONS`, `…_PARALLELISM` | `19456`, `2`, `1` | Argon2id-Parameter (Minimum nach OWASP, niedrigere Werte startet die App nicht) |
+| `NEXURA_AUTH_ARGON2_MAX_CONCURRENT` | `2` | gleichzeitige Passwort-Hashes (Schutz vor Überlast) |
+| `NEXURA_AUTH_THROTTLE_FREE_ATTEMPTS`, `…_MAX_LOCK` | `3`, `PT15M` | Fehlversuche je Konto bis zur Wartezeit; die Sperre verdoppelt sich ab 1 s bis zum Maximum |
+| `NEXURA_AUTH_THROTTLE_IP_LIMIT`, `…_IP_WINDOW` | `20`, `PT10M` | Fehlversuche je IP (IPv6: je /64) und Zeitfenster |
+
+Die `NEXURA_AUTH_*`-Variablen reicht `compose.yaml` nicht automatisch durch; bei Bedarf unter
+`environment` des Dienstes `nexura` ergänzen. Auf schneller Hardware dürfen die Argon2-Parameter steigen; bestehende Hashes werden bei der
+nächsten Anmeldung neu berechnet. Ein Hash mit den Standardwerten braucht 19 MiB Speicher.
+
+### Client-IP hinter dem Reverse Proxy
+
+Die App verwendet Weiterleitungs-Header nur, wenn die Anfrage von einem Proxy aus
+`NEXURA_TRUSTED_PROXIES` kommt. Ein Proxy auf dem Docker-Host erreicht die App über das
+Gateway des Netzes `edge`, das `compose.yaml` fest auf `172.31.250.0/24` legt (Gateway
+`172.31.250.1`, Standardwert). Kollidiert das Subnetz mit einem vorhandenen Netz, in
+`compose.yaml` ein anderes eintragen und `NEXURA_TRUSTED_PROXIES` anpassen. Wird der Port nicht
+nur auf `127.0.0.1` veröffentlicht, ausschließlich die Adresse des eigenen Proxys eintragen.
+
+`NEXURA_CLIENT_IP_HEADER` wählt den Header: `x-forwarded-for` (der rechteste nicht vertrauenswürdige
+Eintrag zählt) oder `cf-connecting-ip` hinter Cloudflare.
+
+### Fail2ban
+
+Fehlgeschlagene Anmeldungen erscheinen im Log in festem Format, mit der echten Client-IP (in der
+Datenbank steht nur der Hash):
+
+```
+2026-10-26T15:51:53.894+01:00 WARN  [ne.au.failure] login failed ip=203.0.113.7 reason=bad_credentials
+```
+
+`reason` ist `bad_credentials`, `locked`, `throttled`, `bad_2fa`, `reauth` oder `invalid_input`.
+Beispielfilter (`/etc/fail2ban/filter.d/nexura.conf`), mit dem Docker-Log der App als Quelle
+(z. B. Log-Treiber `journald`):
+
+```ini
+[Definition]
+failregex = \[ne\.au\.failure\] login failed ip=<ADDR> reason=
+```
+
+Hinter Cloudflare sperrt Fail2ban auf dem Host nur die Verbindung des Proxys; dort die Sperre über
+die Cloudflare-API (Aktion `cloudflare`) umsetzen.
 
 ## Ressourcen
 
@@ -57,9 +138,11 @@ Später: `ALTER ROLE … PASSWORD …` als `postgres` ausführen, dann die Datei
 ## Lokale Entwicklung
 
 ```sh
-docker compose -f deploy/compose.dev.yaml up -d     # PostgreSQL auf 127.0.0.1:5432
+docker compose -f deploy/compose.dev.yaml up -d     # PostgreSQL auf 127.0.0.1:5432, Mailpit
 mvn quarkus:dev -pl app -am                          # inkl. Angular-Dev-Server über Quinoa
 ```
+
+Alle E-Mails (Einladungen, Passwort-Reset) fängt Mailpit ab: http://localhost:8025.
 
 `-am` baut `core` und `plugin-api` aus dem Reaktor mit, Änderungen daran werden ebenfalls
 live nachgeladen. Ohne `-am` müssen die Module vorher per `mvn install -DskipTests` im lokalen
@@ -68,8 +151,9 @@ Repository liegen.
 Das Profil `%dev` verwendet die öffentlich bekannten Passwörter aus `deploy/dev-secrets/`.
 
 **Beispieldaten:** In `%dev` (und in Tests) spielt Flyway zusätzlich `db/seed` ein: Benutzer aller
-Rollen (noch ohne Passwort, Login folgt in M2), Gruppen, Beiträge und Seiten in allen
-Sichtbarkeiten, Menüs und Weiterleitungen. Das geschieht nur auf einer leeren Datenbank. Um die
+Rollen (`admin`, `redaktion`, `autorin`, `beitrag`, `mitglied`, `team`, alle mit dem Passwort
+`nexura-dev-passwort`; Konten oberhalb von `member` richten bei der ersten Anmeldung 2FA ein),
+Gruppen, Beiträge und Seiten in allen Sichtbarkeiten, Menüs und Weiterleitungen. Das geschieht nur auf einer leeren Datenbank. Um die
 Beispieldaten neu einzuspielen, die Datenbank zurücksetzen:
 `docker compose -f deploy/compose.dev.yaml down -v`. Die Liste der Migrationsorte wird beim Build
 festgelegt; das Produktions-Image enthält `db/seed` daher nie als Migrationsort.

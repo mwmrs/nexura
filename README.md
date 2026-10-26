@@ -3,7 +3,7 @@
 Selbst gehostetes, schlankes CMS für Artikel, Blogs und Seiten – Sicherheit an erster Stelle.
 Spezifikation: [SPEC.md](SPEC.md).
 
-**Stand:** Meilenstein M1 (Inhalte, Zugriffskontrolle, öffentliche Website).
+**Stand:** Meilenstein M2 (Authentifizierung und Mitgliederbereich).
 
 ## Module
 
