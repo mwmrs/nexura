@@ -1,0 +1,38 @@
+{!
+  Forms of the password-reset template (SPEC §8.1 /password-reset, /invite/{token}).
+  auth.step: request, sent, new, invite, invalid.
+!}
+<div class="nx-auth nx-auth-{auth.step}">
+{#switch auth.step}
+{#case 'request'}
+  <h1>Passwort vergessen</h1>
+  <p>Gib die E-Mail-Adresse deines Kontos ein. Du bekommst einen Link, mit dem du ein neues Passwort festlegen kannst. Er ist 30 Minuten gültig.</p>
+  {#include partials/auth-messages /}
+  <form class="nx-form" method="post" action="/password-reset">
+    <input type="hidden" name="csrf" value="{auth.csrf}">
+    <div class="nx-field">
+      <label for="email">E-Mail-Adresse</label>
+      <input id="email" name="email" type="email" autocomplete="email" maxlength="254" required>
+    </div>
+    <button class="nx-button" type="submit">Link anfordern</button>
+  </form>
+  <p class="nx-auth-links"><a href="/login">Zur Anmeldung</a></p>
+{#case 'sent'}
+  <h1>E-Mail unterwegs</h1>
+  <p>Wenn zu der Adresse ein Konto gehört, ist eine E-Mail mit einem Link unterwegs. Er ist 30 Minuten gültig. Schau auch im Spam-Ordner nach.</p>
+  <p class="nx-auth-links"><a href="/login">Zur Anmeldung</a></p>
+{#case 'new'}
+  <h1>Neues Passwort festlegen</h1>
+  {#include partials/auth-messages /}
+  {#include partials/auth-new-password action='/password-reset/new' /}
+{#case 'invite'}
+  <h1>Willkommen{#if auth.login}, {auth.login}{/if}!</h1>
+  <p>Lege ein Passwort für dein Konto fest. Danach kannst du dich anmelden.</p>
+  {#include partials/auth-messages /}
+  {#include partials/auth-new-password action='/invite/accept' /}
+{#case 'invalid'}
+  <h1>Link ungültig</h1>
+  <p>Dieser Link ist abgelaufen oder wurde schon verwendet.</p>
+  <p class="nx-auth-links"><a href="/password-reset">Neuen Link anfordern</a> · <a href="/login">Zur Anmeldung</a></p>
+{/switch}
+</div>

@@ -1,0 +1,116 @@
+package de.mwmrs.nexura.app.testing;
+
+import com.eatthepath.otp.TimeBasedOneTimePasswordGenerator;
+import de.mwmrs.nexura.core.access.Role;
+import de.mwmrs.nexura.core.auth.KeyRing;
+import de.mwmrs.nexura.core.auth.PasswordHasher;
+import de.mwmrs.nexura.core.auth.TotpService;
+import de.mwmrs.nexura.core.auth.UserSession;
+import de.mwmrs.nexura.core.user.AppUser;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.persistence.EntityManager;
+import jakarta.transaction.Transactional;
+import java.security.GeneralSecurityException;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import javax.crypto.spec.SecretKeySpec;
+
+/** Accounts with password (and TOTP) for login tests, and TOTP codes for them. */
+@ApplicationScoped
+public class Accounts {
+
+    public static final String PASSWORD = "ein sehr langes testpasswort";
+
+    private final EntityManager entityManager;
+    private final PasswordHasher hasher;
+    private final TotpService totp;
+    private final TimeBasedOneTimePasswordGenerator generator = new TimeBasedOneTimePasswordGenerator(Duration.ofSeconds(30));
+
+    Accounts(EntityManager entityManager, PasswordHasher hasher, TotpService totp) {
+        this.entityManager = entityManager;
+        this.hasher = hasher;
+        this.totp = totp;
+    }
+
+    /** A user with {@link #PASSWORD}; with {@code withTotp} also with 2FA enabled. Names must be unique. */
+    @Transactional
+    public long create(String username, Role role, boolean withTotp) {
+        AppUser user = new AppUser();
+        user.username = username;
+        user.email = username + "@example.test";
+        user.displayName = username;
+        user.slug = username;
+        user.role = role;
+        user.passwordHash = hasher.hash(PASSWORD);
+        user.passwordScheme = "argon2id";
+        entityManager.persist(user);
+        entityManager.flush();
+        if (withTotp) {
+            user.totpSecret = totp.encrypt(totp.newSecret(), user.id);
+            user.totpKeyVersion = KeyRing.TOTP_KEY_VERSION;
+            user.totpEnabled = true;
+        }
+        return user.id;
+    }
+
+    @Transactional
+    public AppUser user(long id) {
+        AppUser user = entityManager.find(AppUser.class, id);
+        entityManager.detach(user);
+        return user;
+    }
+
+    /** A valid, not yet used TOTP code of the user (the next free step of the ±1 window). */
+    @Transactional
+    public String code(long userId) {
+        AppUser user = entityManager.find(AppUser.class, userId);
+        return code(totp.decrypt(user.totpSecret, userId), user.totpLastStep);
+    }
+
+    /** Code for the secret of the 2FA setup that is pending in a session. */
+    @Transactional
+    public String pendingSetupCode(String sessionIdHash, long userId) {
+        UserSession session = entityManager.find(UserSession.class, sessionIdHash);
+        return code(totp.decrypt(session.pendingTotpSecret, userId), null);
+    }
+
+    @Transactional
+    public List<UserSession> sessions(long userId) {
+        return entityManager.createQuery("from UserSession where userId = ?1", UserSession.class)
+                .setParameter(1, userId)
+                .getResultList();
+    }
+
+    /** Moves the session's timestamps into the past, to test timeouts. */
+    @Transactional
+    public void age(String sessionIdHash, Duration idle, Duration sinceLogin) {
+        UserSession session = entityManager.find(UserSession.class, sessionIdHash);
+        session.lastSeenAt = session.lastSeenAt.minus(idle);
+        session.expiresAt = session.expiresAt.minus(sinceLogin);
+        session.reauthAt = session.reauthAt == null ? null : session.reauthAt.minus(idle);
+    }
+
+    @Transactional
+    public long events(long userId, String type) {
+        return ((Number) entityManager.createNativeQuery(
+                        "SELECT count(*) FROM security_event WHERE user_id = ?1 AND type = ?2")
+                .setParameter(1, userId)
+                .setParameter(2, type)
+                .getSingleResult()).longValue();
+    }
+
+    private String code(byte[] secret, Long lastStep) {
+        long now = Instant.now().getEpochSecond() / 30;
+        long step = lastStep == null ? now : Math.max(now - 1, lastStep + 1);
+        if (step > now + 1) {
+            throw new IllegalStateException("no unused TOTP step left in the window; use another user");
+        }
+        try {
+            return String.format("%06d", generator.generateOneTimePassword(new SecretKeySpec(secret, "HmacSHA1"),
+                    Instant.ofEpochSecond(step * 30)));
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+}

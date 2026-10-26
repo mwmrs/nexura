@@ -5,11 +5,13 @@ import de.mwmrs.nexura.core.auth.SessionState;
 import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.inject.Singleton;
 import jakarta.ws.rs.container.ContainerRequestContext;
+import jakarta.ws.rs.container.ContainerResponseContext;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.Response;
 import java.net.URI;
 import java.util.Optional;
 import org.jboss.resteasy.reactive.server.ServerRequestFilter;
+import org.jboss.resteasy.reactive.server.ServerResponseFilter;
 
 /**
  * Users in the middle of a login (second factor, mandatory 2FA setup, mandatory password change)
@@ -41,5 +43,18 @@ public class PendingStepFilter {
         return Optional.of(Response.seeOther(URI.create(session.state().stepPath()))
                 .header(HttpHeaders.CACHE_CONTROL, "private, no-store")
                 .build());
+    }
+
+    /**
+     * A cookie that no longer refers to a session is removed. Such a response must never be
+     * stored by a shared cache, which would replay the Set-Cookie to other visitors.
+     */
+    @ServerResponseFilter
+    public void clearStaleCookie(ContainerResponseContext response) {
+        if (Boolean.TRUE.equals(identity.getAttribute(SessionIdentityProvider.STALE))
+                && !response.getHeaders().containsKey(HttpHeaders.SET_COOKIE)) {
+            response.getHeaders().add(HttpHeaders.SET_COOKIE, SessionCookies.clear(SessionCookies.SESSION));
+            response.getHeaders().putSingle(HttpHeaders.CACHE_CONTROL, "private, no-store");
+        }
     }
 }

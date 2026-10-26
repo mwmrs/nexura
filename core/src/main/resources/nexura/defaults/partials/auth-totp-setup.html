@@ -1,0 +1,19 @@
+{! 2FA setup, parameter: action (form target) !}
+<h1>Zwei-Faktor-Authentifizierung einrichten</h1>
+<p>Scanne den QR-Code mit einer Authenticator-App (zum Beispiel Aegis, FreeOTP oder die App deines Passwortmanagers) und gib danach den angezeigten sechsstelligen Code ein.</p>
+<figure class="nx-totp-qr">{auth.totpQr}</figure>
+<details class="nx-totp-secret">
+  <summary>QR-Code lässt sich nicht scannen?</summary>
+  <p>Schlüssel zur manuellen Eingabe (zeitbasiert, 6 Stellen, 30 Sekunden):</p>
+  <p><code>{auth.totpSecret}</code></p>
+</details>
+{#include partials/auth-messages /}
+<form class="nx-form" method="post" action="{action}">
+  <input type="hidden" name="csrf" value="{auth.csrf}">
+  <input type="hidden" name="next" value="{auth.next}">
+  <div class="nx-field">
+    <label for="code">Code aus der App</label>
+    <input id="code" name="code" type="text" inputmode="numeric" pattern="[0-9 ]*" autocomplete="one-time-code" maxlength="8" required>
+  </div>
+  <button class="nx-button" type="submit">Einrichtung abschließen</button>
+</form>

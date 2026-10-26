@@ -11,6 +11,9 @@ import java.util.function.Predicate;
  */
 public final class TemplateResolver {
 
+    /** Account templates; a theme may provide them, otherwise the built-in defaults are used. */
+    public static final Set<String> AUTH_TEMPLATES = Set.of("login", "account", "password-reset");
+
     private TemplateResolver() {
     }
 

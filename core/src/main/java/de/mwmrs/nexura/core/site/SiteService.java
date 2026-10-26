@@ -19,6 +19,7 @@ import de.mwmrs.nexura.core.theme.Theme;
 import de.mwmrs.nexura.core.theme.ThemeRegistry;
 import de.mwmrs.nexura.core.user.AppUser;
 import de.mwmrs.nexura.core.user.UserService;
+import de.mwmrs.nexura.core.view.AuthView;
 import de.mwmrs.nexura.core.view.ContentView;
 import de.mwmrs.nexura.core.view.PostsView;
 import de.mwmrs.nexura.core.view.RequestView;
@@ -151,6 +152,19 @@ public class SiteService {
                 Permalinks.author(author.get()));
     }
 
+    /**
+     * The account templates {@code login}, {@code account} and {@code password-reset} (SPEC §8.2).
+     * Themes without them get the defaults; the pages are never cached.
+     */
+    public SiteResult authPage(Viewer viewer, String path, String template, AuthView auth, int status) {
+        if (!TemplateResolver.AUTH_TEMPLATES.contains(template)) {
+            throw new IllegalArgumentException("not an account template: " + template);
+        }
+        Request request = request(viewer, path);
+        request.data().put("auth", auth);
+        return render(request, List.of(template), status, false);
+    }
+
     public SiteResult notFound(Viewer viewer, String path) {
         return notFound(request(viewer, path));
     }
@@ -228,7 +242,7 @@ public class SiteService {
                 viewMapper.menu(menuService.forLocation(location, viewer), site, path)));
         data.put("menus", menus);
         // Keys every template may test, so strict rendering never fails on a missing one.
-        for (String key : List.of("content", "posts", "term", "author", "previous", "next", "front")) {
+        for (String key : List.of("content", "posts", "term", "author", "previous", "next", "front", "auth")) {
             data.put(key, null);
         }
         data.put("layout", "");

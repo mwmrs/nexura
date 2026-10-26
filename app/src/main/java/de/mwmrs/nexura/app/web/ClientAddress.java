@@ -3,6 +3,7 @@ package de.mwmrs.nexura.app.web;
 import de.mwmrs.nexura.core.config.NexuraConfig;
 import io.vertx.core.http.HttpServerRequest;
 import io.vertx.core.net.SocketAddress;
+import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
@@ -27,6 +28,7 @@ public class ClientAddress {
     private final List<Cidr> trusted;
     private final String header;
 
+    @Inject
     ClientAddress(NexuraConfig config) {
         this(config.trustedProxies(), config.clientIpHeader());
     }

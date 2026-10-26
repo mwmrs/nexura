@@ -467,6 +467,135 @@ a {
   @apply text-2xl;
 }
 
+/* --- Account pages: login, account, password reset (SPEC §8.1) ---------------------- */
+
+.site-account {
+  @apply text-sm font-semibold;
+}
+
+.nx-auth {
+  @apply mx-auto flex max-w-md flex-col gap-4;
+}
+
+.nx-account {
+  @apply max-w-2xl;
+}
+
+.nx-auth h1 {
+  @apply m-0 text-3xl font-bold tracking-tight;
+}
+
+.nx-auth h2 {
+  @apply m-0 mb-3 text-xl font-semibold;
+}
+
+.nx-auth p {
+  @apply m-0;
+}
+
+.nx-form {
+  @apply flex flex-col gap-4;
+}
+
+.nx-field {
+  @apply flex flex-col gap-1;
+}
+
+.nx-field label {
+  @apply font-semibold;
+}
+
+.nx-field input {
+  @apply w-full rounded-md border px-3 py-2;
+  border-color: var(--color-muted);
+  background: var(--color-background);
+  color: inherit;
+}
+
+.nx-hint,
+.nx-session-times {
+  @apply text-sm;
+  color: var(--color-muted);
+}
+
+.nx-form .nx-button {
+  @apply self-start border-0;
+}
+
+.nx-button.nx-button-secondary {
+  background: transparent;
+  color: var(--color-primary);
+  box-shadow: inset 0 0 0 2px var(--color-primary);
+}
+
+.nx-link-button {
+  @apply cursor-pointer border-0 bg-transparent p-0 underline;
+  color: var(--color-primary);
+  font: inherit;
+}
+
+.nx-alert {
+  @apply rounded-md border-l-4 px-4 py-3;
+  background: var(--color-surface);
+}
+
+.nx-alert-error { border-color: #b91c1c; }
+.nx-alert-warning { border-color: var(--color-warning); }
+.nx-alert-success { border-color: var(--color-success); }
+.nx-alert-info { border-color: var(--color-info); }
+
+.nx-totp-qr {
+  @apply m-0 w-56 max-w-full self-center;
+}
+
+.nx-totp-secret code,
+.nx-recovery-codes code {
+  @apply font-mono break-all;
+}
+
+.nx-recovery-codes {
+  @apply m-0 grid gap-2 pl-6 sm:grid-cols-2;
+}
+
+.nx-account-section {
+  @apply border-t pt-6;
+  border-color: var(--color-border);
+}
+
+.nx-account-data {
+  @apply m-0 grid gap-x-6 gap-y-1;
+  grid-template-columns: max-content 1fr;
+}
+
+.nx-account-data dt {
+  @apply font-semibold;
+}
+
+.nx-account-data dd {
+  @apply m-0 break-all;
+}
+
+.nx-actions {
+  @apply mt-3 flex flex-wrap items-center gap-3;
+}
+
+.nx-sessions {
+  @apply m-0 mb-4 flex list-none flex-col gap-3 p-0;
+}
+
+.nx-session {
+  @apply flex flex-col gap-1 rounded-md p-3;
+  background: var(--color-surface);
+}
+
+.nx-session.is-current {
+  box-shadow: inset 4px 0 0 var(--color-primary);
+}
+
+.nx-auth-page {
+  @apply mx-auto max-w-md px-4 py-12;
+}
+
 /* --- Blocks (stable nx-* classes, SPEC §7.2) ---------------------------------------- */
 
 .nx-block-callout {

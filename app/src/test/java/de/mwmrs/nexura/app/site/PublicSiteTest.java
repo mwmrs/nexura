@@ -204,7 +204,7 @@ class PublicSiteTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/admin/missing.js", "/q/health", "/login", "/search", "/UEBER-UNS", "/ueber_uns"})
+    @ValueSource(strings = {"/admin/missing.js", "/q/health", "/preview", "/search", "/UEBER-UNS", "/ueber_uns"})
     void systemAndInvalidPathsAreNotContent(String path) {
         get(path).statusCode(404);
     }

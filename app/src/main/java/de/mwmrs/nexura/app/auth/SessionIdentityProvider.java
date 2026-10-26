@@ -8,7 +8,9 @@ import io.quarkus.security.identity.IdentityProvider;
 import io.quarkus.security.identity.SecurityIdentity;
 import io.quarkus.security.runtime.QuarkusPrincipal;
 import io.quarkus.security.runtime.QuarkusSecurityIdentity;
+import io.quarkus.vertx.http.runtime.security.HttpSecurityUtils;
 import io.smallrye.mutiny.Uni;
+import io.vertx.ext.web.RoutingContext;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.util.Locale;
 
@@ -24,6 +26,9 @@ public class SessionIdentityProvider implements IdentityProvider<SessionAuthenti
     /** Attribute of anonymous identities whose cookie no longer refers to a session. */
     public static final String STALE = "nexura.session.stale";
 
+    /** Routing context key: step page of a pending session, for the challenge of protected pages. */
+    static final String PENDING_STEP = "nexura.session.pending-step";
+
     private final SessionService sessions;
 
     SessionIdentityProvider(SessionService sessions) {
@@ -37,8 +42,14 @@ public class SessionIdentityProvider implements IdentityProvider<SessionAuthenti
 
     @Override
     public Uni<SecurityIdentity> authenticate(SessionAuthenticationRequest request, AuthenticationRequestContext context) {
+        RoutingContext routing = HttpSecurityUtils.getRoutingContextAttribute(request);
         return context.runBlocking(() -> sessions.resolve(request.token())
-                .map(SessionIdentityProvider::identity)
+                .map(session -> {
+                    if (routing != null && session.state() != SessionState.COMPLETE) {
+                        routing.put(PENDING_STEP, session.state().stepPath());
+                    }
+                    return identity(session);
+                })
                 .orElseGet(() -> QuarkusSecurityIdentity.builder().setAnonymous(true).addAttribute(STALE, true)
                         .build()));
     }
