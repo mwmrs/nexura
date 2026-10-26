@@ -1,0 +1,57 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+Nexura is a self-hosted, security-first CMS (Quarkus + Angular), built milestone by milestone. **[SPEC.md](SPEC.md) is the source of truth.** Read the relevant section before implementing anything. Open decisions are listed in SPEC §22: ask about them instead of guessing. The current milestone is shown in [README.md](README.md). Right now that is M0, so most of the domain described in the SPEC does not exist yet.
+
+## Commands
+
+Requirements: Java 21, Maven 3.9, and Docker, which Testcontainers needs for every `@QuarkusTest`. Quinoa installs Node itself.
+
+```sh
+mvn verify                                   # everything: unit, Quarkus, ArchUnit and admin (Vitest) tests
+mvn -Psbom package                           # plus CycloneDX SBOM in target/
+mvn verify -Dquarkus.quinoa.run-tests=false  # skip the Angular tests run by the app build
+
+# single test (with -am, the other modules have no matching test)
+mvn -pl app -am test -Dtest=AdminDeliveryTest -Dsurefire.failIfNoSpecifiedTests=false
+mvn -pl core test -Dtest=ProductionConfigGuardTest
+
+# local dev: Postgres from compose.dev.yaml, then Quarkus dev mode incl. the Angular dev server
+docker compose -f deploy/compose.dev.yaml up -d
+mvn quarkus:dev -pl app -am                  # -am is required so core/plugin-api come from the reactor
+
+# admin only (in admin/)
+npm test        # Vitest
+npm run build
+```
+
+The full stack (`deploy/`) and its secrets are described in [docs/operations.md](docs/operations.md).
+
+## Architecture
+
+The modules (Maven reactor: `plugin-api` → `core` → `app`, `importer`):
+
+- **`core`** is a library with a Jandex index that `app` and `importer` share. It holds the domain, services, `@ConfigMapping` config (`NexuraConfig`, prefix `nexura.`) and **all Flyway migrations** (`core/src/main/resources/db/migration`). It also publishes a **test-jar** with the shared test infrastructure: `PostgresTestResource` and `NexuraArchRules`.
+- **`app`** is the Quarkus app: the public site (Qute SSR, root path), the REST API (`/api/v1`) and the admin SPA. The SPA lives in `admin/` and is built and served under `/admin` by Quinoa (`quarkus.quinoa.ui-dir=../admin`). The result is one deployable artifact.
+- **`importer`** is the WordPress importer (Quarkus command mode). It uses the app's database configuration but never runs migrations.
+- **`plugin-api`** holds the public plugin interfaces. It must not depend on `core`, `app` or `importer`; ArchUnit enforces this.
+
+### Things that span several files
+
+- **Two database roles.** The default datasource connects as `nexura_app` (DML only). A second datasource named `migration` connects as `nexura_migrator` and is used only by Flyway at startup. Migrations run with the placeholder `${appRole}`, and default privileges grant the app role DML on new tables. Append-only tables such as `security_event` explicitly `REVOKE UPDATE, DELETE` from the app role. Schema `nexura`; Hibernate never generates DDL. `ProductionConfigGuard` refuses to start if both roles are the same.
+- **Tests run against the real role setup.** `@QuarkusTest` classes use `@WithTestResource(PostgresTestResource.class)`. It starts Postgres with `deploy/scripts/db-init/01-roles.sh`, so permission errors show up in tests. The Postgres image digest there must match `deploy/compose.yaml`.
+- **Deny by default.** `quarkus.security.jaxrs.deny-unannotated-endpoints=true`, plus a deny policy on `/api/*`. `NexuraArchRules.ALL` (run by each module's `ArchitectureTest`) fails the build when an endpoint has no `@RolesAllowed`/`@PermitAll`/`@DenyAll`/`@Authenticated`, when a REST resource touches a `*Repository`, when non-core code uses `core..internal..`, or when packages form cycles. New modules must add an `ArchitectureTest` that runs these rules.
+- **Strict CSP.** `SecurityHeadersFilter` sets the CSP with no `unsafe-inline`. Templates and the renderer must never emit inline `<script>`, inline `<style>` or `style=` attributes. The Angular build therefore disables critical-CSS and style inlining (`angular.json`), and `AdminDeliveryTest` checks the shipped shell for this.
+- **Admin deep links.** The JAX-RS root resources would otherwise answer `/admin/...` client routes, so `AdminSpaRouting` reroutes extension-less `/admin/**` paths to `/admin/`.
+- **Config and secrets.** Secrets are read as files from `/run/secrets/<property-name>` (Docker secrets); the file-system config source is enabled in `application.properties`. Never put secrets in properties files. The only exception is the `%dev`/`%test` profile values, which are deliberately public (`deploy/dev-secrets/`). Security-relevant settings default to the safe value; add any new unsafe-in-production value to `ProductionConfigGuard`.
+- **Management port.** `/q/*` (health etc.) is served only on the management interface, port 9000 inside the container. Port 8080 returns 404 for it.
+- **OpenAPI is checked in.** The build writes `api/openapi.{yaml,json}`, and CI fails if they differ from the committed files. When you change the API, commit the regenerated files.
+
+## Conventions (SPEC §21)
+
+- Code, identifiers and commit messages are in English. The UI and end-user documentation (`docs/`, SPEC) are in German.
+- No business logic in REST resources or Qute templates; it belongs in `core` services. The API boundary uses DTOs/records and never exposes entities. Templates never access entities.
+- Content access always goes through the central `AccessControl` service, which is applied inside the query (SPEC §6). Never filter lists after loading.
+- Keep dependencies few: justify each new one briefly before adding it. The enforcer rejects SNAPSHOT dependencies and requires dependency convergence. CI pins tool images by digest and actions by commit SHA.
+- Each milestone ends with a green `mvn verify`, updated docs, and a review against the checklist in [docs/security.md](docs/security.md). Update that file's status tables when you implement a security measure.
