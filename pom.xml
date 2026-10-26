@@ -28,6 +28,7 @@
         <quarkus.platform.version>3.40.1</quarkus.platform.version>
         <quinoa.version>2.9.3</quinoa.version>
         <archunit.version>1.5.1</archunit.version>
+        <html-sanitizer.version>20261011.1</html-sanitizer.version>
 
         <compiler-plugin.version>3.14.0</compiler-plugin.version>
         <surefire-plugin.version>3.5.3</surefire-plugin.version>
@@ -66,6 +67,11 @@
                 <groupId>io.quarkiverse.quinoa</groupId>
                 <artifactId>quarkus-quinoa</artifactId>
                 <version>${quinoa.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.googlecode.owasp-java-html-sanitizer</groupId>
+                <artifactId>owasp-java-html-sanitizer</artifactId>
+                <version>${html-sanitizer.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.tngtech.archunit</groupId>

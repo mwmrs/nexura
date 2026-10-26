@@ -20,6 +20,8 @@ public class SecurityHeadersFilter {
             "img-src 'self' data:",
             "font-src 'self'",
             "connect-src 'self'",
+            // Video embeds, loaded only after a click (SPEC §7.2); no other third-party frames.
+            "frame-src https://www.youtube-nocookie.com https://player.vimeo.com",
             "object-src 'none'",
             "base-uri 'self'",
             "form-action 'self'",

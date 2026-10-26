@@ -18,6 +18,7 @@ public final class NexuraArchRules {
 
     // Referenced by name so that modules without these APIs on the classpath can use the rules.
     private static final String HTTP_METHOD = "jakarta.ws.rs.HttpMethod";
+    private static final String RAW_STRING = "io.quarkus.qute.RawString";
     private static final List<String> ACCESS_ANNOTATIONS = List.of(
             "jakarta.annotation.security.RolesAllowed",
             "jakarta.annotation.security.PermitAll",
@@ -57,6 +58,14 @@ public final class NexuraArchRules {
                     "de.mwmrs.nexura.importer..")
             .allowEmptyShould(true);
 
+    /** Unescaped HTML (Qute's RawString) is produced only by the renderer and sanitizer (SPEC §2.2). */
+    public static final ArchRule RAW_HTML_ONLY_FROM_RENDERER = noClasses()
+            .that()
+            .resideOutsideOfPackage("de.mwmrs.nexura.core.render..")
+            .should()
+            .callConstructor(RAW_STRING, "java.lang.String")
+            .allowEmptyShould(true);
+
     public static final ArchRule NO_PACKAGE_CYCLES = slices()
             .matching("de.mwmrs.nexura.(**)")
             .should()
@@ -68,6 +77,7 @@ public final class NexuraArchRules {
             RESOURCES_DO_NOT_USE_REPOSITORIES,
             CORE_INTERNALS_STAY_IN_CORE,
             PLUGIN_API_IS_SELF_CONTAINED,
+            RAW_HTML_ONLY_FROM_RENDERER,
             NO_PACKAGE_CYCLES);
 
     private NexuraArchRules() {
