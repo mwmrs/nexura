@@ -67,6 +67,31 @@ Repository liegen.
 
 Das Profil `%dev` verwendet die öffentlich bekannten Passwörter aus `deploy/dev-secrets/`.
 
+**Beispieldaten:** In `%dev` (und in Tests) spielt Flyway zusätzlich `db/seed` ein: Benutzer aller
+Rollen (noch ohne Passwort, Login folgt in M2), Gruppen, Beiträge und Seiten in allen
+Sichtbarkeiten, Menüs und Weiterleitungen. Das geschieht nur auf einer leeren Datenbank. Um die
+Beispieldaten neu einzuspielen, die Datenbank zurücksetzen:
+`docker compose -f deploy/compose.dev.yaml down -v`. Die Liste der Migrationsorte wird beim Build
+festgelegt; das Produktions-Image enthält `db/seed` daher nie als Migrationsort.
+
+**Theme:** Das Stylesheet des Standard-Themes baut die Tailwind-Standalone-CLI im Maven-Build.
+Die CLI wird beim ersten Build heruntergeladen (gepinnte Version, SHA-256 geprüft) und unter
+`~/.m2/repository/.cache/nexura/` abgelegt. Nach Änderungen an `themes/default` baut
+`mvn -pl themes/default install` neu; siehe [Themes](themes.md).
+
+## Caching
+
+Öffentliche Seiten für nicht angemeldete Besucher dürfen zwischengespeichert werden, alles andere
+erhält `Cache-Control: private, no-store`:
+
+| Variable | Standard | Bedeutung |
+|---|---|---|
+| `NEXURA_SITE_CACHE_MAX_AGE` | `60` | Browser-Cache in Sekunden |
+| `NEXURA_SITE_CACHE_SHARED_MAX_AGE` | `300` | Cache in Proxy/CDN (`s-maxage`) in Sekunden |
+
+Theme-Assets unter `/theme-assets/<theme>/<version>/` werden ein Jahr lang gecacht; die Version
+steht in der URL, das Stylesheet hat zusätzlich einen Inhalts-Hash im Dateinamen.
+
 ## Backup und Wiederherstellung
 
 Folgt mit Meilenstein M8 (verschlüsselt, Datenbank und Bucket gemeinsam).

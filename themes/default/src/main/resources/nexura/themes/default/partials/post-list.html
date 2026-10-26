@@ -1,0 +1,21 @@
+{! A paginated list of post summaries. Parameter: posts (PostsView) !}
+{#if posts.items}
+<div class="post-grid">
+  {#for post in posts.items}
+  <article class="post-card">
+    <h2 class="post-card-title"><a href="{post.url}">{post.title}</a></h2>
+    <p class="post-card-meta"><time datetime="{post.publishedIso}">{post.publishedLabel}</time>{#if post.author} · {post.author.name}{/if}</p>
+    {#if post.excerpt}<p class="post-card-excerpt">{post.excerpt}</p>{/if}
+  </article>
+  {/for}
+</div>
+{#if posts.pagination.pageCount > 1}
+<nav class="pagination" aria-label="Seiten">
+  {#if posts.pagination.previousUrl}<a href="{posts.pagination.previousUrl}" rel="prev">Neuere Beiträge</a>{/if}
+  <span class="pagination-status">Seite {posts.pagination.page} von {posts.pagination.pageCount}</span>
+  {#if posts.pagination.nextUrl}<a href="{posts.pagination.nextUrl}" rel="next">Ältere Beiträge</a>{/if}
+</nav>
+{/if}
+{#else}
+<p class="empty-state">Hier gibt es noch keine Beiträge.</p>
+{/if}

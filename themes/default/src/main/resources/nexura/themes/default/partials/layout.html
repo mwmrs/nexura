@@ -1,0 +1,42 @@
+{!
+  Base layout of the default theme. Parameters:
+    sidebar  true: show the sidebar region next to the main content (if it has widgets)
+    wide     true: the main column spans the full width (for layouts with full-width blocks)
+!}
+<!DOCTYPE html>
+<html lang="{site.language}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{#insert title}{site.title}{/}</title>
+  {#insert meta}<meta name="description" content="{site.tagline}">{/}
+  <meta name="color-scheme" content="light dark">
+  {#if theme.stylesheet}<link rel="stylesheet" href="{theme.stylesheet}">{/if}
+  <script src="{theme.assets}/js/site.js" defer></script>
+</head>
+<body class="nx-template-{template}{#if layout} nx-layout-{layout}{/if}">
+  <a class="skip-link" href="#main">Zum Inhalt springen</a>
+  {#if regions.header}
+  <header class="site-header">
+    <div class="site-header-inner">{#region 'header' /}</div>
+  </header>
+  {/if}
+  {#insert hero}{/}
+  <div class="site-body{#if sidebar && regions.sidebar} has-sidebar{/if}{#if wide} is-wide{/if}">
+    <main id="main" class="site-main" tabindex="-1">
+      {#insert main}{/}
+    </main>
+    {#if sidebar && regions.sidebar}
+    <aside class="site-sidebar" aria-label="Seitenleiste">{#region 'sidebar' /}</aside>
+    {/if}
+  </div>
+  {#if regions.footer}
+  <footer class="site-footer">
+    <div class="site-footer-inner">
+      {#region 'footer' /}
+      <p class="site-copyright">{site.title}</p>
+    </div>
+  </footer>
+  {/if}
+</body>
+</html>

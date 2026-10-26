@@ -1,0 +1,17 @@
+{
+  "name": "broken-region",
+  "version": "1",
+  "regions": {
+    "sidebar": "S"
+  },
+  "menuLocations": {
+    "primary": "P"
+  },
+  "defaultWidgets": {
+    "nowhere": [
+      {
+        "type": "search"
+      }
+    ]
+  }
+}

@@ -1,0 +1,4 @@
+<nav class="nx-widget nx-widget-menu nx-menu-{widget.settings.location}" id="{widget.id}" aria-label="{widget.settings.location == 'primary' ? 'Hauptmenü' : 'Menü'}">
+  <button type="button" class="nx-menu-toggle" aria-expanded="false" aria-controls="{widget.id}-items" hidden>Menü</button>
+  {#include widgets/menu-items items=items listId=widget.id /}
+</nav>

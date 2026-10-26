@@ -1,0 +1,19 @@
+{
+  "name": "broken-schema",
+  "version": "1",
+  "regions": {
+    "sidebar": "S"
+  },
+  "menuLocations": {
+    "primary": "P"
+  },
+  "defaultWidgets": {},
+  "settings": {
+    "type": "object",
+    "properties": {
+      "css": {
+        "type": "object"
+      }
+    }
+  }
+}

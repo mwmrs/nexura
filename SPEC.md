@@ -188,7 +188,7 @@ Alle Tabellen werden per Flyway angelegt (`core/src/main/resources/db/migration`
 Unique: (`type`, `parent_id`, `slug`) für Pages, (`type`, `slug`) für Posts.
 
 **`content_acl`**
-`id`, `content_id`, `principal_type` (`user` | `group`), `principal_id`, `can_read`, `can_write`, `can_delete`. Unique: (`content_id`, `principal_type`, `principal_id`).
+`id`, `content_id`, `principal_type` (`user` | `group`), `principal_id`, `permission` (`read` | `write` | `delete`; jede Stufe schließt die niedrigeren ein). Unique: (`content_id`, `principal_type`, `principal_id`).
 
 **`content_autosave`**
 `content_id`, `user_id`, `title`, `excerpt`, `body`, `updated_at`. PK über (`content_id`, `user_id`). Genau ein Zwischenstand je Benutzer und Inhalt, **keine Historie**. Wird beim Speichern verworfen.
@@ -250,17 +250,17 @@ Jeder Inhalt hat eine Sichtbarkeit:
 - `members`: für alle angemeldeten Benutzer lesbar.
 - `restricted`: nur für Admins, den Eigentümer und die in `content_acl` eingetragenen Benutzer und Gruppen.
 
-Über `content_acl` werden je Benutzer oder Gruppe die Rechte `read`, `write` und `delete` vergeben. Das gilt für alle Sichtbarkeitsstufen: Auch bei öffentlichen Beiträgen kann man so z. B. einer Gruppe Schreibrechte geben.
+Über `content_acl` wird je Benutzer oder Gruppe eine Rechtestufe vergeben: `read` < `write` < `delete`. Jede Stufe schließt die niedrigeren ein; „Schreiben ohne Lesen“ gibt es nicht. Das gilt für alle Sichtbarkeitsstufen: Auch bei öffentlichen Beiträgen kann man so z. B. einer Gruppe Schreibrechte geben.
 
 **Auswertung (in dieser Reihenfolge):**
 1. `admin` darf alles.
 2. Der Eigentümer (`author_id`) darf seinen Inhalt lesen, schreiben und löschen, im Rahmen seiner Rolle (Contributor: siehe 6.1).
 3. `editor` hat volle Rechte auf `public`- und `members`-Inhalte.
-4. ACL-Einträge des Benutzers und aller seiner Gruppen werden vereinigt. `write` und `delete` schließen `read` ein.
+4. ACL-Einträge des Benutzers und aller seiner Gruppen werden vereinigt; es gilt die höchste Stufe. Jeder Eintrag gewährt Lesen.
 5. Lesen ohne ACL-Eintrag: `public` für alle, `members` für Angemeldete, `restricted` für niemanden sonst.
 6. Alles andere ist verboten.
 
-`write`- und `delete`-Rechte aus der ACL wirken nur für Benutzer mit mindestens der Rolle `contributor`; Mitglieder (`member`) erhalten über die ACL höchstens Leserechte.
+Die Stufen `write` und `delete` wirken nur für Benutzer mit mindestens der Rolle `contributor`; Mitglieder (`member`) werden bei der Auswertung auf Lesen gekappt (z. B. bei Gruppen mit Mitgliedern und Redakteuren oder nach einem Rollenwechsel). Direkte Einträge mit `write` oder `delete` für Benutzer mit Rolle `member` lehnt die API bereits bei der Vergabe ab.
 
 **Vererbung bei Seiten:** Ist `acl_inherit` gesetzt, übernimmt eine Seite Sichtbarkeit und ACL ihrer Elternseite (rekursiv). Neu angelegte Unterseiten erben standardmäßig. So lassen sich ganze Bereiche (z. B. ein Mitgliederbereich) mit einer Einstellung schützen.
 
@@ -759,7 +759,7 @@ Verschlüsseltes Backup und getestete Wiederherstellung, Multi-Arch-Images, opti
 ## 22. Offene Punkte
 
 1. **Bildverarbeitung:** Welche Java-Bibliothek kodiert Bilder (inkl. WebP, später AVIF) zuverlässig und sicher auf ARM64? In M4 zwei bis drei Varianten kurz testen und das Ergebnis vorlegen, bevor eine festgelegt wird. Fallback: JPEG/PNG-Varianten.
-2. **Permalink-Standard:** Voreinstellung für `permalink.post_pattern`. Der Importer soll das bestehende WordPress-Schema übernehmen können, damit möglichst wenige Weiterleitungen nötig sind.
+2. ~~**Permalink-Standard:**~~ *Entschieden (M1):* Voreinstellung `/{yyyy}/{mm}/{slug}`. Alle drei Muster aus 8.1 sind umgesetzt; der Importer kann das bestehende WordPress-Schema übernehmen. *Vorschlag, noch zu bestätigen:* Beim Muster `/{slug}` gewinnt bei gleichem Slug die Seite (so umgesetzt).
 3. **UI-Bibliothek im Admin:** Angular Material (Empfehlung) oder Alternative.
 4. **E-Mail-Versand:** SMTP-Zugang für Einladungen, Passwort-Reset und Benachrichtigungen.
 5. **Name:** Das Projekt heißt „Nexura“ (früherer Arbeitstitel „Pagewright“, wegen eines Namensproblems vor dem ersten Check-in geändert). Markenrecherche für „Nexura“ (EUIPO, USPTO, Klassen 9 und 42) vor einer Veröffentlichung.

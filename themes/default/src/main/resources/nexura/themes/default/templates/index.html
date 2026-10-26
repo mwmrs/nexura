@@ -1,0 +1,17 @@
+{#include partials/layout sidebar=true wide=false}
+{#title}{#if content}{content.seo.title} – {/if}{site.title}{/title}
+{#meta}{#if content}{#include partials/meta /}{#else}<meta name="description" content="{site.tagline}">{/if}{/meta}
+{#main}
+{#if content}
+<article class="entry">
+  {#include partials/entry-header /}
+  <div class="entry-content nx-content">{content.body}</div>
+  {#include partials/entry-footer /}
+</article>
+{#else if posts}
+{#include partials/post-list /}
+{#else}
+<h1>{site.title}</h1>
+{/if}
+{/main}
+{/include}

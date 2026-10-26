@@ -1,0 +1,16 @@
+{
+  "name": "broken-layout",
+  "version": "1",
+  "regions": {
+    "sidebar": "S"
+  },
+  "menuLocations": {
+    "primary": "P"
+  },
+  "defaultWidgets": {},
+  "layouts": {
+    "post": {
+      "hero": "Hero"
+    }
+  }
+}

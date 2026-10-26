@@ -1,0 +1,547 @@
+/*
+ * Default theme stylesheet (SPEC §10.1, §10.2). Built by the Tailwind standalone CLI during the
+ * Maven build; design tokens from theme.json are added by build/Tokens.java.
+ * Mobile-first: base styles for small screens, breakpoints and container queries upwards.
+ */
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
+
+@source "../resources/nexura/themes/default/templates";
+@source "../resources/nexura/themes/default/partials";
+@source "../../../../../core/src/main/resources/nexura/defaults";
+
+@theme {
+  --color-muted: #4b5563;
+  --color-surface: #f3f4f6;
+  --color-border: #e5e7eb;
+  --color-info: #1d4ed8;
+  --color-warning: #b45309;
+  --color-success: #15803d;
+  /* rem, not ch: ch depends on the font size of each element, so headings would be wider. */
+  --nx-content: 42rem;
+  --nx-wide: 72rem;
+  --nx-gutter: 1rem;
+}
+
+/* --- Base ---------------------------------------------------------------------------- */
+
+:root {
+  color-scheme: light dark;
+  /* Fluid type: 16px on phones up to 18px on large screens. */
+  font-size: clamp(1rem, 0.95rem + 0.25vw, 1.125rem);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-primary: #93c5fd;
+    --color-text: #e5e7eb;
+    --color-background: #0b1120;
+    --color-muted: #9ca3af;
+    --color-surface: #111827;
+    --color-border: #1f2937;
+    --color-info: #93c5fd;
+    --color-warning: #fbbf24;
+    --color-success: #86efac;
+  }
+}
+
+body {
+  background: var(--color-background);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  line-height: 1.6;
+  overflow-x: clip;
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-heading);
+}
+
+a {
+  color: var(--color-primary);
+  text-underline-offset: 0.15em;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -100px;
+  z-index: 50;
+  padding: 0.5rem 1rem;
+  background: var(--color-background);
+  border: 2px solid var(--color-primary);
+}
+
+.skip-link:focus {
+  top: 1rem;
+}
+
+.nx-sr-only {
+  @apply sr-only;
+}
+
+/* --- Page structure ------------------------------------------------------------------ */
+
+.site-header {
+  border-bottom: 1px solid var(--color-border);
+}
+
+.site-header-inner,
+.site-footer-inner {
+  @apply mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-8 gap-y-3 px-4 py-4 sm:px-6 lg:px-8;
+}
+
+.site-body {
+  @apply mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-12;
+}
+
+.site-main {
+  container-type: inline-size;
+  min-width: 0;
+}
+
+/* Wide layouts: the main column spans the viewport, so full-width blocks reach the edges. */
+.site-body.is-wide {
+  max-width: none;
+  padding-inline: 0;
+}
+
+@media (min-width: 64rem) {
+  .site-body.has-sidebar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 18rem;
+    gap: 3rem;
+  }
+}
+
+.site-sidebar {
+  @apply mt-12 flex flex-col gap-10 border-t pt-8 lg:mt-0 lg:border-t-0 lg:pt-0;
+  border-color: var(--color-border);
+}
+
+.site-footer {
+  @apply mt-16 text-sm;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-muted);
+}
+
+.site-copyright {
+  margin: 0;
+}
+
+/* --- Entries ------------------------------------------------------------------------- */
+
+/* Text keeps a readable measure; wide and full blocks use the space of large screens. */
+.entry > :not(.entry-content),
+.nx-content > *,
+.archive-header,
+.error-page {
+  max-width: min(var(--nx-content), 100% - 2 * var(--nx-gutter));
+  margin-inline: auto;
+}
+
+.site-body:not(.is-wide) .entry > :not(.entry-content),
+.site-body:not(.is-wide) .nx-content > * {
+  max-width: var(--nx-content);
+  margin-inline: 0;
+}
+
+.nx-content > .nx-align-wide {
+  max-width: min(var(--nx-wide), 100% - 2 * var(--nx-gutter));
+}
+
+.site-body:not(.is-wide) .nx-content > .nx-align-wide {
+  max-width: none;
+}
+
+.nx-content > .nx-align-full {
+  max-width: none;
+  width: 100%;
+  margin-inline: 0;
+}
+
+.entry-header {
+  @apply mb-8;
+}
+
+.entry-title,
+.archive-title {
+  font-size: clamp(1.875rem, 1.4rem + 2vw, 3rem);
+  line-height: 1.15;
+  @apply font-bold tracking-tight;
+}
+
+.entry-categories,
+.archive-kind {
+  @apply mb-2 text-sm font-semibold tracking-wide uppercase;
+  color: var(--color-muted);
+}
+
+.entry-meta,
+.post-card-meta,
+.nx-post-meta,
+.entry-tags,
+.entry-author {
+  @apply text-sm;
+  color: var(--color-muted);
+}
+
+.entry-content {
+  @apply prose prose-lg max-w-none dark:prose-invert;
+  --tw-prose-links: var(--color-primary);
+}
+
+.entry-footer,
+.entry-tags {
+  @apply mt-10;
+}
+
+.entry-hero {
+  @apply mb-10 px-4 py-16 sm:py-24;
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.entry-hero-inner {
+  @apply mx-auto;
+  max-width: var(--nx-wide);
+}
+
+.entry-hero .entry-title {
+  font-size: clamp(2.25rem, 1.5rem + 3.5vw, 4.5rem);
+}
+
+.entry-hero-lead {
+  @apply mt-4 text-xl;
+  max-width: var(--nx-content);
+  color: var(--color-muted);
+}
+
+.post-navigation {
+  @apply mt-12 grid gap-4 border-t pt-6 sm:grid-cols-2;
+  border-color: var(--color-border);
+}
+
+.post-navigation a {
+  @apply block no-underline;
+}
+
+.post-navigation span {
+  @apply block text-sm;
+  color: var(--color-muted);
+}
+
+.post-navigation-next {
+  @apply sm:col-start-2 sm:text-right;
+}
+
+/* --- Lists and archives -------------------------------------------------------------- */
+
+.archive-header {
+  @apply mb-10;
+}
+
+.site-body:not(.is-wide) .archive-header {
+  margin-inline: 0;
+}
+
+.post-grid {
+  @apply grid gap-6;
+}
+
+@container (min-width: 40rem) {
+  .post-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 64rem) {
+  .post-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.post-card {
+  @apply flex flex-col gap-2 rounded-lg p-5;
+  background: var(--color-surface);
+}
+
+.post-card-title {
+  @apply text-xl leading-snug font-semibold;
+}
+
+.post-card-title a {
+  @apply no-underline hover:underline;
+  color: inherit;
+}
+
+.post-card-excerpt {
+  @apply m-0;
+}
+
+.pagination {
+  @apply mt-10 flex flex-wrap items-center justify-between gap-4;
+}
+
+.pagination-status {
+  color: var(--color-muted);
+}
+
+.empty-state,
+.error-page {
+  @apply py-12;
+}
+
+/* --- Widgets ------------------------------------------------------------------------- */
+
+.nx-widget-title {
+  @apply mb-3 text-lg font-semibold;
+}
+
+.nx-site-title {
+  @apply text-xl font-bold no-underline;
+  color: var(--color-text);
+  font-family: var(--font-heading);
+}
+
+.nx-site-tagline {
+  @apply m-0 text-sm;
+  color: var(--color-muted);
+}
+
+.nx-widget-menu {
+  @apply flex flex-col gap-2 md:flex-row md:items-center;
+}
+
+.nx-widget-menu .nx-menu-items {
+  @apply m-0 flex list-none flex-col gap-1 p-0 md:flex-row md:gap-6;
+}
+
+.nx-widget-menu .nx-menu-items .nx-menu-items {
+  @apply ps-4 md:absolute md:z-10 md:hidden md:min-w-48 md:flex-col md:gap-1 md:rounded-md md:p-3 md:shadow-lg;
+  background: var(--color-background);
+}
+
+.nx-menu-item {
+  position: relative;
+}
+
+@media (min-width: 48rem) {
+  .nx-menu-item:hover > .nx-menu-items,
+  .nx-menu-item:focus-within > .nx-menu-items {
+    display: flex;
+  }
+}
+
+.nx-menu-item > a {
+  @apply inline-block py-1 no-underline;
+  color: var(--color-text);
+}
+
+.nx-menu-item.is-current > a,
+.nx-menu-item > a:hover {
+  color: var(--color-primary);
+  @apply underline;
+}
+
+.nx-menu-toggle {
+  @apply rounded-md border px-3 py-1 md:hidden;
+  border-color: var(--color-border);
+}
+
+/* Without JavaScript the header menu is always open; with it, it collapses on small screens. */
+@media (max-width: 47.99rem) {
+  .js .site-header .nx-widget-menu > .nx-menu-items:not(.is-open) {
+    display: none;
+  }
+}
+
+/* Menus outside the header never collapse. */
+.nx-widget-menu:not(.site-header *) > .nx-menu-toggle {
+  display: none;
+}
+
+.site-footer .nx-widget-menu .nx-menu-items {
+  @apply flex-row flex-wrap gap-4;
+}
+
+.nx-widget-search label {
+  @apply mb-1 block font-semibold;
+}
+
+.nx-search-row {
+  @apply flex gap-2;
+}
+
+.nx-search-row input {
+  @apply min-w-0 flex-1 rounded-md border px-3 py-2;
+  border-color: var(--color-border);
+  background: var(--color-background);
+}
+
+.nx-search-row button,
+.nx-embed-play,
+.nx-button {
+  @apply inline-block cursor-pointer rounded-md px-4 py-2 font-semibold no-underline;
+  background: var(--color-primary);
+  color: var(--color-background);
+}
+
+.nx-post-list,
+.nx-term-list {
+  @apply m-0 flex list-none flex-col gap-3 p-0;
+}
+
+.nx-post-title {
+  @apply m-0 text-base font-semibold;
+}
+
+.nx-post-title a {
+  color: inherit;
+}
+
+.nx-term-count {
+  color: var(--color-muted);
+}
+
+.front-widgets {
+  @apply mx-auto flex max-w-7xl flex-col gap-12 px-4 sm:px-6 lg:px-8;
+}
+
+.nx-widget-featured-post {
+  @apply rounded-xl p-6 sm:p-10;
+  background: var(--color-surface);
+}
+
+.nx-widget-featured-post .nx-post-title {
+  font-size: clamp(1.75rem, 1.2rem + 2.5vw, 3rem);
+  @apply leading-tight font-bold;
+}
+
+.nx-widget-featured-post .nx-post-excerpt {
+  @apply mt-4 max-w-prose text-lg;
+}
+
+.nx-read-more {
+  @apply mt-4 inline-block font-semibold;
+}
+
+.nx-style-cards .nx-post-list,
+.nx-style-hero .nx-post-list {
+  container-type: inline-size;
+  display: grid;
+  gap: 1.5rem;
+}
+
+@media (min-width: 40rem) {
+  .nx-style-cards .nx-post-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 64rem) {
+  .nx-style-cards .nx-post-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.nx-style-cards .nx-post-item {
+  @apply rounded-lg p-5;
+  background: var(--color-surface);
+}
+
+.nx-style-hero .nx-post-title {
+  @apply text-2xl;
+}
+
+/* --- Blocks (stable nx-* classes, SPEC §7.2) ---------------------------------------- */
+
+.nx-block-callout {
+  @apply rounded-lg border-l-4 px-5 py-1;
+  background: var(--color-surface);
+}
+
+.nx-callout-info { border-color: var(--color-info); }
+.nx-callout-warning { border-color: var(--color-warning); }
+.nx-callout-success { border-color: var(--color-success); }
+
+.nx-button-secondary .nx-button {
+  background: transparent;
+  color: var(--color-primary);
+  box-shadow: inset 0 0 0 2px var(--color-primary);
+}
+
+.nx-block-columns {
+  @apply grid gap-6;
+}
+
+@media (min-width: 48rem) {
+  .nx-columns-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nx-columns-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+.nx-column > :first-child { margin-top: 0; }
+
+.nx-block-table {
+  overflow-x: auto;
+}
+
+.nx-block-table table {
+  @apply my-0;
+}
+
+.nx-media-placeholder,
+.nx-block-gallery {
+  @apply rounded-lg;
+  aspect-ratio: 16 / 9;
+  background: var(--color-surface);
+}
+
+.nx-embed {
+  @apply flex flex-col items-center justify-center gap-3 rounded-lg p-6 text-center;
+  aspect-ratio: 16 / 9;
+  background: var(--color-surface);
+}
+
+.nx-embed-notice {
+  @apply m-0 max-w-prose text-sm;
+}
+
+.nx-embed-frame {
+  @apply rounded-lg;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.nx-embed:has(.nx-embed-frame) {
+  padding: 0;
+}
+
+.nx-block-html {
+  overflow-wrap: anywhere;
+}
+
+/* Inline code is marked by its background, not by backticks. */
+.entry-content :not(pre) > code {
+  @apply rounded px-1 py-0.5 font-normal;
+  background: var(--color-surface);
+}
+
+.entry-content :not(pre) > code::before,
+.entry-content :not(pre) > code::after {
+  content: none;
+}

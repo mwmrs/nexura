@@ -1,0 +1,17 @@
+{#include partials/layout sidebar=true wide=false}
+{#title}{#if term}{term.name}{#else if author}{author.name}{/if} – {site.title}{/title}
+{#meta}<meta name="description" content="{#if term}{term.description ?: term.name}{#else if author}Beiträge von {author.name}{/if}">{/meta}
+{#main}
+<header class="archive-header">
+  {#if term}
+  <p class="archive-kind">{term.taxonomy == 'tag' ? 'Schlagwort' : 'Kategorie'}</p>
+  <h1 class="archive-title">{term.name}</h1>
+  {#if term.description}<p class="archive-description">{term.description}</p>{/if}
+  {#else if author}
+  <p class="archive-kind">Autor</p>
+  <h1 class="archive-title">{author.name}</h1>
+  {/if}
+</header>
+{#include partials/post-list /}
+{/main}
+{/include}

@@ -1,0 +1,131 @@
+package de.mwmrs.nexura.app.site;
+
+import de.mwmrs.nexura.core.site.SiteResult;
+import de.mwmrs.nexura.core.site.SiteService;
+import de.mwmrs.nexura.core.term.Taxonomy;
+import jakarta.annotation.security.PermitAll;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.core.Context;
+import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Request;
+import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.core.UriInfo;
+import java.util.Arrays;
+import java.util.List;
+import java.util.UUID;
+import java.util.function.Supplier;
+import org.jboss.logging.Logger;
+
+/**
+ * Routes of the public website (SPEC §8.1). Readable by everyone; what a viewer may see is
+ * decided by {@code AccessControl} inside {@link SiteService}. No logic here beyond routing.
+ */
+@Path("/")
+@PermitAll
+@Produces(MediaType.TEXT_HTML)
+public class SiteResource {
+
+    private static final Logger LOG = Logger.getLogger(SiteResource.class);
+    private static final String PAGE = "{page: [1-9][0-9]{0,5}}";
+
+    private final SiteService site;
+    private final ViewerResolver viewers;
+    private final SiteResponses responses;
+
+    @Context
+    UriInfo uri;
+
+    @Context
+    Request request;
+
+    SiteResource(SiteService site, ViewerResolver viewers, SiteResponses responses) {
+        this.site = site;
+        this.viewers = viewers;
+        this.responses = responses;
+    }
+
+    @GET
+    public Response frontPage() {
+        return respond(() -> site.frontPage(viewers.viewer(), 1, path()));
+    }
+
+    @GET
+    @Path("page/" + PAGE)
+    public Response frontPage(@PathParam("page") int page) {
+        return page == 1 ? permanent("/") : respond(() -> site.frontPage(viewers.viewer(), page, path()));
+    }
+
+    @GET
+    @Path("category/{slug}")
+    public Response category(@PathParam("slug") String slug) {
+        return respond(() -> site.termArchive(viewers.viewer(), Taxonomy.CATEGORY, slug, 1, path()));
+    }
+
+    @GET
+    @Path("category/{slug}/page/" + PAGE)
+    public Response category(@PathParam("slug") String slug, @PathParam("page") int page) {
+        return page == 1 ? permanent("/category/" + slug)
+                : respond(() -> site.termArchive(viewers.viewer(), Taxonomy.CATEGORY, slug, page, path()));
+    }
+
+    @GET
+    @Path("tag/{slug}")
+    public Response tag(@PathParam("slug") String slug) {
+        return respond(() -> site.termArchive(viewers.viewer(), Taxonomy.TAG, slug, 1, path()));
+    }
+
+    @GET
+    @Path("tag/{slug}/page/" + PAGE)
+    public Response tag(@PathParam("slug") String slug, @PathParam("page") int page) {
+        return page == 1 ? permanent("/tag/" + slug)
+                : respond(() -> site.termArchive(viewers.viewer(), Taxonomy.TAG, slug, page, path()));
+    }
+
+    @GET
+    @Path("author/{slug}")
+    public Response author(@PathParam("slug") String slug) {
+        return respond(() -> site.authorArchive(viewers.viewer(), slug, 1, path()));
+    }
+
+    @GET
+    @Path("author/{slug}/page/" + PAGE)
+    public Response author(@PathParam("slug") String slug, @PathParam("page") int page) {
+        return page == 1 ? permanent("/author/" + slug)
+                : respond(() -> site.authorArchive(viewers.viewer(), slug, page, path()));
+    }
+
+    /** Posts under the permalink pattern and hierarchical pages (trailing slashes: {@link RedirectFilter}). */
+    @GET
+    @Path("{path: .+}")
+    public Response content(@PathParam("path") String path) {
+        List<String> segments = Arrays.asList(path.split("/"));
+        return respond(() -> site.resolve(viewers.viewer(), segments, path()));
+    }
+
+    /**
+     * Unexpected errors show the theme's error page; the cause is only logged, with a correlation
+     * ID. If the error page itself fails, the exception mapper answers with Problem Details.
+     */
+    private Response respond(Supplier<SiteResult> page) {
+        SiteResult result;
+        try {
+            result = page.get();
+        } catch (RuntimeException e) {
+            String errorId = UUID.randomUUID().toString();
+            LOG.errorf(e, "Unhandled error %s", errorId);
+            result = site.error(viewers.viewer(), path());
+        }
+        return responses.of(result, request);
+    }
+
+    private Response permanent(String location) {
+        return responses.of(new SiteResult.Redirect(301, location), request);
+    }
+
+    private String path() {
+        return uri.getPath();
+    }
+}

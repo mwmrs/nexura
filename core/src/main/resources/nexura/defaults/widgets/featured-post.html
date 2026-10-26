@@ -1,0 +1,8 @@
+<section class="nx-widget nx-widget-featured-post" id="{widget.id}" aria-label="Aufmacher">
+  <article>
+    <h2 class="nx-post-title"><a href="{post.url}">{post.title}</a></h2>
+    {#if post.publishedIso}<p class="nx-post-meta"><time datetime="{post.publishedIso}">{post.publishedLabel}</time>{#if post.author} · {post.author.name}{/if}</p>{/if}
+    {#if post.excerpt}<p class="nx-post-excerpt">{post.excerpt}</p>{/if}
+    <a class="nx-read-more" href="{post.url}">Weiterlesen<span class="nx-sr-only">: {post.title}</span></a>
+  </article>
+</section>

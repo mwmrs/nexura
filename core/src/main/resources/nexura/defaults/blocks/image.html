@@ -1,0 +1,5 @@
+{! Media delivery with srcset follows in M4; until then only the description is shown. !}
+<figure class="{block.classes}">
+  <div class="nx-media-placeholder" role="img" aria-label="{block.attrs.alt ?: ''}"></div>
+  {#if block.attrs.caption??}<figcaption>{block.attrs.caption}</figcaption>{/if}
+</figure>

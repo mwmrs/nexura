@@ -1,0 +1,17 @@
+{
+  "name": "broken-type",
+  "version": "1",
+  "regions": {
+    "sidebar": "S"
+  },
+  "menuLocations": {
+    "primary": "P"
+  },
+  "defaultWidgets": {
+    "sidebar": [
+      {
+        "type": "evil"
+      }
+    ]
+  }
+}

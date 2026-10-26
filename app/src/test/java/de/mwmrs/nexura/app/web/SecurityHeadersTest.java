@@ -17,8 +17,11 @@ import org.junit.jupiter.params.provider.CsvSource;
 @WithTestResource(PostgresTestResource.class)
 class SecurityHeadersTest {
 
+    // /api/v1/x: the deny policy answers anonymous requests with 401 as soon as an authentication
+    // mechanism exists (in tests through quarkus-test-security, in production from M2 on).
     @ParameterizedTest
-    @CsvSource({"/, 200", "/admin/, 200", "/admin/some/route, 200", "/admin/missing.js, 404", "/does-not-exist, 404", "/api/v1/x, 403"})
+    @CsvSource({"/, 200", "/admin/, 200", "/admin/some/route, 200", "/admin/missing.js, 404", "/does-not-exist, 404",
+            "/api/v1/x, 401", "/theme-assets/default/0.0.0/js/site.js, 404"})
     void everyResponseCarriesSecurityHeaders(String path, int status) {
         ValidatableResponse response = given().redirects().follow(false)
                 .get(path)

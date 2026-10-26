@@ -14,6 +14,7 @@
     <modules>
         <module>plugin-api</module>
         <module>core</module>
+        <module>themes/default</module>
         <module>app</module>
         <module>importer</module>
     </modules>
@@ -28,6 +29,7 @@
         <quarkus.platform.version>3.40.1</quarkus.platform.version>
         <quinoa.version>2.9.3</quinoa.version>
         <archunit.version>1.5.1</archunit.version>
+        <html-sanitizer.version>20261011.1</html-sanitizer.version>
 
         <compiler-plugin.version>3.14.0</compiler-plugin.version>
         <surefire-plugin.version>3.5.3</surefire-plugin.version>
@@ -35,6 +37,7 @@
         <enforcer-plugin.version>3.5.0</enforcer-plugin.version>
         <jar-plugin.version>3.4.2</jar-plugin.version>
         <cyclonedx-plugin.version>2.9.3</cyclonedx-plugin.version>
+        <antrun-plugin.version>3.2.0</antrun-plugin.version>
     </properties>
 
     <dependencyManagement>
@@ -63,9 +66,19 @@
                 <type>test-jar</type>
             </dependency>
             <dependency>
+                <groupId>de.mwmrs.nexura</groupId>
+                <artifactId>nexura-theme-default</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
                 <groupId>io.quarkiverse.quinoa</groupId>
                 <artifactId>quarkus-quinoa</artifactId>
                 <version>${quinoa.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.googlecode.owasp-java-html-sanitizer</groupId>
+                <artifactId>owasp-java-html-sanitizer</artifactId>
+                <version>${html-sanitizer.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.tngtech.archunit</groupId>
@@ -90,6 +103,10 @@
                     <configuration>
                         <parameters>true</parameters>
                     </configuration>
+                </plugin>
+                <plugin>
+                    <artifactId>maven-antrun-plugin</artifactId>
+                    <version>${antrun-plugin.version}</version>
                 </plugin>
                 <plugin>
                     <artifactId>maven-surefire-plugin</artifactId>

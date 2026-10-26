@@ -1,0 +1,49 @@
+{
+  "name": "default",
+  "title": "Nexura Default",
+  "version": "1.0.0",
+  "menuLocations": { "primary": "Hauptmenü", "footer": "Fußzeile" },
+  "regions": {
+    "header": "Kopfzeile",
+    "sidebar": "Seitenleiste",
+    "footer": "Fußzeile",
+    "front-page": "Startseite",
+    "front-page-members": "Startseite (Mitglieder)"
+  },
+  "layouts": {
+    "post": { "wide-hero": "Großes Titelbild", "no-sidebar": "Ohne Seitenleiste" },
+    "page": { "landing": "Landingpage (volle Breite)" }
+  },
+  "defaultWidgets": {
+    "header": [
+      { "type": "site-branding" },
+      { "type": "menu", "settings": { "location": "primary" } }
+    ],
+    "sidebar": [
+      { "type": "search" },
+      { "type": "recent-posts", "settings": { "count": 5, "style": "list" } },
+      { "type": "categories" }
+    ],
+    "footer": [{ "type": "menu", "settings": { "location": "footer" } }],
+    "front-page": [
+      { "type": "featured-post" },
+      { "type": "recent-posts", "settings": { "count": 9, "style": "cards" } }
+    ],
+    "front-page-members": [
+      { "type": "featured-post" },
+      { "type": "recent-posts", "settings": { "title": "Neu für Mitglieder", "count": 9, "style": "cards" } },
+      { "type": "tags", "display": "members" }
+    ]
+  },
+  "tokens": {
+    "color": { "primary": "#1d4ed8", "text": "#111827", "background": "#ffffff" },
+    "font": { "body": "system-ui, sans-serif", "heading": "Georgia, serif" }
+  },
+  "settings": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "showAuthorBox": { "type": "boolean", "default": true, "title": "Autorenbox anzeigen" }
+    }
+  }
+}

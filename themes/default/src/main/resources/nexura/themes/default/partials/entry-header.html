@@ -1,0 +1,12 @@
+<header class="entry-header">
+  {#if content.categories}
+  <p class="entry-categories">{#for term in content.categories}<a href="{term.url}">{term.name}</a>{#if term_hasNext}, {/if}{/for}</p>
+  {/if}
+  <h1 class="entry-title">{content.title}</h1>
+  {#if content.type == 'post'}
+  <p class="entry-meta">
+    <time datetime="{content.publishedIso}">{content.publishedLabel}</time>
+    {#if content.author} · <a href="{content.author.url}">{content.author.name}</a>{/if}
+  </p>
+  {/if}
+</header>
