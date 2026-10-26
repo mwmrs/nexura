@@ -1,0 +1,50 @@
+# Local development: only PostgreSQL, reachable on 127.0.0.1:5432.
+# Start with `docker compose -f deploy/compose.dev.yaml up -d`, then run
+# `mvn quarkus:dev -pl app` (profile %dev uses the passwords from dev-secrets/).
+# Garage follows with the media milestone (M4).
+
+name: nexura-dev
+
+services:
+  postgres:
+    image: postgres:18-alpine@sha256:10a5c69a83035ab5239f5620d708520e8b28f5aa1f2b20143e6024532edadfb5
+    user: "70:70"
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    environment:
+      POSTGRES_DB: nexura
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+      NEXURA_DB_MIGRATOR_PASSWORD_FILE: /run/secrets/db_migrator_password
+      NEXURA_DB_APP_PASSWORD_FILE: /run/secrets/db_app_password
+    secrets:
+      - postgres_password
+      - db_migrator_password
+      - db_app_password
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./scripts/db-init:/docker-entrypoint-initdb.d:ro
+    tmpfs:
+      - /var/run/postgresql:size=1m,uid=70,gid=70
+      - /tmp:size=64m,mode=1777
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "nexura"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres-data: {}
+
+secrets:
+  postgres_password:
+    file: ./dev-secrets/postgres_password
+  db_migrator_password:
+    file: ./dev-secrets/db_migrator_password
+  db_app_password:
+    file: ./dev-secrets/db_app_password

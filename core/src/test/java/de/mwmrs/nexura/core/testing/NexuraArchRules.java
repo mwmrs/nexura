@@ -1,0 +1,100 @@
+package de.mwmrs.nexura.core.testing;
+
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
+
+import com.tngtech.archunit.base.DescribedPredicate;
+import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaMethod;
+import com.tngtech.archunit.lang.ArchCondition;
+import com.tngtech.archunit.lang.ArchRule;
+import com.tngtech.archunit.lang.ConditionEvents;
+import com.tngtech.archunit.lang.SimpleConditionEvent;
+import java.util.List;
+
+/** Architecture rules shared by all Nexura modules (SPEC §2.1, §4.2, §18). */
+public final class NexuraArchRules {
+
+    // Referenced by name so that modules without these APIs on the classpath can use the rules.
+    private static final String HTTP_METHOD = "jakarta.ws.rs.HttpMethod";
+    private static final List<String> ACCESS_ANNOTATIONS = List.of(
+            "jakarta.annotation.security.RolesAllowed",
+            "jakarta.annotation.security.PermitAll",
+            "jakarta.annotation.security.DenyAll",
+            "io.quarkus.security.Authenticated");
+
+    /** Deny by default: every REST endpoint declares its permission explicitly. */
+    public static final ArchRule ENDPOINTS_DECLARE_PERMISSION = methods()
+            .that(areHttpEndpoints())
+            .should(declareAccessAnnotation())
+            .allowEmptyShould(true);
+
+    /** REST resources go through services, never to repositories directly. */
+    public static final ArchRule RESOURCES_DO_NOT_USE_REPOSITORIES = noClasses()
+            .that(areRestResources())
+            .should()
+            .dependOnClassesThat()
+            .haveSimpleNameEndingWith("Repository")
+            .allowEmptyShould(true);
+
+    /** Internals of core stay inside core. */
+    public static final ArchRule CORE_INTERNALS_STAY_IN_CORE = noClasses()
+            .that()
+            .resideOutsideOfPackage("de.mwmrs.nexura.core..")
+            .should()
+            .dependOnClassesThat()
+            .resideInAPackage("de.mwmrs.nexura.core..internal..")
+            .allowEmptyShould(true);
+
+    /** The plugin API is self-contained. */
+    public static final ArchRule PLUGIN_API_IS_SELF_CONTAINED = noClasses()
+            .that()
+            .resideInAPackage("de.mwmrs.nexura.plugin..")
+            .should()
+            .dependOnClassesThat()
+            .resideInAnyPackage("de.mwmrs.nexura.core..", "de.mwmrs.nexura.app..",
+                    "de.mwmrs.nexura.importer..")
+            .allowEmptyShould(true);
+
+    public static final ArchRule NO_PACKAGE_CYCLES = slices()
+            .matching("de.mwmrs.nexura.(**)")
+            .should()
+            .beFreeOfCycles()
+            .allowEmptyShould(true);
+
+    public static final List<ArchRule> ALL = List.of(
+            ENDPOINTS_DECLARE_PERMISSION,
+            RESOURCES_DO_NOT_USE_REPOSITORIES,
+            CORE_INTERNALS_STAY_IN_CORE,
+            PLUGIN_API_IS_SELF_CONTAINED,
+            NO_PACKAGE_CYCLES);
+
+    private NexuraArchRules() {
+    }
+
+    private static DescribedPredicate<JavaMethod> areHttpEndpoints() {
+        return DescribedPredicate.describe("are HTTP endpoints",
+                method -> method.getAnnotations().stream()
+                        .anyMatch(a -> a.getRawType().isAnnotatedWith(HTTP_METHOD)));
+    }
+
+    private static DescribedPredicate<JavaClass> areRestResources() {
+        return DescribedPredicate.describe("are REST resources",
+                type -> type.getMethods().stream().anyMatch(areHttpEndpoints()));
+    }
+
+    private static ArchCondition<JavaMethod> declareAccessAnnotation() {
+        return new ArchCondition<>("declare @RolesAllowed, @PermitAll, @DenyAll or @Authenticated") {
+            @Override
+            public void check(JavaMethod method, ConditionEvents events) {
+                boolean declared = ACCESS_ANNOTATIONS.stream().anyMatch(a ->
+                        method.isAnnotatedWith(a) || method.getOwner().isAnnotatedWith(a));
+                if (!declared) {
+                    events.add(SimpleConditionEvent.violated(method,
+                            method.getFullName() + " has no access annotation"));
+                }
+            }
+        };
+    }
+}

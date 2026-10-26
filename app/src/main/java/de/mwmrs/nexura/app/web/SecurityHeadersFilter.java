@@ -1,0 +1,66 @@
+package de.mwmrs.nexura.app.web;
+
+import de.mwmrs.nexura.core.config.NexuraConfig;
+import io.quarkus.vertx.http.runtime.filters.Filters;
+import io.vertx.core.MultiMap;
+import jakarta.enterprise.event.Observes;
+import jakarta.inject.Singleton;
+
+/**
+ * Adds the security headers from SPEC §2.2 to every response of the public HTTP server,
+ * including static files (admin, theme assets) and error responses.
+ */
+@Singleton
+public class SecurityHeadersFilter {
+
+    static final String CONTENT_SECURITY_POLICY = String.join("; ",
+            "default-src 'self'",
+            "script-src 'self'",
+            "style-src 'self'",
+            "img-src 'self' data:",
+            "font-src 'self'",
+            "connect-src 'self'",
+            "object-src 'none'",
+            "base-uri 'self'",
+            "form-action 'self'",
+            "frame-ancestors 'none'");
+
+    static final String PERMISSIONS_POLICY = String.join(", ",
+            "accelerometer=()", "camera=()", "geolocation=()", "gyroscope=()", "magnetometer=()",
+            "microphone=()", "payment=()", "usb=()", "interest-cohort=()", "browsing-topics=()");
+
+    private final String strictTransportSecurity;
+
+    SecurityHeadersFilter(NexuraConfig config) {
+        NexuraConfig.Hsts hsts = config.security().hsts();
+        this.strictTransportSecurity = hsts.enabled()
+                ? "max-age=" + hsts.maxAge()
+                        + (hsts.includeSubdomains() ? "; includeSubDomains" : "")
+                        + (hsts.preload() ? "; preload" : "")
+                : null;
+    }
+
+    void register(@Observes Filters filters) {
+        filters.register(rc -> {
+            rc.addHeadersEndHandler(v -> apply(rc.response().headers()));
+            rc.next();
+        }, Integer.MAX_VALUE);
+    }
+
+    void apply(MultiMap headers) {
+        // A route may set a stricter policy (e.g. "sandbox" for PDFs); never overwrite it.
+        if (!headers.contains("Content-Security-Policy")) {
+            headers.set("Content-Security-Policy", CONTENT_SECURITY_POLICY);
+        }
+        headers.set("X-Content-Type-Options", "nosniff");
+        headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+        headers.set("Permissions-Policy", PERMISSIONS_POLICY);
+        headers.set("Cross-Origin-Opener-Policy", "same-origin");
+        headers.set("X-Frame-Options", "DENY");
+        if (strictTransportSecurity != null) {
+            headers.set("Strict-Transport-Security", strictTransportSecurity);
+        }
+        headers.remove("Server");
+        headers.remove("X-Powered-By");
+    }
+}

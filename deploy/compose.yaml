@@ -1,0 +1,164 @@
+# Nexura production stack.
+#
+#   scripts/init-secrets.sh        # once: generate secrets/ and garage.toml
+#   cp .env.example .env           # adjust values
+#   docker compose up -d --build
+#   scripts/garage-init.sh         # once: bucket "media" + access key
+#
+# Only "nexura" publishes a port, and by default only on 127.0.0.1 for the
+# reverse proxy. PostgreSQL and Garage live on an internal network without
+# internet access.
+
+name: nexura
+
+x-hardening: &hardening
+  read_only: true
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  restart: unless-stopped
+
+services:
+  nexura:
+    <<: *hardening
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: ${NEXURA_IMAGE:-nexura:local}
+    user: "10001:10001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      garage:
+        condition: service_healthy
+    environment:
+      NEXURA_DB_HOST: postgres
+      NEXURA_TRUSTED_PROXIES: ${NEXURA_TRUSTED_PROXIES:-127.0.0.1}
+      NEXURA_SECURITY_HSTS_ENABLED: ${NEXURA_SECURITY_HSTS_ENABLED:-true}
+      JAVA_TOOL_OPTIONS: ${NEXURA_JAVA_OPTS:--XX:MaxRAMPercentage=75} -Djava.io.tmpdir=/tmp -Dvertx.cacheDirBase=/tmp/vertx
+    secrets:
+      - db_app_password
+      - db_migrator_password
+      - s3_access_key
+      - s3_secret_key
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    ports:
+      - "${NEXURA_HTTP_BIND:-127.0.0.1}:${NEXURA_HTTP_PORT:-8080}:8080"
+    networks:
+      - edge
+      - internal
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9000/q/health"]
+      interval: 15s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+    mem_limit: ${NEXURA_MEM_LIMIT:-768m}
+
+  postgres:
+    <<: *hardening
+    image: postgres:18-alpine@sha256:10a5c69a83035ab5239f5620d708520e8b28f5aa1f2b20143e6024532edadfb5
+    # UID of "postgres" in the alpine image. Running as this user from the start
+    # means the entrypoint needs no capabilities (no chown, no su-exec).
+    user: "70:70"
+    environment:
+      POSTGRES_DB: nexura
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --auth-local=scram-sha-256
+      NEXURA_DB_MIGRATOR_PASSWORD_FILE: /run/secrets/db_migrator_password
+      NEXURA_DB_APP_PASSWORD_FILE: /run/secrets/db_app_password
+    secrets:
+      - postgres_password
+      - db_migrator_password
+      - db_app_password
+    volumes:
+      # PostgreSQL 18 images keep PGDATA below /var/lib/postgresql/<major>/
+      - postgres-data:/var/lib/postgresql
+      - ./scripts/db-init:/docker-entrypoint-initdb.d:ro
+    tmpfs:
+      - /var/run/postgresql:size=1m,uid=70,gid=70
+      - /tmp:size=64m,mode=1777
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "nexura"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 5
+    shm_size: 128m
+
+  garage:
+    <<: *hardening
+    image: dxflrs/garage:v2.5.0@sha256:677e5b758e4425a325b811c425c026bf35a4bf42f7ddbaa773de3f4fd779a5a5
+    user: "10002:10002"
+    command: ["/garage", "server", "--single-node"]
+    depends_on:
+      volume-init:
+        condition: service_completed_successfully
+    environment:
+      # Secrets are mounted 0444 inside the container; the host directory is 0700.
+      GARAGE_ALLOW_WORLD_READABLE_SECRETS: "true"
+      RUST_LOG: garage=info
+    secrets:
+      - garage_rpc_secret
+      - garage_admin_token
+    volumes:
+      - ./garage.toml:/etc/garage.toml:ro
+      - garage-meta:/var/lib/garage/meta
+      - garage-data:/var/lib/garage/data
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD", "/garage", "health", "--quiet"]
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 5
+
+  # The Garage image has no shell and no prepared directories. This one-shot
+  # container hands the volumes to the Garage UID and exits.
+  volume-init:
+    image: busybox:1.37@sha256:bdf57e528e45e4433820e045b29b4597825a1c9e38353532d90a01445013f82e
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+    network_mode: none
+    command: ["chown", "-R", "10002:10002", "/var/lib/garage/meta", "/var/lib/garage/data"]
+    volumes:
+      - garage-meta:/var/lib/garage/meta
+      - garage-data:/var/lib/garage/data
+    restart: "no"
+
+networks:
+  edge: {}
+  internal:
+    internal: true
+
+volumes:
+  postgres-data: {}
+  garage-meta: {}
+  garage-data: {}
+
+secrets:
+  postgres_password:
+    file: ./secrets/postgres_password
+  db_migrator_password:
+    file: ./secrets/db_migrator_password
+  db_app_password:
+    file: ./secrets/db_app_password
+  garage_rpc_secret:
+    file: ./secrets/garage_rpc_secret
+  garage_admin_token:
+    file: ./secrets/garage_admin_token
+  s3_access_key:
+    file: ./secrets/s3_access_key
+  s3_secret_key:
+    file: ./secrets/s3_secret_key

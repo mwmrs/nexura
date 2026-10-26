@@ -1,0 +1,9 @@
+# gitleaks configuration: default rules plus a narrow allowlist.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Publicly known passwords for local development only (see deploy/dev-secrets/README.md)"
+paths = [
+  '''^deploy/dev-secrets/''',
+]

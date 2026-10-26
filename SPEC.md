@@ -1,0 +1,698 @@
+# Nexura – Spezifikation
+
+> Selbst gehostetes, schlankes CMS für Artikel, Blogs und Seiten.
+> Sicherheit an erster Stelle, pragmatisch und modern, mit Themes, Plugins, Berechtigungen auf Beitragsebene und Import bestehender WordPress-Daten.
+
+Dieses Dokument ist die Arbeitsgrundlage für die Umsetzung. Es beschreibt Ziele, Sicherheitsanforderungen, Architektur, Datenmodell und Meilensteine. Wo eine Entscheidung bewusst offen ist, steht sie unter „Offene Punkte“ – dort bitte nachfragen statt raten.
+
+---
+
+## 1. Ziele und Nicht-Ziele
+
+### Ziele
+
+- **Sicherheit hat Vorrang vor Komfort und Funktionsumfang.** Sichere Voreinstellungen, Deny-by-default, nachweisbar getestete Berechtigungen (siehe Abschnitt 2).
+- Artikel (Posts) und Seiten (Pages) erstellen, bearbeiten, planen und veröffentlichen.
+- Berechtigungen pro Beitrag: Lesen, Schreiben und Löschen lassen sich einzelnen Benutzern oder Gruppen zuweisen (siehe Abschnitt 6).
+- Öffentliche Startseite für nicht angemeldete Besucher, optional eine eigene Startseite für angemeldete Mitglieder.
+- Kommentare, moderiert und gegen Spam geschützt.
+- Blockbasierter Editor (Tiptap) mit einem Funktionsumfang für Redakteure, der dem Gutenberg-*Content-Editor* nahekommt.
+- Öffentliche Website wird serverseitig gerendert (schnell, SEO-tauglich, ohne JavaScript lesbar), **mobile-first** gestaltet und nutzt große Bildschirme sinnvoll aus.
+- Themes, die vor allem aus Templates, CSS und Konfiguration bestehen.
+- Erweiterbarkeit über Plugins (zur Build-Zeit).
+- Medien liegen in einem privaten S3-kompatiblen Bucket, nicht im Dateisystem des Servers.
+- Einmaliger, wiederholbarer Import der WordPress-Kerndaten (ohne Plugin-Daten).
+- Betrieb als Docker-Compose-Stack, lauffähig auf ARM64 (Raspberry Pi) und AMD64.
+- Einfachheit vor Vollständigkeit: lieber wenige Funktionen sauber als viele halb.
+
+### Nicht-Ziele (für v1)
+
+- Versionierung bzw. Historie von Beiträgen (für später vorgesehen, siehe Abschnitt 20).
+- Kompatibilität mit WordPress-Plugins oder -Themes.
+- Laufzeitkompatibilität mit dem WordPress-Datenbankschema (das WP-Schema ist nur Importquelle).
+- Full Site Editing (visuelles Bearbeiten von Header, Footer, Templates).
+- Plugins, die zur Laufzeit hochgeladen werden.
+- Selbstregistrierung von Benutzern (Konten werden von Admins angelegt bzw. eingeladen).
+- Multisite / Mandantenfähigkeit.
+- Native Image (GraalVM). Betrieb im JVM-Modus.
+- Echtzeit-Kollaboration im Editor.
+
+---
+
+## 2. Sicherheitsprinzipien
+
+Sicherheit ist eine Querschnittsanforderung, kein eigener Meilenstein. Jede Funktion wird von Anfang an mit den folgenden Prinzipien gebaut.
+
+### 2.1 Grundsätze
+
+- **Referenzrahmen:** OWASP ASVS 5.0, Level 2 für das Gesamtsystem; für Authentifizierung, Sitzungen und Zugriffskontrolle werden die Level-3-Anforderungen angestrebt. `docs/security.md` dokumentiert, welche Anforderungen wie umgesetzt und getestet sind.
+- **Deny by default:** Jeder REST-Endpunkt, jede Route und jeder Service-Zugriff ist ohne explizite Berechtigung verboten. Ein Architekturtest (ArchUnit) schlägt fehl, wenn ein Endpunkt ohne Berechtigungsannotation existiert.
+- **Zentrale Zugriffsprüfung:** Berechtigungen werden an genau einer Stelle ausgewertet (siehe Abschnitt 6) und bei Listenabfragen bereits in der Datenbankabfrage angewendet, nicht nachträglich gefiltert.
+- **Sichere Voreinstellungen:** Neue Inhalte sind Entwürfe, neue Kommentare sind `pending`, Registrierung ist aus, 2FA ist für alle Rollen mit Schreibrechten Pflicht.
+- **Minimale Rechte überall:** Datenbankbenutzer, S3-Schlüssel, Container, Rollen.
+- **Keine ausgehenden Verbindungen** außer explizit erlaubten (Turnstile-Verifikation, SMTP). Keine Server-seitigen Abrufe von URLs aus Benutzereingaben (kein oEmbed-Fetch, keine Remote-Bilder), damit keine SSRF möglich ist.
+- **Keine Informationspreisgabe:** Keine Stacktraces nach außen, identische Fehlermeldungen bei falschem Benutzer oder falschem Passwort, nicht berechtigte Zugriffe auf geschützte Inhalte liefern 404.
+
+### 2.2 Anwendung
+
+- Eingaben werden validiert (Bean Validation an der API-Grenze, Schema-Validierung für Editor-Dokumente), Ausgaben kontextabhängig kodiert (Qute escaped standardmäßig; `raw` nur für sanitisiertes HTML aus genau einer Stelle).
+- HTML aus Fremdquellen (Import, `html`-Block) wird mit dem OWASP Java HTML Sanitizer und einer Allowlist-Policy bereinigt.
+- **Content Security Policy** strikt: kein `unsafe-inline`, kein `unsafe-eval`, Skripte und Styles nur von eigener Herkunft (bzw. mit Nonce). Der Renderer erzeugt keine `style`-Attribute und keine Inline-Skripte.
+- Weitere Header: HSTS (konfigurierbar), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` restriktiv, `Cross-Origin-Opener-Policy: same-origin`, `frame-ancestors 'none'`.
+- Rate-Limiting in der Anwendung für Login, 2FA, Passwort-Reset, Kommentare und Uploads.
+- **Sicherheits-Auditlog** (Tabelle `security_event`): Logins (erfolgreich/fehlgeschlagen), 2FA-Änderungen, Passwortänderungen, Rollen- und Berechtigungsänderungen, Benutzerverwaltung, Einstellungsänderungen, Plugin-/Theme-Aktivierung. Der Anwendungs-Datenbankbenutzer darf in diese Tabelle nur einfügen und lesen, nicht ändern oder löschen.
+- Datenschutz: IP-Adressen werden nur gesalzen gehasht gespeichert (Salz rotiert), E-Mail-Adressen von Kommentatoren sind nie öffentlich.
+
+### 2.3 Infrastruktur
+
+- Container laufen als Nicht-Root-Benutzer, mit schreibgeschütztem Root-Dateisystem, `no-new-privileges` und ohne zusätzliche Capabilities.
+- PostgreSQL und Garage hängen nur in einem internen Docker-Netzwerk; von außen erreichbar ist ausschließlich die App (und diese nur für den Reverse Proxy).
+- Getrennte Datenbankrollen: eine Migrationsrolle (DDL, nur für Flyway) und eine Anwendungsrolle (nur DML, keine Schemaänderungen).
+- S3-Zugangsschlüssel nur für den Bucket `media`; der Bucket ist **nicht öffentlich**, alle Medien werden über die App ausgeliefert.
+- Geheimnisse (Datenbankpasswörter, S3-Schlüssel, Session- und Hash-Salze, SMTP) nur über Umgebungsvariablen oder Docker Secrets, nie im Repository. Ein Secret-Scan (z. B. gitleaks) läuft in CI.
+- Image-Versionen werden fest gepinnt (Digest).
+
+### 2.4 Lieferkette und Prüfung
+
+- Abhängigkeits- und Image-Scans in CI (z. B. OWASP Dependency-Check oder Trivy für Maven, `npm audit` für den Admin, Trivy für Container-Images). Kritische Funde brechen den Build.
+- SBOM (CycloneDX) für Backend und Admin.
+- Statische Analyse (SonarQube oder vergleichbar).
+- Automatischer DAST-Scan (OWASP ZAP Baseline) gegen den laufenden Stack in CI.
+- Berechtigungsmatrix-Tests: Für jeden Endpunkt und jede Rolle wird geprüft, dass erlaubte Zugriffe funktionieren und alle anderen abgewiesen werden.
+- Am Ende jedes Meilensteins: Sicherheitsreview gegen die Checkliste in `docs/security.md`.
+
+---
+
+## 3. Technologie-Stack
+
+| Bereich | Technologie |
+|---|---|
+| Sprache Backend | Java 21 LTS (oder neuer LTS, sofern von Quarkus unterstützt) |
+| Backend-Framework | Quarkus (aktuelle stabile 3.x), Quarkus REST, Hibernate ORM mit Panache, Flyway, SmallRye OpenAPI, SmallRye Health, Quarkus Scheduler, Quarkus Mailer |
+| Templates (öffentliche Seite) | Qute |
+| Datenbank | PostgreSQL (aktuelle stabile Version) |
+| Objektspeicher | S3-kompatibel, im Betrieb **Garage**; Zugriff über die Quarkiverse-Extension `quarkus-amazon-s3` |
+| Admin-Frontend | Angular (aktuelle Version, Standalone-Komponenten, Signals) |
+| Editor | Tiptap (ProseMirror) |
+| CSS im Standard-Theme | Tailwind CSS 4 (Standalone-CLI im Maven-Build, kein Node für das Theme nötig) |
+| API-Client im Admin | generiert mit `openapi-generator` (Generator `typescript-angular`) aus der eingecheckten `openapi.yaml` |
+| HTML-Sanitisierung | OWASP Java HTML Sanitizer |
+| Build | Maven (Multi-Modul), Angular CLI; Integration über Quinoa |
+| Tests | JUnit 5, Quarkus Test, Dev Services (Testcontainers), ArchUnit, Vitest im Admin |
+| Laufzeit | Docker Compose, Images für `linux/arm64` und `linux/amd64` |
+
+Neue, schwergewichtige Abhängigkeiten bitte vor dem Einbau kurz begründen. Sicherheitsrelevante Funktionen (Hashing, TOTP, Kryptografie) nicht selbst implementieren, sondern etablierte Bibliotheken verwenden.
+
+---
+
+## 4. Architektur
+
+### 4.1 Überblick
+
+```
+                     Browser (Besucher, Mitglieder)      Browser (Redaktion)
+                                   │                            │
+                     Reverse Proxy (TLS, z. B. Cloudflare + Lighttpd)
+                                   │                            │
+                 ┌─────────────────▼────────────────────────────▼─────────┐
+                 │                    nexura-app (Quarkus)            │
+                 │  ┌──────────────┐  ┌───────────┐  ┌─────────────────┐  │
+                 │  │ Public Site  │  │ REST API  │  │ Admin (SPA,     │  │
+                 │  │ (Qute, SSR)  │  │ /api/v1   │  │ /admin)         │  │
+                 │  └──────┬───────┘  └─────┬─────┘  └─────────────────┘  │
+                 │         └── Zugriffskontrolle · Services · Domain ──┐  │
+                 └────────────────────┬────────────────────────────────┼──┘
+                    internes Netz     │                                │
+                               PostgreSQL                        Garage (S3, privat)
+
+   nexura-importer (Quarkus Command Mode) ──► liest WP-MySQL + uploads/ ──► schreibt PostgreSQL + S3
+```
+
+### 4.2 Repository-Struktur (Maven-Multi-Modul)
+
+```
+nexura/
+├── pom.xml                      # Parent-POM
+├── core/                        # Domänenmodell, Entities, Repositories, Services, Zugriffskontrolle, Renderer, Flyway-Migrationen
+├── plugin-api/                  # Öffentliche Schnittstellen für Plugins (stabil halten, gut dokumentieren)
+├── app/                         # Quarkus-Anwendung: Public Site, REST API, Auslieferung des Admins
+├── importer/                    # Quarkus Command Mode: WordPress-Import
+├── admin/                       # Angular-Workspace (Admin-SPA)
+├── api/                         # openapi.yaml (eingecheckt) + Generierung des TypeScript-Clients
+├── plugins/
+│   └── reading-time/            # Beispiel-Plugin (Build-Time)
+├── themes/
+│   └── default/                 # Standard-Theme (Tailwind, wird ins App-Image gepackt)
+├── deploy/
+│   ├── compose.yaml
+│   ├── garage.toml.example
+│   ├── .env.example
+│   └── scripts/                 # Backup, Garage-Initialisierung, Datenbankrollen
+└── docs/                        # security.md, themes.md, plugins.md, operations.md
+```
+
+- `core` ist eine Bibliothek mit Jandex-Index, damit `app` und `importer` dieselben Entities und Services nutzen.
+- Der Admin wird mit Quinoa in den Build von `app` integriert und unter `/admin` ausgeliefert. Ziel: **ein** Deployment-Artefakt.
+- Die `openapi.yaml` wird aus der laufenden App exportiert und eingecheckt; der Client wird daraus generiert.
+- Basispaket: `de.mwmrs.nexura` (anpassbar).
+
+---
+
+## 5. Datenmodell
+
+Alle Tabellen werden per Flyway angelegt (`core/src/main/resources/db/migration`). Primärschlüssel: `bigint generated always as identity`. Zeitstempel: `timestamptz`. Zusätzliche, nicht strukturierte Felder: `jsonb`. Nach außen (URLs, API) werden keine fortlaufenden IDs für Medien und Tokens verwendet, sondern zufällige UUIDs.
+
+### 5.1 Benutzer und Gruppen
+
+**`app_user`**
+`id`, `username` (unique), `email` (unique), `display_name`, `slug` (unique, für Autorenseiten), `password_hash`, `password_scheme` (`argon2id` | `wp_phpass` | `wp_bcrypt` | `wp_md5`), `must_change_password`, `role` (`admin` | `editor` | `author` | `contributor` | `member`), `totp_secret` (verschlüsselt), `totp_enabled`, `active`, `failed_logins`, `locked_until`, `created_at`, `updated_at`, `last_login_at`.
+
+**`recovery_code`**
+`id`, `user_id`, `code_hash`, `used_at`.
+
+**`user_group`** / **`user_group_member`**
+`user_group`: `id`, `name` (unique), `description`.
+`user_group_member`: `group_id`, `user_id`, PK über beide.
+
+**`session`**
+`id_hash` (PK, SHA-256 des Session-Tokens), `user_id`, `created_at`, `last_seen_at`, `expires_at`, `ip_hash`, `user_agent`, `mfa_verified`, `reauth_at`.
+
+**`one_time_token`**
+`token_hash` (PK), `user_id`, `purpose` (`invite` | `password_reset` | `email_change` | `preview`), `target_id`, `expires_at`, `used_at`.
+
+### 5.2 Inhalte
+
+**`content`**
+`id`, `type` (`post` | `page`), `status` (`draft` | `pending` | `scheduled` | `published` | `trash`), `visibility` (`public` | `members` | `restricted`), `acl_inherit` (nur Pages), `title`, `slug`, `excerpt`, `body` (`jsonb`, ProseMirror-Dokument, nullable), `body_legacy_html` (`text`, nullable, siehe 7.3), `author_id`, `parent_id` (nur Pages), `menu_order`, `featured_media_id`, `comments_enabled`, `seo` (`jsonb`: title, description, canonical, noindex), `meta` (`jsonb`), `version` (optimistisches Locking), `updated_by`, `published_at`, `created_at`, `updated_at`.
+Unique: (`type`, `parent_id`, `slug`) für Pages, (`type`, `slug`) für Posts.
+
+**`content_acl`**
+`id`, `content_id`, `principal_type` (`user` | `group`), `principal_id`, `can_read`, `can_write`, `can_delete`. Unique: (`content_id`, `principal_type`, `principal_id`).
+
+**`content_autosave`**
+`content_id`, `user_id`, `title`, `excerpt`, `body`, `updated_at`. PK über (`content_id`, `user_id`). Genau ein Zwischenstand je Benutzer und Inhalt, **keine Historie**. Wird beim Speichern verworfen.
+
+**`term`** / **`content_term`**
+`term`: `id`, `taxonomy` (`category` | `tag`), `name`, `slug`, `description`, `parent_id`. Unique: (`taxonomy`, `slug`).
+`content_term`: `content_id`, `term_id`.
+
+**`media`**
+`id`, `public_id` (UUID, unique), `storage_key` (unique), `original_filename`, `mime_type`, `size_bytes`, `sha256` (unique), `width`, `height`, `alt_text`, `caption`, `visibility` (`public` | `protected`), `uploaded_by`, `created_at`, `deleted_at`.
+
+**`content_media`**
+`content_id`, `media_id`. Wird beim Speichern aus dem Dokument abgeleitet (Bilder, Galerien, Beitragsbild). Grundlage für Zugriffsprüfung geschützter Medien und den Verwendungsnachweis.
+
+**`comment`**
+`id`, `content_id`, `parent_id`, `user_id` (nullable), `author_name`, `author_email`, `author_url`, `body` (Plaintext), `status` (`pending` | `approved` | `spam` | `trash`), `ip_hash`, `created_at`, `moderated_by`, `moderated_at`.
+
+**`menu`** / **`menu_item`**
+`menu`: `id`, `name`, `location` (vom Theme deklariert).
+`menu_item`: `id`, `menu_id`, `parent_id`, `position`, `label`, `target_type` (`content` | `term` | `url`), `target_id`, `url`, `open_in_new_tab`. Einträge, die auf für den Betrachter nicht lesbare Inhalte zeigen, werden nicht angezeigt.
+
+### 5.3 System
+
+**`setting`**: `key` (PK), `value` (`jsonb`), `updated_at`, `updated_by`.
+Beispiele: `site.title`, `site.tagline`, `site.timezone`, `site.locale`, `reading.front_page_public` (`posts` | Page-ID), `reading.front_page_members` (`none` | `posts` | Page-ID), `reading.posts_per_page`, `permalink.post_pattern`, `comments.*`, `theme.active`, `theme.settings.<theme>`, `security.*`.
+
+**`redirect`**: `id`, `source_path` (unique), `target_path`, `status_code` (301 | 302 | 410), `hits`, `created_at`.
+
+**`security_event`**: `id`, `occurred_at`, `type`, `user_id`, `ip_hash`, `details` (`jsonb`). Nur INSERT/SELECT für die Anwendungsrolle.
+
+**`import_mapping`**: `source_system`, `source_type`, `source_id`, `target_id`, `imported_at`. PK über die ersten drei Spalten.
+
+### 5.4 Regeln
+
+- Löschen von Inhalten erfolgt als Statuswechsel nach `trash`; endgültiges Löschen nur durch Admins.
+- Medien werden weich gelöscht; solange `content_media` auf sie verweist, wird das Löschen abgelehnt.
+- Geplante Veröffentlichung: Ein Scheduler setzt minütlich `scheduled` → `published`, wenn `published_at` erreicht ist.
+- Parallele Bearbeitung wird über `version` erkannt; ein veralteter Stand wird mit 409 abgelehnt.
+
+---
+
+## 6. Zugriffskontrolle
+
+### 6.1 Rollen (global)
+
+| Rolle | Rechte |
+|---|---|
+| `admin` | alles, inkl. Benutzer, Gruppen, Einstellungen, Themes, Plugins, `html`-Block |
+| `editor` | alle Inhalte mit Sichtbarkeit `public` oder `members` lesen, schreiben, löschen und veröffentlichen; Medien, Taxonomien, Menüs, Kommentare verwalten. Für `restricted`-Inhalte nur über die ACL. |
+| `author` | eigene Inhalte erstellen, bearbeiten, löschen und veröffentlichen; Medien hochladen |
+| `contributor` | eigene Inhalte erstellen und bearbeiten, nur zur Prüfung einreichen (`pending`); löschen nur, solange nicht veröffentlicht |
+| `member` | kein Zugang zum Admin; liest `members`-Inhalte und `restricted`-Inhalte mit Leserecht; darf kommentieren; eigenes Konto verwalten |
+
+### 6.2 Sichtbarkeit und ACL
+
+Jeder Inhalt hat eine Sichtbarkeit:
+
+- `public`: für alle lesbar, auch ohne Anmeldung.
+- `members`: für alle angemeldeten Benutzer lesbar.
+- `restricted`: nur für Admins, den Eigentümer und die in `content_acl` eingetragenen Benutzer und Gruppen.
+
+Über `content_acl` werden je Benutzer oder Gruppe die Rechte `read`, `write` und `delete` vergeben. Das gilt für alle Sichtbarkeitsstufen: Auch bei öffentlichen Beiträgen kann man so z. B. einer Gruppe Schreibrechte geben.
+
+**Auswertung (in dieser Reihenfolge):**
+1. `admin` darf alles.
+2. Der Eigentümer (`author_id`) darf seinen Inhalt lesen, schreiben und löschen, im Rahmen seiner Rolle (Contributor: siehe 6.1).
+3. `editor` hat volle Rechte auf `public`- und `members`-Inhalte.
+4. ACL-Einträge des Benutzers und aller seiner Gruppen werden vereinigt. `write` und `delete` schließen `read` ein.
+5. Lesen ohne ACL-Eintrag: `public` für alle, `members` für Angemeldete, `restricted` für niemanden sonst.
+6. Alles andere ist verboten.
+
+`write`- und `delete`-Rechte aus der ACL wirken nur für Benutzer mit mindestens der Rolle `contributor`; Mitglieder (`member`) erhalten über die ACL höchstens Leserechte.
+
+**Vererbung bei Seiten:** Ist `acl_inherit` gesetzt, übernimmt eine Seite Sichtbarkeit und ACL ihrer Elternseite (rekursiv). Neu angelegte Unterseiten erben standardmäßig. So lassen sich ganze Bereiche (z. B. ein Mitgliederbereich) mit einer Einstellung schützen.
+
+### 6.3 Durchsetzung
+
+- Die Auswertung liegt in **einem** Service (`AccessControl`) in `core`. Er liefert sowohl Einzelentscheidungen (`canRead(user, content)`) als auch ein Prädikat für Datenbankabfragen, damit Listen, Paginierung und Zählungen korrekt bleiben.
+- Gilt überall, wo Inhalte auftauchen: Einzelansicht, Archive, Startseite, Suche, Autorenseiten, Vor/Zurück-Links, Menüs, Kommentare, Term-Zähler, REST-Listen, Vorschau, Medien.
+- **Feeds und Sitemap enthalten ausschließlich `public`-Inhalte.**
+- Nicht berechtigter Zugriff auf `restricted`-Inhalte liefert 404 (keine Preisgabe der Existenz). `members`-Inhalte leiten nicht angemeldete Besucher zur Anmeldung weiter.
+- Antworten mit nicht öffentlichen Inhalten oder für angemeldete Benutzer tragen `Cache-Control: private, no-store`, damit kein Proxy oder CDN sie zwischenspeichert.
+- Für jede Rolle und jede Sichtbarkeitsstufe gibt es Tests (Berechtigungsmatrix), inklusive Listen- und Suchabfragen.
+
+---
+
+## 7. Inhaltsmodell und Rendering
+
+### 7.1 Blocktypen (v1)
+
+Der Inhalt eines Beitrags ist ein ProseMirror-JSON-Dokument. Unterstützte Knoten:
+
+**Blöcke:** `paragraph`, `heading` (Ebene 2–6), `bulletList`, `orderedList`, `listItem`, `blockquote`, `codeBlock` (mit Sprache), `horizontalRule`, `image` (`mediaId`, `alt`, `caption`, `align`), `gallery` (Liste von `mediaId`, Spaltenzahl, `align`), `embed` (YouTube, Vimeo; Allowlist), `table` (`align`), `columns` / `column` (2–3 Spalten, `align`), `callout` (Variante: info, warning, success), `button` (Text, URL, Variante), `html` (nur Rolle `admin`, wird sanitisiert).
+
+**Ausrichtung (`align`):** `content` (Textbreite, Standard), `wide` (breiter als der Text), `full` (volle Bildschirmbreite). So nutzen Bilder, Galerien, Spalten und Tabellen große Bildschirme, während der Fließtext lesbar bleibt.
+
+**Marks:** `bold`, `italic`, `underline`, `strike`, `code`, `link` (`href`, `target`), `highlight`, `subscript`, `superscript`.
+
+### 7.2 Server-seitiges Rendering
+
+- Ein Java-Renderer durchläuft das Dokument rekursiv. Jeder Blocktyp wird über ein Qute-Partial `blocks/<typ>.html` gerendert; das aktive Theme kann jedes Partial überschreiben.
+- Der Renderer erzeugt stabile, dokumentierte CSS-Klassen (`nx-block`, `nx-block-image`, `nx-align-wide`, `nx-callout-warning` …), aber **keine `style`-Attribute** (CSP).
+- Marks werden in Java gerendert. Alle Texte werden HTML-escaped; Link-URLs werden validiert (`http`, `https`, `mailto`, relative Pfade). Externe Links erhalten `rel="noopener noreferrer"`.
+- Unbekannte Knotentypen werden übersprungen und geloggt.
+- Beim Speichern wird das Dokument gegen ein Schema validiert (erlaubte Knoten, Attribute, Verschachtelung, Rolle für `html`). Ungültige Dokumente → 422.
+- Embeds werden ohne Drittanbieter-Anfrage gerendert: ein neutraler Platzhalter mit Hinweis, erst nach Klick wird der Player geladen. Es werden keine Vorschaubilder vom Anbieter geladen.
+- Bilder werden mit `srcset`/`sizes` aus den Bildvarianten gerendert, mit `width`/`height` und `loading="lazy"` (außer dem ersten Bild).
+
+### 7.3 Importierte Inhalte (Legacy-HTML)
+
+- Der Importer füllt `body_legacy_html` mit sanitisiertem HTML, `body` bleibt leer.
+- Das öffentliche Rendering gibt `body_legacy_html` aus, nachdem es beim Speichern und zusätzlich beim Rendern sanitisiert wurde.
+- Öffnet ein Redakteur einen solchen Beitrag im Editor, übersetzt Tiptap das HTML in seine Struktur. Beim Speichern wird `body` gesetzt und `body_legacy_html` geleert.
+
+---
+
+## 8. Öffentliche Website
+
+### 8.1 Routen
+
+| Pfad | Inhalt |
+|---|---|
+| `/` | Startseite. Nicht angemeldete Besucher sehen `reading.front_page_public` (Beitragsliste oder statische Seite). Angemeldete Benutzer sehen `reading.front_page_members`, falls gesetzt, sonst ebenfalls die öffentliche Startseite. |
+| Beitrag | gemäß `permalink.post_pattern`: `/{slug}`, `/{yyyy}/{mm}/{slug}` oder `/blog/{slug}` |
+| `/{pfad}` | Seiten, hierarchisch (`/ueber-uns/team`) |
+| `/category/{slug}`, `/tag/{slug}` | Archive je Kategorie / Schlagwort |
+| `/author/{slug}` | Autorenarchiv |
+| `/search?q=` | Volltextsuche (PostgreSQL `tsvector`, Sprache aus `site.locale`), nur lesbare Inhalte |
+| `/login`, `/logout` | Anmeldung (vom Theme gestaltet), inkl. 2FA-Schritt |
+| `/account` | eigenes Konto: Passwort, 2FA, aktive Sitzungen |
+| `/password-reset`, `/invite/{token}` | Passwort zurücksetzen, Einladung annehmen |
+| `/feed` | RSS 2.0 der neuesten öffentlichen Beiträge; zusätzlich `/category/{slug}/feed` |
+| `/sitemap.xml`, `/robots.txt`, `/.well-known/security.txt` | automatisch erzeugt |
+| `/media/{publicId}/{variante}` | Medienauslieferung (siehe 11) |
+| `/theme-assets/{theme}/{version}/…` | statische Theme-Dateien, lange Cache-Dauer |
+| `/preview/{token}` | Vorschau unveröffentlichter Inhalte, Token kurzlebig und an den Benutzer gebunden |
+
+Vor dem Routing wird die Tabelle `redirect` geprüft. Archive sind paginiert (`/page/{n}`).
+
+### 8.2 Template-Hierarchie
+
+Das erste vorhandene Template gewinnt:
+
+- Beitrag: `single-post-{slug}` → `single-post` → `single` → `index`
+- Seite: `page-{slug}` → `page` → `index`
+- Kategorie: `category-{slug}` → `category` → `archive` → `index`
+- Schlagwort: `tag-{slug}` → `tag` → `archive` → `index`
+- Autor: `author` → `archive` → `index`
+- Startseite (öffentlich): `front-page` → `home` → `index`; Startseite (Mitglieder): `front-page-members` → `front-page` → `home` → `index`
+- Suche: `search` → `index`
+- Konto: `login`, `account`, `password-reset` (Fallback im Standard-Theme)
+- Fehler: `404`, `error`
+
+### 8.3 SEO und Caching
+
+- `<title>`, Meta-Description, Canonical, OpenGraph und Twitter-Card aus `content.seo` mit sinnvollen Fallbacks. Nicht öffentliche Inhalte erhalten `noindex`.
+- Öffentliche Seiten für nicht angemeldete Besucher: kurze Browser-Cache-Dauer, längere für geteilte Caches (`s-maxage`), `ETag`. Werte konfigurierbar.
+- Alles andere: `Cache-Control: private, no-store` (siehe 6.3).
+- Ein serverseitiger Render-Cache gilt nur für öffentliche Inhalte und anonyme Anfragen und wird beim Speichern bzw. Veröffentlichen gezielt invalidiert.
+
+---
+
+## 9. Kommentare
+
+- Kommentare sind erlaubt; global (`comments.enabled`) und pro Inhalt (`comments_enabled`) abschaltbar.
+- Kommentieren dürfen alle, die den Inhalt lesen dürfen. Ob anonyme Kommentare erlaubt sind, regelt `comments.allow_anonymous` (Standard: ja für `public`-Inhalte).
+- Anonyme Kommentare sind immer zunächst `pending`. Kommentare angemeldeter Benutzer können per Einstellung automatisch freigegeben werden (Standard: nein).
+- Spam-Schutz: Cloudflare Turnstile (konfigurierbar, für anonyme Kommentare standardmäßig an), Honeypot-Feld, Mindestzeit zwischen Seitenaufruf und Absenden, Rate-Limit pro IP-Hash, maximale Länge, maximale Anzahl Links.
+- Kommentare sind Plaintext; beim Rendern werden URLs verlinkt mit `rel="nofollow ugc noopener"`. Kein HTML, kein Markdown.
+- Antworten bis zu einer konfigurierbaren Tiefe (Standard: 3).
+- Moderation im Admin (freigeben, Spam, Papierkorb) für Editoren und Admins sowie für Autoren bei eigenen Beiträgen.
+- Optional E-Mail-Benachrichtigung an Moderatoren bei neuen Kommentaren.
+
+---
+
+## 10. Themes und Gestaltung
+
+### 10.1 Gestaltungsgrundsätze
+
+- **Mobile-first:** Basisstile für kleine Bildschirme, Erweiterungen über Breakpoints nach oben. Komponenten nutzen wo sinnvoll Container Queries.
+- **Große Bildschirme nutzen:** Fließtext bleibt in lesbarer Breite (ca. 65–75 Zeichen); der Platz wird über Layout genutzt (Seitenleisten, mehrspaltige Archive, Blöcke mit `align: wide` und `full`).
+- Fließende Typografie (`clamp()`), helles und dunkles Farbschema über `prefers-color-scheme`, Berücksichtigung von `prefers-reduced-motion`.
+- Barrierefreiheit nach WCAG 2.2 AA (Kontraste, Fokus sichtbar, Skip-Link, semantisches HTML, Tastaturbedienung).
+- Kein JavaScript für die Grundfunktion der öffentlichen Seite; JavaScript nur zur Verbesserung (z. B. Embed-Klick, Menü-Toggle) und ausschließlich als externe Datei.
+
+### 10.2 Standard-Theme und Tailwind
+
+- Das Standard-Theme wird mit **Tailwind CSS 4** gebaut. Die Standalone-CLI läuft im Maven-Build; das erzeugte, minifizierte CSS bekommt einen Inhalts-Hash im Dateinamen.
+- Design-Tokens aus `theme.json` werden als CSS Custom Properties bereitgestellt und in Tailwinds `@theme` verwendet.
+- Artikeltexte nutzen das Typography-Plugin (`prose`) mit Anpassungen für die `nx-*`-Blockklassen.
+- **Nexura selbst hängt nicht von Tailwind ab.** Andere Themes können beliebiges CSS verwenden, müssen es aber fertig gebaut mitbringen.
+
+### 10.3 Aufbau eines Themes
+
+```
+themes/<name>/
+├── theme.json            # Metadaten, Design-Tokens, Menü-Orte, Einstellungs-Schema
+├── templates/            # index.html, single.html, page.html, archive.html, login.html, 404.html …
+├── partials/             # header.html, footer.html, pagination.html …
+├── blocks/               # optionale Überschreibungen der Block-Partials
+└── assets/               # fertig gebautes CSS, Schriften, Bilder, optionales JS
+```
+
+**`theme.json` (Beispiel):**
+
+```json
+{
+  "name": "default",
+  "title": "Nexura Default",
+  "version": "1.0.0",
+  "menuLocations": { "primary": "Hauptmenü", "footer": "Fußzeile" },
+  "tokens": {
+    "color": { "primary": "#1d4ed8", "text": "#111827", "background": "#ffffff" },
+    "font": { "body": "system-ui, sans-serif", "heading": "Georgia, serif" }
+  },
+  "settings": {
+    "type": "object",
+    "properties": {
+      "showAuthorBox": { "type": "boolean", "default": true, "title": "Autorenbox anzeigen" }
+    }
+  }
+}
+```
+
+### 10.4 Laden und Ausliefern
+
+- Das Standard-Theme liegt im Classpath der App.
+- Weitere Themes liegen in einem gemounteten Verzeichnis (`/data/themes`, für die App schreibgeschützt eingebunden) und werden über einen eigenen Qute-Template-Locator geladen. Themes enthalten keinen Java-Code.
+- Theme-Einstellungen werden im Admin aus dem JSON-Schema als Formular erzeugt.
+- Mit `nexura.themes.dev-mode=true` werden Templates bei jeder Anfrage neu geladen (nur für die Theme-Entwicklung, in Produktion nicht erlaubt).
+- Fonts werden lokal aus den Theme-Assets geladen, nicht von Drittanbietern.
+
+### 10.5 Template-Datenvertrag
+
+Jedes Template erhält dokumentierte Objekte, u. a. `site`, `theme` (Tokens, Einstellungen), `menus` (nach Ort, bereits nach Berechtigung gefiltert), `request`, `viewer` (angemeldet ja/nein, Anzeigename, Rolle – keine sensiblen Daten), sowie je nach Seitentyp `content`, `posts` (mit `pagination`), `term`, `author`, `query`, `comments`. Diese Objekte sind Java-Records mit `@TemplateData` und werden in `docs/themes.md` beschrieben. Templates greifen nie direkt auf Entities zu.
+
+---
+
+## 11. Medien
+
+- Speicherung im privaten Bucket unter `media/{uuid}/original.{ext}`; ausgeliefert ausschließlich über die App.
+- Upload über die App (Multipart), maximale Dateigröße konfigurierbar.
+- **Prüfung beim Upload:**
+  - MIME-Typ anhand der Dateisignatur, Allowlist: JPEG, PNG, GIF, WebP, PDF. **SVG ist in v1 nicht erlaubt.**
+  - Maximale Pixelzahl (Schutz vor Dekompressionsbomben), Bildverarbeitung in einem begrenzten Thread-Pool.
+  - Bilder werden neu kodiert (entfernt eingebettete Nutzlasten und EXIF-Metadaten, wendet Ausrichtung an).
+  - SHA-256 berechnen, Duplikate erkennen.
+- **Sichtbarkeit:** `public` oder `protected`. Medien, die im Editor eines `members`- oder `restricted`-Inhalts hochgeladen werden, sind standardmäßig `protected`. Geschützte Medien werden nur ausgeliefert, wenn der Betrachter mindestens einen verweisenden Inhalt (`content_media`) lesen darf oder Admin/Editor ist; Antworten mit `Cache-Control: private, no-store`.
+- **Bildvarianten** bei Bedarf: `/media/{publicId}/w{breite}.{format}`. Erlaubte Breiten aus einer festen Liste (z. B. 320, 640, 960, 1280, 1920). Erzeugte Varianten werden im Bucket abgelegt; öffentliche Varianten mit `Cache-Control: public, max-age=31536000, immutable`.
+- PDFs werden mit `Content-Disposition: attachment` und `Content-Security-Policy: sandbox` ausgeliefert.
+
+---
+
+## 12. Plugins (Build-Time)
+
+Plugins sind vertrauenswürdiger Code, der zur Build-Zeit eingebunden und vorher geprüft wird. Ein Plugin ist ein Maven-Modul, das `plugin-api` nutzt. Es kann:
+
+- auf Ereignisse reagieren (CDI-Events): `ContentSaved`, `ContentPublished`, `ContentTrashed`, `MediaUploaded`, `CommentCreated`, `UserCreated`;
+- Inhalte vor dem Rendern verändern (`ContentRenderFilter`, geordnet über `@Priority`);
+- Template-Daten ergänzen (`TemplateDataContributor`);
+- eigene REST-Endpunkte unter `/api/v1/plugins/{pluginId}/…` bereitstellen – mit denselben Berechtigungsregeln (Architekturtest gilt auch hier);
+- eigene Tabellen über Flyway-Migrationen in `db/migration/plugins/{pluginId}` mitbringen (Präfix `plg_{pluginId}_`);
+- Einstellungen per JSON-Schema deklarieren;
+- eigene Block-Partials (Server-Seite) registrieren. Editor-seitige Erweiterungen sind nicht Teil von v1.
+
+Plugins erhalten keinen direkten Zugriff auf `AccessControl`-Umgehungen; Inhalte laden sie nur über Services, die die Berechtigungen des aktuellen Benutzers anwenden.
+
+Jedes Plugin enthält einen Deskriptor (`META-INF/nexura-plugin.json`: id, Name, Version, Beschreibung). Der Admin listet Plugins und erlaubt Aktivieren/Deaktivieren.
+
+Beispiel-Plugin `reading-time`: berechnet die Lesezeit beim Speichern und stellt sie Templates als `content.readingTime` bereit.
+
+---
+
+## 13. Authentifizierung und Sitzungen
+
+### 13.1 Konten
+
+- Keine Selbstregistrierung. Admins legen Benutzer an oder laden per E-Mail ein (Einmal-Link, gültig 48 Stunden).
+- Passwortrichtlinie nach NIST SP 800-63B: mindestens 12 Zeichen, maximal 128, keine Zusammensetzungsregeln, Abgleich gegen eine mitgelieferte Liste häufiger bzw. kompromittierter Passwörter.
+- Passwort-Hashing mit Argon2id (Parameter konfigurierbar, an die Hardware angepasst).
+- Passwort-Reset per E-Mail: Einmal-Token, gültig 30 Minuten, nur gehasht gespeichert. Antworten verraten nicht, ob eine Adresse existiert. Nach dem Reset werden alle Sitzungen des Benutzers beendet.
+
+### 13.2 Zwei-Faktor-Authentifizierung
+
+- TOTP (RFC 6238) über eine etablierte Bibliothek; Secret verschlüsselt gespeichert.
+- **Pflicht für alle Rollen außer `member`.** Benutzer ohne eingerichtete 2FA werden nach dem Login zur Einrichtung gezwungen, bevor sie etwas anderes tun können.
+- Für `member` optional.
+- Zehn Recovery-Codes bei der Einrichtung, nur gehasht gespeichert, je einmal verwendbar.
+- Passkeys (WebAuthn) sind für eine spätere Ausbaustufe vorgesehen.
+
+### 13.3 Sitzungen
+
+- Serverseitige Sitzungen (Tabelle `session`), damit sie einzeln widerrufen werden können. Das Token (256 Bit Zufall) steht nur im Cookie, in der Datenbank liegt sein Hash.
+- Cookie: `__Host-`-Präfix, `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/`.
+- Neue Session-ID nach Login und nach 2FA-Bestätigung.
+- Leerlauf-Timeout 30 Minuten, absolutes Timeout 12 Stunden (konfigurierbar).
+- Sensible Aktionen (Passwort, E-Mail, 2FA, Rollen, Berechtigungen, Benutzerverwaltung) erfordern eine erneute Bestätigung, wenn die letzte älter als 10 Minuten ist.
+- Unter `/account` sieht man aktive Sitzungen und kann sie beenden („überall abmelden“).
+- CSRF-Schutz für alle verändernden Anfragen (zusätzlich zu `SameSite=Strict`).
+
+### 13.4 Schutz vor Angriffen
+
+- Login-Drosselung pro Konto und pro IP-Hash mit steigender Wartezeit; temporäre Kontosperre nach wiederholten Fehlversuchen.
+- Gleiche Antwortzeit und Meldung für unbekannte Benutzer und falsche Passwörter.
+- Fehlgeschlagene Logins werden mit Client-IP in einem festen Format geloggt (Fail2ban-tauglich); in der Datenbank nur der IP-Hash.
+- Client-IP aus `CF-Connecting-IP` bzw. `X-Forwarded-For` nur von konfigurierten vertrauenswürdigen Proxies.
+- Optional: Admin-Bereich (`/admin`, `/api/v1` außer öffentlichen Endpunkten) auf konfigurierbare IP-Bereiche beschränkbar.
+
+### 13.5 Importierte Passwörter
+
+Importierte WordPress-Hashes werden beim Login verifiziert und bei Erfolg sofort als Argon2id neu gehasht:
+- phpass Portable Hashes (`$P$…`, `$H$…`),
+- WordPress ab 6.8 (`$wp…`-Präfix, bcrypt über einen HMAC-SHA384-Vorhash),
+- alte unsalted MD5-Hashes.
+
+Die genauen Algorithmen gegen den WordPress-Quellcode (`wp-includes/pluggable.php`, `wp_check_password`) prüfen und mit Testvektoren absichern. Importierte Konten mit Rollen oberhalb von `member` müssen beim ersten Login das Passwort ändern und 2FA einrichten (`nexura.import.force-password-change`, Standard: an).
+
+---
+
+## 14. REST API
+
+- Basis: `/api/v1`, JSON, Fehler als Problem Details (RFC 9457) ohne interne Details.
+- Listen paginiert (`page`, `size`, Obergrenze für `size`) mit Gesamtzahl; Filter und Sortierung über eine Allowlist von Feldern.
+- Ressourcen: `auth` (login, 2fa, logout, me, reauth), `account` (Passwort, 2FA, Sitzungen), `contents` (inkl. `acl`, `autosave`, `preview-token`), `terms`, `media`, `comments`, `menus`, `users`, `groups`, `settings`, `themes`, `plugins`, `redirects`, `security-events` (nur lesen, nur Admin).
+- Optimistisches Locking über `ETag`/`If-Match` (aus `version`).
+- Jeder Endpunkt deklariert seine Berechtigung explizit; Objektberechtigungen laufen über `AccessControl`.
+- OpenAPI wird von SmallRye erzeugt, als `api/openapi.yaml` exportiert und eingecheckt; der Angular-Client wird daraus generiert. In Produktion ist die OpenAPI-/Swagger-UI nicht erreichbar.
+
+---
+
+## 15. Admin (Angular)
+
+Ausgeliefert unter `/admin`, nur für Rollen ab `contributor`. Oberfläche zunächst auf Deutsch, vorbereitet für weitere Sprachen. Responsiv, aber primär für Desktop und Tablet.
+
+**Bereiche:**
+- **Übersicht:** zuletzt bearbeitete Inhalte, Entwürfe, wartende Kommentare, letzte Sicherheitsereignisse (Admin).
+- **Beiträge / Seiten:** Liste mit Filter (Status, Sichtbarkeit, Autor, Kategorie, Suche), Bulk-Aktionen.
+- **Editor:** Tiptap mit Blockmenü („/“-Befehle), schwebender Formatierungsleiste, Drag-Handles, Ausrichtung `content`/`wide`/`full`. Seitenleiste für Status, Veröffentlichungszeitpunkt, Slug, **Sichtbarkeit und Berechtigungen** (Benutzer/Gruppen mit Lesen/Schreiben/Löschen, Vererbung bei Seiten), Kategorien, Schlagwörter, Beitragsbild, Auszug, SEO-Felder, Kommentare an/aus. Autosave in `content_autosave`, Vorschau in neuem Tab. Hinweis bei Bearbeitungskonflikt (409).
+- **Medien:** Rasteransicht, Upload per Drag & Drop, Alt-Text, Bildunterschrift, Sichtbarkeit, Verwendungsnachweis; Auswahl-Dialog für Editor und Beitragsbild.
+- **Kategorien / Schlagwörter**, **Menüs**, **Kommentare** (Moderation), **Weiterleitungen**.
+- **Benutzer und Gruppen:** anlegen, einladen, Rolle, Gruppenmitgliedschaft, sperren, Sitzungen beenden, 2FA zurücksetzen (mit Re-Auth und Auditlog).
+- **Design:** Theme auswählen, Theme-Einstellungen.
+- **Plugins:** Liste, aktivieren/deaktivieren, Einstellungen.
+- **Einstellungen:** Allgemein, Lesen (inkl. beider Startseiten), Permalinks, Kommentare, Sicherheit.
+- **Sicherheitsprotokoll** (nur Admin): Filterbare Ansicht von `security_event`.
+
+Technisch: Standalone-Komponenten, Signals, Lazy Loading je Bereich, Angular Material/CDK. Tiptap über seinen framework-unabhängigen Kern (eigene Angular-Komponenten oder ein schlanker Wrapper wie `ngx-tiptap`). Keine Inline-Skripte, CSP-kompatibler Build. Die Oberfläche blendet Funktionen nach Rolle aus, die eigentliche Prüfung erfolgt immer im Backend.
+
+---
+
+## 16. WordPress-Importer
+
+### 16.1 Aufruf
+
+```
+java -jar nexura-importer.jar \
+  --wp-jdbc-url=jdbc:mariadb://host:3306/wordpress \
+  --wp-user=… --wp-password-file=/run/secrets/wp_db_password \
+  --wp-table-prefix=wp_ \
+  --wp-uploads-dir=/pfad/zu/wp-content/uploads \
+  --wp-site-url=https://alte-domain.de \
+  [--dry-run] [--only=users,terms,media,content,comments,menus,settings]
+```
+
+Ziel-Datenbank und S3-Zugang kommen aus derselben Konfiguration wie die App. Passwörter werden nicht als Kommandozeilenargument übergeben, sondern aus Dateien bzw. Umgebungsvariablen gelesen. Der Importer verbindet sich zur WordPress-Datenbank nur lesend (Empfehlung: eigener Nur-Lese-Benutzer).
+
+### 16.2 Ablauf (in dieser Reihenfolge)
+
+1. **Benutzer:** `wp_users` + Rolle aus `wp_usermeta` (`{prefix}capabilities`, PHP-serialisiert). administrator → admin, editor → editor, author → author, contributor → contributor, subscriber → member. Importierte Konten mit Rolle oberhalb von `member` erhalten `must_change_password` (siehe 13.5).
+2. **Taxonomien:** `wp_terms`, `wp_term_taxonomy` (nur `category`, `post_tag`), Hierarchie der Kategorien.
+3. **Medien:** Attachments aus `wp_posts`, Datei über `_wp_attached_file`, Alt-Text aus `_wp_attachment_image_alt`. Dateien durchlaufen dieselbe Prüfung und Neukodierung wie Uploads (Abschnitt 11). Nur Originale, keine WP-Thumbnails. SVG-Dateien werden nicht importiert, sondern im Bericht aufgeführt.
+4. **Inhalte:** `post` und `page` mit Status publish, draft, pending, private, future. Keine Revisionen, keine Auto-Drafts. Abbildung der Sichtbarkeit:
+   - öffentlich → `public`,
+   - `private` → `restricted` ohne ACL-Einträge (nur Eigentümer und Admins),
+   - passwortgeschützt → `restricted`; das WordPress-Beitragspasswort wird nicht übernommen, der Bericht listet diese Beiträge zur manuellen Freigabe.
+   Beitragsbild aus `_thumbnail_id`, Kommentare-Status, Menüreihenfolge und Elternseite übernehmen.
+5. **Kommentare:** nur normale Kommentare; Pingbacks/Trackbacks verwerfen. Status übernehmen, IP nur gehasht.
+6. **Menüs:** `nav_menu`-Terms und `nav_menu_item`-Posts mit ihren Metadaten.
+7. **Einstellungen:** `blogname`, `blogdescription`, `timezone_string`, `posts_per_page`, `show_on_front`, `page_on_front`, `permalink_structure`, `date_format`.
+8. **Weiterleitungen:** Wenn alte URLs nicht dem neuen Permalink-Schema entsprechen, `redirect`-Einträge (301) anlegen.
+
+### 16.3 Inhaltsumwandlung
+
+- Gutenberg-Kommentare entfernen; bekannte Core-Blöcke (`core/image`, `core/gallery`, `core/embed`, `core/columns`, `core/quote`, `core/code`, `core/table`, `core/buttons`) so umschreiben, dass Tiptap sie später korrekt erkennt. `alignwide`/`alignfull` werden auf `align` übertragen.
+- Shortcodes: `[caption]` → Bild mit Bildunterschrift, `[gallery ids="…"]` → Galerie, `[embed]` → Embed. Unbekannte Shortcodes bleiben als Text und erscheinen im Bericht.
+- URLs auf `wp-content/uploads/…` (inkl. Größenvarianten wie `-300x200.jpg`) werden auf die neuen Medien-URLs umgeschrieben und in `content_media` eingetragen.
+- Interne Links auf die alte Domain werden in relative Pfade umgewandelt.
+- Ergebnis wird sanitisiert in `body_legacy_html` gespeichert.
+
+### 16.4 Anforderungen
+
+- **Idempotent** über `import_mapping`: erneute Läufe aktualisieren statt zu duplizieren.
+- **Transaktional je Schritt.**
+- **`--dry-run`:** liest und wandelt alles um, schreibt nichts.
+- **Bericht** auf der Konsole und als `import-report-<zeitstempel>.md` (Anzahlen, Warnungen, fehlende Dateien, unbekannte Shortcodes, passwortgeschützte Beiträge, nicht importierte Dateien). Der Bericht enthält keine Passwort-Hashes oder E-Mail-Adressen.
+- Ein kleiner PHP-Unserializer (nur lesend, mit Größen- und Tiefenbegrenzung) wird im Importer implementiert.
+
+---
+
+## 17. Betrieb
+
+### 17.1 Docker Compose
+
+- Dienste: `nexura`, `postgres`, `garage`. Internes Netzwerk für Datenbank und Storage; nur `nexura` veröffentlicht einen Port (standardmäßig nur auf `127.0.0.1` für den Reverse Proxy).
+- Container-Härtung gemäß 2.3; Healthchecks für alle Dienste.
+- Ein Init-Skript legt die Datenbankrollen (Migration, Anwendung) mit minimalen Rechten an.
+- Garage: `garage.toml.example` für Single-Node, Skript zur Erstinitialisierung (Layout, Bucket `media`, Schlüssel nur für diesen Bucket). Konfigurationsschlüssel gegen die Doku der gepinnten Version prüfen. S3-Zugriff mit Path-Style-Access und Endpoint-Override.
+- Multi-Arch-Images (`linux/arm64`, `linux/amd64`), JVM-Speicher über Umgebungsvariablen begrenzbar.
+- Konfiguration ausschließlich über Umgebungsvariablen, `.env` bzw. Docker Secrets; `.env.example` dokumentiert alle Werte ohne echte Geheimnisse.
+- Die App läuft hinter einem Reverse Proxy, der TLS terminiert.
+
+### 17.2 Backup
+
+Skript in `deploy/scripts/`: `pg_dump` plus Spiegelung des Buckets, **verschlüsselt** abgelegt (z. B. mit restic). Datenbank und Bucket werden immer gemeinsam gesichert. Wiederherstellung in `docs/operations.md` beschrieben und getestet.
+
+### 17.3 Beobachtbarkeit
+
+SmallRye Health (`/q/health`), strukturierte Logs ohne personenbezogene Daten oder Geheimnisse, optional Metriken über Micrometer. Management-Endpunkte (`/q/*`) sind von außen nicht erreichbar.
+
+---
+
+## 18. Tests und Qualität
+
+- Unit-Tests für Renderer, Schema-Validierung, Sanitizer, Permalink-Auflösung, Zugriffskontrolle, Passwort-Verifikation (WordPress-Testvektoren), TOTP-Ablauf, PHP-Unserializer.
+- **Berechtigungsmatrix-Tests** für jede Rolle × jede Sichtbarkeit × jede Operation, inklusive Listen, Suche, Feeds, Sitemap, Medien und Kommentare.
+- **Architekturtests** (ArchUnit): jeder Endpunkt mit Berechtigungsannotation; kein Zugriff auf Repositories aus REST-Ressourcen oder Templates; keine Entities in API-Antworten.
+- Integrationstests mit Quarkus Dev Services (PostgreSQL; S3 über die Dev Services der S3-Extension).
+- Importer-Tests gegen eine WordPress-Beispieldatenbank (MariaDB-Testcontainer mit SQL-Fixture) inkl. Uploads-Verzeichnis.
+- Sicherheitstests: Header, Cookie-Attribute, CSRF, Rate-Limits, Session-Timeouts, Re-Auth, Upload-Validierung (manipulierte Dateien), Sanitizer gegen bekannte XSS-Payloads.
+- CI: Build, Tests, Abhängigkeits- und Image-Scan, Secret-Scan, statische Analyse, ZAP-Baseline-Scan.
+- Admin: Vitest für Komponenten und Services.
+- Jeder Meilenstein endet mit grünem Build (`mvn verify`), aktualisierter Dokumentation und Sicherheitsreview.
+
+---
+
+## 19. Meilensteine
+
+Jeder Meilenstein ist für sich lauffähig. Nach jedem Meilenstein kurz zusammenfassen, was umgesetzt wurde und was offen ist.
+
+**M0 – Gerüst und Sicherheitsbasis**
+Maven-Multi-Modul, Quarkus-App startet, Flyway-Basismigration, getrennte Datenbankrollen, Compose-Stack mit gehärteten Containern und internem Netzwerk, Security-Header, CI mit Tests, Scans und Secret-Scan, `docs/security.md` mit ASVS-Checkliste.
+*Abnahme:* `docker compose up` startet alle Dienste; nur die App ist erreichbar; `/q/health` liefert UP; CI ist grün.
+
+**M1 – Inhalte, Zugriffskontrolle, öffentliche Website**
+Entities und Services für Content, Terms, Users, Groups, Settings; `AccessControl` mit Sichtbarkeit, ACL und Vererbung; Renderer für alle v1-Blocktypen; Standard-Theme (Tailwind, mobile-first) mit Template-Hierarchie; öffentliche Startseite; Routen aus 8.1 ohne Konto-Funktionen, Suche und Feeds; Seed-Daten.
+*Abnahme:* Inhalte aller Sichtbarkeitsstufen werden korrekt gerendert bzw. verborgen; Berechtigungsmatrix-Tests für Lesen sind grün; das Theme funktioniert von Smartphone- bis Desktop-Breite.
+
+**M2 – Authentifizierung und Mitgliederbereich**
+Login mit serverseitigen Sitzungen, TOTP-Pflicht, Recovery-Codes, Re-Auth, Passwort-Reset und Einladungen per E-Mail, Konto-Seite, Login-Drosselung, Auditlog; Mitglieder-Startseite; `members`- und `restricted`-Inhalte für angemeldete Benutzer.
+*Abnahme:* Alle Abläufe aus Abschnitt 13 sind getestet; Sitzungen lassen sich einzeln beenden; Mitglieder sehen genau die für sie freigegebenen Inhalte.
+
+**M3 – REST API und Admin**
+CRUD-Endpunkte für Inhalte (inkl. ACL), Taxonomien, Benutzer und Gruppen; OpenAPI-Export, generierter Client; Angular-Admin mit Tiptap-Editor (alle v1-Blöcke, Ausrichtungen), Berechtigungsdialog, Autosave, Vorschau, geplante Veröffentlichung, Konflikterkennung.
+*Abnahme:* Ein Beitrag lässt sich im Admin anlegen, mit allen Blocktypen bearbeiten, für eine Gruppe freigeben, planen und erscheint pünktlich nur für die Berechtigten. Berechtigungsmatrix-Tests für Schreiben und Löschen sind grün.
+
+**M4 – Medien**
+Upload mit Prüfung und Neukodierung, privater Bucket, öffentliche und geschützte Medien, Bildvarianten, Mediathek und Auswahl-Dialog.
+*Abnahme:* Bilder erscheinen mit `srcset`; geschützte Medien sind ohne Berechtigung nicht abrufbar; manipulierte Dateien werden abgewiesen.
+
+**M5 – WordPress-Importer**
+Vollständiger Ablauf aus Abschnitt 16 inkl. Bericht, Dry-Run, Idempotenz und Sichtbarkeitsabbildung; Login mit importierten Passwörtern.
+*Abnahme:* Import der Beispieldatenbank ohne Fehler; zweiter Lauf ohne Duplikate; importierte Benutzer melden sich mit altem Passwort an und werden zu Passwortwechsel bzw. 2FA geführt; alte URLs leiten korrekt weiter.
+
+**M6 – Kommentare und Website-Vervollständigung**
+Kommentare gemäß Abschnitt 9 inkl. Turnstile und Moderation; Menüs, Suche, Feeds, Sitemap, robots.txt, security.txt, SEO-Metadaten, Weiterleitungen im Admin, Caching.
+*Abnahme:* Spam-Schutz greift; Feeds und Sitemap enthalten nur öffentliche Inhalte; Lighthouse-Werte des Standard-Themes für SEO und Barrierefreiheit ≥ 90 auf Mobil und Desktop.
+
+**M7 – Plugins und Themes**
+`plugin-api`, Plugin-Verwaltung, Beispiel-Plugin, Themes aus `/data/themes`, Theme-Einstellungen, Dev-Mode, `docs/themes.md` und `docs/plugins.md`.
+*Abnahme:* Ein zweites Theme (ohne Tailwind) lässt sich aktivieren; das Beispiel-Plugin funktioniert und lässt sich deaktivieren.
+
+**M8 – Betrieb und abschließende Härtung**
+Verschlüsseltes Backup und getestete Wiederherstellung, Multi-Arch-Images, optionale IP-Beschränkung für den Admin, vollständiger ZAP-Scan ohne offene Befunde der Stufe Mittel oder höher, ASVS-Checkliste vollständig.
+*Abnahme:* Stack läuft auf einem ARM64-Gerät; Backup und Wiederherstellung sind geprüft; Sicherheitsreview abgeschlossen.
+
+---
+
+## 20. Spätere Ausbaustufen
+
+- **Versionierung von Beiträgen:** Empfohlen ist **Hibernate Envers** (Quarkus-Extension). Envers schreibt Revisionen in derselben Transaktion in Audit-Tabellen, braucht keine zusätzliche Infrastruktur und erlaubt Vergleichen und Wiederherstellen. Change Data Capture mit **Debezium** ist erst sinnvoll, wenn Änderungen zusätzlich an andere Systeme fließen sollen; es benötigt weitere Dienste (Kafka oder Debezium Server) und ist für die Historie innerhalb von Nexura nicht nötig. v1 bereitet das vor durch `version`, `updated_by` und `updated_at` sowie dadurch, dass Inhalte nur über Services geändert werden.
+- Passkeys (WebAuthn).
+- Direkt-Uploads per Presigned URL.
+- Editor-Erweiterungen durch Plugins (eigene Blöcke im Admin).
+- SVG-Uploads mit strenger Sanitisierung.
+- Selbstregistrierung mit Freigabe durch Admins.
+- Datenexport und Kontolöschung für Benutzer (DSGVO-Auskunft).
+
+---
+
+## 21. Konventionen für die Umsetzung
+
+- Code, Bezeichner und Commit-Messages auf Englisch; Benutzeroberfläche und Endnutzer-Dokumentation auf Deutsch.
+- Keine Geschäftslogik in REST-Ressourcen oder Templates; Services in `core`.
+- DTOs/Records an der API-Grenze, keine Entities nach außen.
+- Konfiguration über `@ConfigMapping` mit Präfix `nexura.`; sicherheitsrelevante Einstellungen haben sichere Standardwerte, unsichere Werte werden in Produktion beim Start abgelehnt.
+- Keine eigene Kryptografie; etablierte Bibliotheken verwenden.
+- Abhängigkeiten sparsam halten; vor neuen Abhängigkeiten kurz begründen.
+- Bei Unklarheiten in dieser Spezifikation nachfragen, statt Annahmen stillschweigend zu treffen.
+
+---
+
+## 22. Offene Punkte
+
+1. **Bildverarbeitung:** Welche Java-Bibliothek kodiert Bilder (inkl. WebP, später AVIF) zuverlässig und sicher auf ARM64? In M4 zwei bis drei Varianten kurz testen und das Ergebnis vorlegen, bevor eine festgelegt wird. Fallback: JPEG/PNG-Varianten.
+2. **Permalink-Standard:** Voreinstellung für `permalink.post_pattern`. Der Importer soll das bestehende WordPress-Schema übernehmen können, damit möglichst wenige Weiterleitungen nötig sind.
+3. **UI-Bibliothek im Admin:** Angular Material (Empfehlung) oder Alternative.
+4. **E-Mail-Versand:** SMTP-Zugang für Einladungen, Passwort-Reset und Benachrichtigungen.
+5. **Name:** Das Projekt heißt „Nexura“ (früherer Arbeitstitel „Pagewright“, wegen eines Namensproblems vor dem ersten Check-in geändert). Markenrecherche für „Nexura“ (EUIPO, USPTO, Klassen 9 und 42) vor einer Veröffentlichung.

@@ -1,0 +1,10 @@
+**/target
+**/node_modules
+admin/dist
+admin/.angular
+app/.quinoa
+deploy/secrets
+deploy/.env
+.git
+.idea
+.vscode
