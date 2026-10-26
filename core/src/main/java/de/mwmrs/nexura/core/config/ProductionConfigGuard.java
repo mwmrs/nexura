@@ -9,7 +9,10 @@ import java.util.List;
 import java.util.Optional;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
-/** Refuses to start in production if the configuration contains unsafe values. */
+/**
+ * Refuses to start in production if the configuration contains unsafe values. Settings that only
+ * the web app uses (base URL, SMTP, keys) are checked by the app's {@code WebConfigGuard}.
+ */
 @Singleton
 public class ProductionConfigGuard {
 
@@ -45,6 +48,10 @@ public class ProductionConfigGuard {
         }
         if (appUser.isPresent() && appUser.equals(migrationUser)) {
             violations.add("the application must not connect with the migration role");
+        }
+        NexuraConfig.Argon2 argon2 = config.auth().argon2();
+        if (argon2.memoryKib() < 19456 || argon2.iterations() < 2 || argon2.parallelism() < 1) {
+            violations.add("nexura.auth.argon2 must be at least m=19456, t=2, p=1 (OWASP minimum)");
         }
         return violations;
     }

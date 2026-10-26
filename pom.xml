@@ -30,6 +30,8 @@
         <quinoa.version>2.9.3</quinoa.version>
         <archunit.version>1.5.1</archunit.version>
         <html-sanitizer.version>20261011.1</html-sanitizer.version>
+        <java-otp.version>0.4.0</java-otp.version>
+        <qrcodegen.version>1.8.0</qrcodegen.version>
 
         <compiler-plugin.version>3.14.0</compiler-plugin.version>
         <surefire-plugin.version>3.5.3</surefire-plugin.version>
@@ -79,6 +81,16 @@
                 <groupId>com.googlecode.owasp-java-html-sanitizer</groupId>
                 <artifactId>owasp-java-html-sanitizer</artifactId>
                 <version>${html-sanitizer.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.eatthepath</groupId>
+                <artifactId>java-otp</artifactId>
+                <version>${java-otp.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.nayuki</groupId>
+                <artifactId>qrcodegen</artifactId>
+                <version>${qrcodegen.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.tngtech.archunit</groupId>

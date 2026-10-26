@@ -43,6 +43,26 @@
             <artifactId>owasp-java-html-sanitizer</artifactId>
         </dependency>
         <dependency>
+            <!-- Invitations and password resets (SPEC §13.1) -->
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-mailer</artifactId>
+        </dependency>
+        <dependency>
+            <!-- Argon2id password hashing (SPEC §13.1); pure Java, version from the Quarkus BOM -->
+            <groupId>org.bouncycastle</groupId>
+            <artifactId>bcprov-jdk18on</artifactId>
+        </dependency>
+        <dependency>
+            <!-- TOTP, RFC 6238 (SPEC §13.2); no dependencies -->
+            <groupId>com.eatthepath</groupId>
+            <artifactId>java-otp</artifactId>
+        </dependency>
+        <dependency>
+            <!-- QR code for the TOTP setup, rendered as SVG; no dependencies -->
+            <groupId>io.nayuki</groupId>
+            <artifactId>qrcodegen</artifactId>
+        </dependency>
+        <dependency>
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-jdbc-postgresql</artifactId>
         </dependency>

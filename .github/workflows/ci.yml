@@ -142,6 +142,11 @@ jobs:
           persist-credentials: false
       - name: Start stack
         working-directory: deploy
+        env:
+          # Required in production (WebConfigGuard); no mail is sent in CI.
+          NEXURA_SITE_BASE_URL: https://nexura.invalid
+          NEXURA_MAIL_HOST: smtp.nexura.invalid
+          NEXURA_MAIL_FROM: ci@nexura.invalid
         run: |
           ./scripts/init-secrets.sh
           docker compose up -d --build --wait --wait-timeout 300
