@@ -9,3 +9,12 @@ paths = [
   # Public list of common passwords for the password policy (see its README.md)
   '''^core/src/main/resources/nexura/auth/common-passwords\.txt$''',
 ]
+# Exactly these publicly known dev/test keys (application.properties %dev/%test, tests) and the
+# RFC 6238 test secret (also in Base32); real keys come from secrets/ and never match these patterns.
+regexes = [
+  '''(0123456789abcdef){4}''',
+  '''(fedcba9876543210){4}''',
+  '''(00112233445566778899aabbccddeeff){2}''',
+  '''12345678901234567890''',
+  '''GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ''',
+]

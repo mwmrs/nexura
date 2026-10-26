@@ -40,6 +40,8 @@ services:
       NEXURA_SECURITY_HSTS_ENABLED: ${NEXURA_SECURITY_HSTS_ENABLED:-true}
       NEXURA_SITE_BASE_URL: ${NEXURA_SITE_BASE_URL:-}
       NEXURA_MAIL_HOST: ${NEXURA_MAIL_HOST:-}
+      # Never empty, so that a missing host is reported by WebConfigGuard, not by the mailer.
+      QUARKUS_MAILER_HOST: ${NEXURA_MAIL_HOST:-localhost}
       NEXURA_MAIL_FROM: ${NEXURA_MAIL_FROM:-}
       QUARKUS_MAILER_PORT: ${NEXURA_MAIL_PORT:-587}
       QUARKUS_MAILER_START_TLS: ${NEXURA_MAIL_START_TLS:-REQUIRED}
