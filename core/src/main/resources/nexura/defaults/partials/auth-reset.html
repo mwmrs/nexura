@@ -1,6 +1,6 @@
 {!
   Forms of the password-reset template (SPEC §8.1 /password-reset, /invite/{token}).
-  auth.step: request, sent, new, invite, invalid.
+  auth.step: request, sent, new, invite, done, invalid.
 !}
 <div class="nx-auth nx-auth-{auth.step}">
 {#switch auth.step}
@@ -30,6 +30,10 @@
   <p>Lege ein Passwort für dein Konto fest. Danach kannst du dich anmelden.</p>
   {#include partials/auth-messages /}
   {#include partials/auth-new-password action='/invite/accept' /}
+{#case 'done'}
+  <h1>Passwort gespeichert</h1>
+  {#include partials/auth-messages /}
+  <p><a class="nx-button" href="/login">Zur Anmeldung</a></p>
 {#case 'invalid'}
   <h1>Link ungültig</h1>
   <p>Dieser Link ist abgelaufen oder wurde schon verwendet.</p>

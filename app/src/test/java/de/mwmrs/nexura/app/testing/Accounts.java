@@ -91,6 +91,29 @@ public class Accounts {
         session.reauthAt = session.reauthAt == null ? null : session.reauthAt.minus(idle);
     }
 
+    /** Deactivates all admins who can sign in (for bootstrap tests); returns them for {@link #activate}. */
+    @Transactional
+    public List<Long> deactivateAdmins() {
+        List<AppUser> admins = entityManager.createQuery(
+                        "from AppUser where role = ?1 and active = true and passwordHash is not null", AppUser.class)
+                .setParameter(1, Role.ADMIN)
+                .getResultList();
+        admins.forEach(a -> a.active = false);
+        return admins.stream().map(a -> a.id).toList();
+    }
+
+    @Transactional
+    public void activate(List<Long> ids) {
+        ids.forEach(id -> entityManager.find(AppUser.class, id).active = true);
+    }
+
+    @Transactional
+    public long countByEmail(String email) {
+        return entityManager.createQuery("select count(u) from AppUser u where lower(u.email) = lower(?1)", Long.class)
+                .setParameter(1, email)
+                .getSingleResult();
+    }
+
     @Transactional
     public long events(long userId, String type) {
         return ((Number) entityManager.createNativeQuery(
