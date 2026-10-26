@@ -17,10 +17,11 @@ import java.util.Optional;
  * in the database. {@link #canRead} evaluates the very same condition for one item; there is no
  * second implementation of the rules that could drift apart.
  *
- * <p>Rules in order (§6.2): admins read everything; owners read their own content; ACL entries
- * of the user and their groups on the effective source grant read (for members only
- * {@code can_read}, for staff also write and delete); otherwise the visibility of the effective
- * source decides: {@code public} for all, {@code members} for signed-in users. Editors have no
+ * <p>Rules in order (§6.2): admins read everything; owners read their own content; any ACL
+ * entry of the user or one of their groups on the effective source grants read, since every
+ * level includes reading (members are capped at reading, which is all this service decides);
+ * otherwise the visibility of the effective source decides: {@code public} for all,
+ * {@code members} for signed-in users. Editors have no
  * extra read rights beyond that, since they cover exactly {@code public} and {@code members}.
  * The effective source is the content itself, or for pages with {@code acl_inherit} the nearest
  * ancestor without inheritance.
@@ -68,11 +69,8 @@ public class AccessControl {
                 parameters.put("acGroups", List.copyOf(viewer.groupIds()));
                 principal.append(" or (acl.principalType = :acGroupType and acl.principalId in :acGroups)");
             }
-            String right = viewer.role().isStaff()
-                    ? "(acl.canRead = true or acl.canWrite = true or acl.canDelete = true)"
-                    : "acl.canRead = true";
             sourceGrants.append(" or exists (select 1 from ContentAcl acl where acl.contentId = src.id and (")
-                    .append(principal).append(") and ").append(right).append(")");
+                    .append(principal).append("))");
         }
 
         String viaSource = "exists (select 1 from ContentAccessSource s, Content src"

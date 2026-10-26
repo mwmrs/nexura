@@ -10,7 +10,7 @@ public enum Role {
     CONTRIBUTOR,
     MEMBER;
 
-    /** Roles that work in the admin. ACL write and delete rights only apply to these (SPEC §6.2). */
+    /** Roles that work in the admin. ACL levels above read only take effect for these (SPEC §6.2). */
     public boolean isStaff() {
         return this != MEMBER;
     }

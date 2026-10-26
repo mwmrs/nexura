@@ -8,6 +8,7 @@ import de.mwmrs.nexura.app.testing.Fixtures;
 import de.mwmrs.nexura.core.access.Role;
 import de.mwmrs.nexura.core.access.Viewer;
 import de.mwmrs.nexura.core.content.AccessControl;
+import de.mwmrs.nexura.core.content.AclPermission;
 import de.mwmrs.nexura.core.content.Content;
 import de.mwmrs.nexura.core.content.ContentAcl.PrincipalType;
 import de.mwmrs.nexura.core.content.ContentFilter;
@@ -40,7 +41,7 @@ import org.junit.jupiter.api.function.Executable;
 
 /**
  * Read permission matrix (SPEC §6, §18): every viewer kind × every visibility × owner, user ACL,
- * group ACL, write-only ACL × page inheritance. Each cell is checked against an independent
+ * group ACL, every ACL level (also for members, who are capped at reading) × page inheritance. Each cell is checked against an independent
  * oracle, for single reads ({@code canRead}, lookup) as well as for lists, counts and pagination.
  */
 @QuarkusTest
@@ -66,7 +67,7 @@ class AccessControlMatrixTest {
 
     /** Expected rights, independent of the implementation. */
     record Item(long id, ContentType type, String slug, Visibility visibility, long authorId, Item source,
-            Set<Long> readUsers, Set<Long> readGroups, Set<Long> writeUsers) {
+            Set<Long> aclUsers, Set<Long> aclGroups) {
 
         Item effective() {
             return source == null ? this : source.effective();
@@ -127,20 +128,17 @@ class AccessControlMatrixTest {
         long owner = users.get("owner");
         long id = fixtures.content(type, slug, visibility, owner, parentId, inheritFrom != null,
                 type == ContentType.POST ? term : null);
-        Set<Long> readUsers = new HashSet<>();
-        Set<Long> readGroups = new HashSet<>();
-        Set<Long> writeUsers = new HashSet<>();
+        Set<Long> aclUsers = new HashSet<>();
+        Set<Long> aclGroups = new HashSet<>();
         if (withAcl) {
-            fixtures.acl(id, PrincipalType.USER, users.get("acl-member"), true, false, false);
-            fixtures.acl(id, PrincipalType.GROUP, group, true, false, false);
-            fixtures.acl(id, PrincipalType.USER, users.get("write-member"), false, true, true);
-            fixtures.acl(id, PrincipalType.USER, users.get("write-contributor"), false, true, false);
-            readUsers.add(users.get("acl-member"));
-            readGroups.add(group);
-            writeUsers.add(users.get("write-member"));
-            writeUsers.add(users.get("write-contributor"));
+            fixtures.acl(id, PrincipalType.USER, users.get("acl-member"), AclPermission.READ);
+            fixtures.acl(id, PrincipalType.GROUP, group, AclPermission.READ);
+            fixtures.acl(id, PrincipalType.USER, users.get("write-member"), AclPermission.DELETE);
+            fixtures.acl(id, PrincipalType.USER, users.get("write-contributor"), AclPermission.WRITE);
+            aclUsers.addAll(List.of(users.get("acl-member"), users.get("write-member"), users.get("write-contributor")));
+            aclGroups.add(group);
         }
-        return new Item(id, type, slug, visibility, owner, inheritFrom, readUsers, readGroups, writeUsers);
+        return new Item(id, type, slug, visibility, owner, inheritFrom, aclUsers, aclGroups);
     }
 
     /** SPEC §6.2, written out independently of {@link AccessControl}. */
@@ -152,14 +150,10 @@ class AccessControlMatrixTest {
             return true;
         }
         Item source = item.effective();
-        if (viewer.isAuthenticated()) {
-            if (source.readUsers().contains(viewer.userId())
-                    || viewer.groupIds().stream().anyMatch(source.readGroups()::contains)) {
-                return true;
-            }
-            if (viewer.role().isStaff() && source.writeUsers().contains(viewer.userId())) {
-                return true;
-            }
+        // Every ACL level includes reading, for members as well as for staff.
+        if (viewer.isAuthenticated() && (source.aclUsers().contains(viewer.userId())
+                || viewer.groupIds().stream().anyMatch(source.aclGroups()::contains))) {
+            return true;
         }
         return source.visibility() == Visibility.PUBLIC
                 || (source.visibility() == Visibility.MEMBERS && viewer.isAuthenticated());

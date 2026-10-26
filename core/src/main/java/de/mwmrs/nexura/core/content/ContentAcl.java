@@ -10,7 +10,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
-/** Per-user or per-group rights on one content item (SPEC §5.2, §6.2). */
+/** Rights of a user or group on one content item (SPEC §5.2, §6.2), as one level. */
 @Entity
 @Table(name = "content_acl")
 public class ContentAcl extends PanacheEntityBase {
@@ -40,12 +40,6 @@ public class ContentAcl extends PanacheEntityBase {
     @Column(name = "principal_id")
     public Long principalId;
 
-    @Column(name = "can_read")
-    public boolean canRead = true;
-
-    @Column(name = "can_write")
-    public boolean canWrite;
-
-    @Column(name = "can_delete")
-    public boolean canDelete;
+    @Convert(converter = AclPermission.Converter.class)
+    public AclPermission permission = AclPermission.READ;
 }

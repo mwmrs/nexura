@@ -92,7 +92,7 @@ BEGIN
          pg_temp.doc('Dieser Beitrag ist eingeschränkt und nur für die Gruppe „Team“ lesbar.'),
          u_admin, now() - interval '6 days') RETURNING id INTO c_id;
     INSERT INTO content_term VALUES (c_id, t_news);
-    INSERT INTO content_acl (content_id, principal_type, principal_id, can_read) VALUES (c_id, 'group', g_team, true);
+    INSERT INTO content_acl (content_id, principal_type, principal_id, permission) VALUES (c_id, 'group', g_team, 'read');
 
     INSERT INTO content (type, status, visibility, title, slug, body, author_id) VALUES
         ('post', 'draft', 'public', 'Ein Entwurf', 'ein-entwurf', pg_temp.doc('Noch nicht fertig.'), u_contributor);
@@ -130,8 +130,8 @@ BEGIN
     INSERT INTO content (type, status, visibility, title, slug, body, author_id, published_at) VALUES
         ('page', 'published', 'restricted', 'Vorstand', 'vorstand',
          pg_temp.doc('Nur für den Vorstand.'), u_admin, now() - interval '30 days') RETURNING id INTO p_board;
-    INSERT INTO content_acl (content_id, principal_type, principal_id, can_read, can_write)
-        VALUES (p_board, 'group', g_board, true, true);
+    INSERT INTO content_acl (content_id, principal_type, principal_id, permission)
+        VALUES (p_board, 'group', g_board, 'write');
 
     INSERT INTO content (type, status, visibility, title, slug, body, author_id, layout, published_at) VALUES
         ('page', 'published', 'public', 'Unser Angebot', 'angebot',

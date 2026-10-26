@@ -141,7 +141,7 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 
 | Maßnahme | Umsetzung | Test |
 |---|---|---|
-| Eine zentrale Auswertung der Leserechte (Admin, Eigentümer, ACL von Benutzer und Gruppen, Sichtbarkeit); Mitglieder erhalten über die ACL nur Leserechte | [AccessControl](../core/src/main/java/de/mwmrs/nexura/core/content/AccessControl.java) | `AccessControlMatrixTest` (jede Betrachterart × Sichtbarkeit × ACL-Art × Vererbung gegen ein unabhängiges Orakel) |
+| Eine zentrale Auswertung der Leserechte (Admin, Eigentümer, ACL von Benutzer und Gruppen, Sichtbarkeit). ACL-Rechte sind eine Stufe `read` < `write` < `delete` (V5); jede Stufe gewährt Lesen, Mitglieder werden auf Lesen gekappt | [AccessControl](../core/src/main/java/de/mwmrs/nexura/core/content/AccessControl.java) | `AccessControlMatrixTest` (jede Betrachterart × Sichtbarkeit × ACL-Art × Vererbung gegen ein unabhängiges Orakel) |
 | Berechtigung als Bedingung in der Datenbankabfrage; `canRead` nutzt dieselbe Bedingung, Listen, Zählungen und Paginierung können nicht abweichen | `AccessControl.readable`, `ContentService` | `AccessControlMatrixTest.listsCountsAndPagesMatchCanRead` |
 | Vererbung bei Seiten über rekursive View (zyklensicher; Inhalte in einem Zyklus sind für niemanden außer Admin und Eigentümer lesbar); View für die Anwendungsrolle nur lesbar | `V3__content.sql` (`content_access_source`) | `AccessControlMatrixTest`, `DatabaseRolesTest.accessSourceViewIsReadOnly` |
 | Nur veröffentlichte Inhalte mit erreichtem Veröffentlichungsdatum erscheinen auf der Website, auch nicht für Admins | `ContentService` | `AccessControlMatrixTest.contentThatIsNotLiveIsNeverFound`, `PublicSiteTest.contentThatIsNotLiveIsNotFound` |
@@ -178,6 +178,7 @@ In M0 brechen nur FAIL-Regeln den Build (`-I`); ab M8 sollen auch Befunde der St
 - **Login-Weiterleitung:** `members`-Inhalte leiten Gäste nach `/login?next=…`; die Seite existiert erst mit M2 (bis dahin 404). `next` muss in M2 auf relative Pfade der eigenen Website beschränkt werden (kein offener Redirect).
 - **Bilder und Galerien:** bis M4 nur Platzhalter mit Alternativtext und Bildunterschrift.
 - **Seiten-Slugs:** Reservierte erste Pfadsegmente (`ReservedPaths`) werden beim Routing ignoriert; die Ablehnung beim Anlegen folgt mit den Schreib-Services in M3.
+- **ACL-Vergabe (M3):** Direkte Einträge mit `write`/`delete` für Benutzer mit Rolle `member` ablehnen (422).
 - **ACL-Prinzipale:** `content_acl.principal_id` hat keinen Fremdschlüssel (Benutzer oder Gruppe). Beim Löschen von Benutzern und Gruppen (M3) müssen ihre ACL-Einträge mit entfernt werden.
 - **Fehlerseite bei 500:** nur per Review geprüft (kein Test, da dafür ein Mocking-Framework nötig wäre).
 - **Client-IP hinter Proxy (M2):** `CF-Connecting-IP` nur von konfigurierten Proxies; Test mit gefälschten Headern. Achtung: Ein Proxy auf dem Docker-Host erreicht die App über den veröffentlichten Port, die App sieht daher das Gateway des `edge`-Netzes (z. B. `172.18.0.1`) und nicht `127.0.0.1`. Der Standardwert `127.0.0.1` vertraut damit niemandem (sicher, aber alle Clients erscheinen mit der Gateway-IP). In M2 festlegen: Subnetz von `edge` fest vergeben und dessen Gateway als Standard eintragen.

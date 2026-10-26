@@ -1,6 +1,7 @@
 package de.mwmrs.nexura.app.testing;
 
 import de.mwmrs.nexura.core.access.Role;
+import de.mwmrs.nexura.core.content.AclPermission;
 import de.mwmrs.nexura.core.content.Content;
 import de.mwmrs.nexura.core.content.ContentAcl;
 import de.mwmrs.nexura.core.content.ContentAcl.PrincipalType;
@@ -95,15 +96,12 @@ public class Fixtures {
     }
 
     @Transactional
-    public void acl(long contentId, PrincipalType type, long principalId, boolean read, boolean write,
-            boolean delete) {
+    public void acl(long contentId, PrincipalType type, long principalId, AclPermission permission) {
         ContentAcl acl = new ContentAcl();
         acl.contentId = contentId;
         acl.principalType = type;
         acl.principalId = principalId;
-        acl.canRead = read;
-        acl.canWrite = write;
-        acl.canDelete = delete;
+        acl.permission = permission;
         entityManager.persist(acl);
     }
 }
