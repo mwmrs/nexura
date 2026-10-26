@@ -1,6 +1,6 @@
 # Local development: only PostgreSQL, reachable on 127.0.0.1:5432.
 # Start with `docker compose -f deploy/compose.dev.yaml up -d`, then run
-# `mvn quarkus:dev -pl app` (profile %dev uses the passwords from dev-secrets/).
+# `mvn quarkus:dev -pl app -am` (profile %dev uses the passwords from dev-secrets/).
 # Garage follows with the media milestone (M4).
 
 name: nexura-dev

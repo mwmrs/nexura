@@ -58,8 +58,12 @@ Später: `ALTER ROLE … PASSWORD …` als `postgres` ausführen, dann die Datei
 
 ```sh
 docker compose -f deploy/compose.dev.yaml up -d     # PostgreSQL auf 127.0.0.1:5432
-mvn quarkus:dev -pl app                              # inkl. Angular-Dev-Server über Quinoa
+mvn quarkus:dev -pl app -am                          # inkl. Angular-Dev-Server über Quinoa
 ```
+
+`-am` baut `core` und `plugin-api` aus dem Reaktor mit, Änderungen daran werden ebenfalls
+live nachgeladen. Ohne `-am` müssen die Module vorher per `mvn install -DskipTests` im lokalen
+Repository liegen.
 
 Das Profil `%dev` verwendet die öffentlich bekannten Passwörter aus `deploy/dev-secrets/`.
 
