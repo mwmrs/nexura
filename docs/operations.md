@@ -138,9 +138,21 @@ die Cloudflare-API (Aktion `cloudflare`) umsetzen.
 ## Lokale Entwicklung
 
 ```sh
+./dev.sh            # startet PostgreSQL und Mailpit, dann Quarkus im Dev-Modus
+./dev.sh --reset    # löscht vorher die Dev-Datenbank (Beispieldaten werden neu eingespielt)
+./dev.sh --stop     # hält PostgreSQL und Mailpit an
+```
+
+Ein laufender kompletter Stack (`deploy/compose.yaml`) belegt ebenfalls Port 8080 und wird
+von `dev.sh` angehalten. Von Hand geht es so:
+
+```sh
 docker compose -f deploy/compose.dev.yaml up -d     # PostgreSQL auf 127.0.0.1:5432, Mailpit
 mvn quarkus:dev -pl app -am                          # inkl. Angular-Dev-Server über Quinoa
 ```
+
+Im Dev-Modus schreibt Quarkus das OpenAPI-Dokument nach `app/target/openapi/`, nicht nach
+`api/`; die eingecheckten Dateien entstehen nur bei `mvn verify`.
 
 Alle E-Mails (Einladungen, Passwort-Reset) fängt Mailpit ab: http://localhost:8025.
 
