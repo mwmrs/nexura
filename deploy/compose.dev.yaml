@@ -46,6 +46,8 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
+    tmpfs:
+      - /tmp:size=64m
     ports:
       - "127.0.0.1:1025:1025"
       - "127.0.0.1:8025:8025"
