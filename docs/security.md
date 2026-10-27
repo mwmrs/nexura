@@ -222,7 +222,7 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 
 ## DAST (OWASP ZAP Baseline)
 
-Lauf gegen den Compose-Stack im CI-Job `stack`. Stand M0: **0 FAIL, 2 WARN** (lokal geprüft am 2026-10-26).
+Lauf gegen den Compose-Stack im CI-Job `stack`. Die Jobs `stack`, `image` und `sonar` laufen nur auf `main` und bei manuellem Start, nicht für Pull Requests. Stand M0: **0 FAIL, 2 WARN** (lokal geprüft am 2026-10-26).
 In M0 brechen nur FAIL-Regeln den Build (`-I`); ab M8 sollen auch Befunde der Stufe Mittel den Build brechen.
 
 | Regel | Befund | Bewertung |

@@ -13,6 +13,9 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# Pull requests run build, secret-scan and lint; the slow jobs (image, stack, sonar)
+# run only on main and on manual dispatch.
+
 # Third-party tools run as containers pinned by digest; actions are pinned by commit SHA.
 env:
   TRIVY_IMAGE: aquasec/trivy:0.76.1@sha256:790fd66d1697395d8693d1acaa1ea702406a20f109b6fc7bac8db623eca6c06c
@@ -95,6 +98,7 @@ jobs:
 
   image:
     name: Container image (multi-arch build + Trivy)
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -135,6 +139,7 @@ jobs:
 
   stack:
     name: Compose stack + ZAP baseline
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -181,6 +186,7 @@ jobs:
 
   sonar:
     name: Static analysis (SonarQube)
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     needs: build
     env:
