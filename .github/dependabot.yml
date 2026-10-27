@@ -1,28 +1,45 @@
+# Monthly, one PR per ecosystem for minor and patch updates; major updates stay separate.
+# The Postgres digest is pinned in compose.yaml, compose.dev.yaml and PostgresTestResource:
+# a Postgres update must change all three.
 version: 2
 updates:
   - package-ecosystem: maven
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
+    open-pull-requests-limit: 5
     groups:
-      quarkus:
-        patterns: ["io.quarkus*", "io.quarkiverse*"]
+      maven:
+        update-types: [minor, patch]
   - package-ecosystem: npm
     directory: /admin
     schedule:
-      interval: weekly
+      interval: monthly
+    open-pull-requests-limit: 5
     groups:
-      angular:
-        patterns: ["@angular/*", "@angular-devkit/*"]
+      npm:
+        update-types: [minor, patch]
   - package-ecosystem: docker
     directories: ["/deploy"]
     schedule:
-      interval: weekly
+      interval: monthly
+    open-pull-requests-limit: 3
+    groups:
+      docker:
+        patterns: ["*"]
   - package-ecosystem: docker-compose
     directories: ["/deploy"]
     schedule:
-      interval: weekly
+      interval: monthly
+    open-pull-requests-limit: 3
+    groups:
+      compose:
+        patterns: ["*"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
+    open-pull-requests-limit: 3
+    groups:
+      actions:
+        patterns: ["*"]
