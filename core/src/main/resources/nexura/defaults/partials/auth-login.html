@@ -1,0 +1,51 @@
+{!
+  Forms of the login template (SPEC §8.1, §13). auth.step: password, 2fa, 2fa-setup,
+  recovery-codes, password-change. Every form posts its auth.csrf token.
+!}
+<div class="nx-auth nx-auth-{auth.step}">
+{#switch auth.step}
+{#case 'password'}
+  <h1>Anmelden</h1>
+  {#include partials/auth-messages /}
+  <form class="nx-form" method="post" action="/login">
+    <input type="hidden" name="csrf" value="{auth.csrf}">
+    <input type="hidden" name="next" value="{auth.next}">
+    <div class="nx-field">
+      <label for="login">Benutzername oder E-Mail-Adresse</label>
+      <input id="login" name="login" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254" required value="{auth.login??}">
+    </div>
+    <div class="nx-field">
+      <label for="password">Passwort</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" maxlength="1024" required>
+    </div>
+    <button class="nx-button" type="submit">Anmelden</button>
+  </form>
+  <p class="nx-auth-links"><a href="/password-reset">Passwort vergessen?</a></p>
+{#case '2fa'}
+  <h1>Bestätigungscode</h1>
+  <p>Gib den sechsstelligen Code aus deiner Authenticator-App ein, oder einen deiner Recovery-Codes.</p>
+  {#include partials/auth-messages /}
+  <form class="nx-form" method="post" action="/login/2fa">
+    <input type="hidden" name="csrf" value="{auth.csrf}">
+    <input type="hidden" name="next" value="{auth.next}">
+    <div class="nx-field">
+      <label for="code">Code</label>
+      <input id="code" name="code" type="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="24" required>
+    </div>
+    <button class="nx-button" type="submit">Bestätigen</button>
+  </form>
+  {#include partials/auth-cancel /}
+{#case '2fa-setup'}
+  <p class="nx-alert nx-alert-info" role="status">Für dein Konto ist die Zwei-Faktor-Authentifizierung Pflicht. Richte sie ein, um fortzufahren.</p>
+  {#include partials/auth-totp-setup action='/login/2fa-setup' /}
+  {#include partials/auth-cancel /}
+{#case 'recovery-codes'}
+  {#include partials/auth-recovery-codes /}
+{#case 'password-change'}
+  <h1>Neues Passwort festlegen</h1>
+  <p>Bevor es weitergeht, braucht dein Konto ein neues Passwort. Es muss mindestens 12 Zeichen lang sein; ein Satz aus mehreren Wörtern eignet sich gut.</p>
+  {#include partials/auth-messages /}
+  {#include partials/auth-new-password action='/login/password' /}
+  {#include partials/auth-cancel /}
+{/switch}
+</div>

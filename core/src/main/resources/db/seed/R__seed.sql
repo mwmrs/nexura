@@ -2,7 +2,8 @@
 -- profiles (db/seed is not a migration location in production). Runs once on an empty database;
 -- to apply changes, reset the dev database.
 --
--- Users have no password until login exists (M2).
+-- All users have the publicly known password "nexura-dev-passwort" (deploy/dev-secrets/README.md).
+-- Staff accounts have no TOTP yet, so the first login leads to the 2FA setup (SPEC §13.2).
 
 CREATE FUNCTION pg_temp.doc(VARIADIC paragraphs text[]) RETURNS jsonb LANGUAGE sql AS $$
     SELECT jsonb_build_object('type', 'doc', 'content', coalesce(jsonb_agg(
@@ -18,24 +19,25 @@ DECLARE
     t_general bigint; t_news bigint; t_club bigint; t_howto bigint; t_dates bigint;
     p_about bigint; p_members bigint; p_board bigint; p_imprint bigint; p_privacy bigint; p_landing bigint;
     c_id bigint; m_primary bigint; m_footer bigint; mi_about bigint;
+    pw constant text := '$argon2id$v=19$m=19456,t=2,p=1$jyPQaGZZLMPe+hOraDk/hA$VPUsRtB+hwnTrEpzuaclkrSNpucsR2ZjKoTV/JyzLIk';
 BEGIN
     IF EXISTS (SELECT 1 FROM app_user) THEN
         RAISE NOTICE 'Seed skipped: database is not empty';
         RETURN;
     END IF;
 
-    INSERT INTO app_user (username, email, display_name, slug, role) VALUES
-        ('admin', 'admin@example.test', 'Ada Admin', 'ada-admin', 'admin') RETURNING id INTO u_admin;
-    INSERT INTO app_user (username, email, display_name, slug, role) VALUES
-        ('redaktion', 'redaktion@example.test', 'Erik Redakteur', 'erik-redakteur', 'editor') RETURNING id INTO u_editor;
-    INSERT INTO app_user (username, email, display_name, slug, role) VALUES
-        ('autorin', 'autorin@example.test', 'Anna Autorin', 'anna-autorin', 'author') RETURNING id INTO u_author;
-    INSERT INTO app_user (username, email, display_name, slug, role) VALUES
-        ('beitrag', 'beitrag@example.test', 'Ben Beitragender', 'ben-beitragender', 'contributor') RETURNING id INTO u_contributor;
-    INSERT INTO app_user (username, email, display_name, slug, role) VALUES
-        ('mitglied', 'mitglied@example.test', 'Mia Mitglied', 'mia-mitglied', 'member') RETURNING id INTO u_member;
-    INSERT INTO app_user (username, email, display_name, slug, role) VALUES
-        ('team', 'team@example.test', 'Tom Team', 'tom-team', 'member') RETURNING id INTO u_team;
+    INSERT INTO app_user (username, email, display_name, slug, role, password_hash, password_scheme) VALUES
+        ('admin', 'admin@example.test', 'Ada Admin', 'ada-admin', 'admin', pw, 'argon2id') RETURNING id INTO u_admin;
+    INSERT INTO app_user (username, email, display_name, slug, role, password_hash, password_scheme) VALUES
+        ('redaktion', 'redaktion@example.test', 'Erik Redakteur', 'erik-redakteur', 'editor', pw, 'argon2id') RETURNING id INTO u_editor;
+    INSERT INTO app_user (username, email, display_name, slug, role, password_hash, password_scheme) VALUES
+        ('autorin', 'autorin@example.test', 'Anna Autorin', 'anna-autorin', 'author', pw, 'argon2id') RETURNING id INTO u_author;
+    INSERT INTO app_user (username, email, display_name, slug, role, password_hash, password_scheme) VALUES
+        ('beitrag', 'beitrag@example.test', 'Ben Beitragender', 'ben-beitragender', 'contributor', pw, 'argon2id') RETURNING id INTO u_contributor;
+    INSERT INTO app_user (username, email, display_name, slug, role, password_hash, password_scheme) VALUES
+        ('mitglied', 'mitglied@example.test', 'Mia Mitglied', 'mia-mitglied', 'member', pw, 'argon2id') RETURNING id INTO u_member;
+    INSERT INTO app_user (username, email, display_name, slug, role, password_hash, password_scheme) VALUES
+        ('team', 'team@example.test', 'Tom Team', 'tom-team', 'member', pw, 'argon2id') RETURNING id INTO u_team;
 
     INSERT INTO user_group (name, description) VALUES ('Team', 'Aktive im Verein') RETURNING id INTO g_team;
     INSERT INTO user_group (name, description) VALUES ('Vorstand', 'Vorstand des Vereins') RETURNING id INTO g_board;

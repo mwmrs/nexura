@@ -38,11 +38,12 @@ class ErrorResponseTest {
                 .body(not(containsString("Exception")));
     }
 
+    /** Denied for anonymous visitors: pages redirect to the login (SPEC §6.3), the API answers 401. */
     @Test
     void endpointWithoutAccessAnnotationIsDenied() {
-        given().get("/test-only/unannotated")
+        given().redirects().follow(false).get("/test-only/unannotated")
                 .then()
-                .statusCode(anyOf(is(401), is(403)))
+                .statusCode(anyOf(is(302), is(401), is(403)))
                 .body(not(containsString("reachable")));
     }
 }

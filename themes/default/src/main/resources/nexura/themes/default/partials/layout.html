@@ -18,7 +18,10 @@
   <a class="skip-link" href="#main">Zum Inhalt springen</a>
   {#if regions.header}
   <header class="site-header">
-    <div class="site-header-inner">{#region 'header' /}</div>
+    <div class="site-header-inner">
+      {#region 'header' /}
+      <nav class="site-account" aria-label="Konto">{#if viewer.authenticated}<a href="/account">Mein Konto</a>{#else}<a href="/login">Anmelden</a>{/if}</nav>
+    </div>
   </header>
   {/if}
   {#insert hero}{/}

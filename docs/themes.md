@@ -50,8 +50,13 @@ Das erste vorhandene Template gewinnt (SPEC §8.2):
 | Startseite | `front-page` → `home` → `index`; für Mitglieder zuerst `front-page-members` |
 | Nicht gefunden | `404` → `index` |
 | Fehler | `error` → `index` |
+| Anmeldung (inkl. 2FA) | `login` → eingebautes Template |
+| Konto | `account` → eingebautes Template |
+| Passwort zurücksetzen, Einladung | `password-reset` → eingebautes Template |
 
 Bietet das aktive Theme die Layout-Variante eines Inhalts nicht an, wird sie ignoriert.
+Fehlen einem Theme die Konto-Templates, verwendet Nexura schlichte eingebaute Fassungen, die nur
+das Stylesheet des Themes einbinden (siehe [Konto-Seiten](#konto-seiten)).
 
 ## Daten in Templates
 
@@ -74,6 +79,7 @@ Zugriffskontrolle bereits für den Betrachter gefiltert.
 | `term` | Kategorie oder Schlagwort im Archiv: `taxonomy`, `name`, `slug`, `url`, `description` |
 | `author` | Autor im Archiv: `name`, `url` |
 | `front` | Art der Startseite: `posts`, `widgets` oder die ID der statischen Seite |
+| `auth` | nur in den Konto-Templates, siehe [Konto-Seiten](#konto-seiten) |
 
 Nicht zutreffende Objekte sind vorhanden, aber leer. `{#if content}` ist deshalb immer erlaubt.
 
@@ -99,6 +105,50 @@ Widget-Typen in v1:
 Ein Widget ohne Daten (z. B. keine lesbaren Beiträge) wird nicht angezeigt. Jedes Widget-Partial
 erhält zusätzlich `widget` (`type`, `id`, `settings`), `site`, `theme` und `viewer`.
 Die Standard-Partials liegen in Nexura selbst; ein Theme überschreibt sie mit `widgets/<typ>.html`.
+
+## Konto-Seiten
+
+Die Templates `login`, `account` und `password-reset` zeigen je nach Schritt verschiedene Formulare.
+Die Formulare selbst liegen als Partials in Nexura und lassen sich wie Widget-Partials im Theme
+überschreiben; ein Theme-Template bettet sie meist nur in sein Layout ein:
+
+```html
+{#include partials/layout sidebar=false wide=false}
+{#title}Anmelden – {site.title}{/title}
+{#meta}<meta name="robots" content="noindex">{/meta}
+{#main}{#include partials/auth-login /}{/main}
+{/include}
+```
+
+| Partial | Template | Schritte (`auth.step`) |
+|---|---|---|
+| `auth-login` | `login` | `password`, `2fa`, `2fa-setup`, `recovery-codes`, `password-change` |
+| `auth-account` | `account` | `overview`, `reauth`, `2fa-setup`, `recovery-codes` |
+| `auth-reset` | `password-reset` | `request`, `sent`, `new`, `invite`, `done`, `invalid` |
+
+Gemeinsame Teile: `auth-messages` (Fehler- und Erfolgsmeldung), `auth-new-password` (neues
+Passwort mit Wiederholung), `auth-totp-setup` (QR-Code und Schlüssel), `auth-recovery-codes`,
+`auth-cancel` (Abbrechen und abmelden).
+
+`auth` enthält:
+
+| Feld | Inhalt |
+|---|---|
+| `step` | der Schritt (siehe oben) |
+| `csrf` | Wert für das versteckte Feld `csrf`, das **jedes** Formular mitsenden muss |
+| `error`, `notice` | Meldung für den Benutzer oder leer |
+| `next` | Ziel nach dem Schritt (bereits geprüfter lokaler Pfad), als verstecktes Feld `next` |
+| `login` | vorbelegter Benutzername bzw. Name in der Einladung |
+| `totpSecret`, `totpQr` | Schlüssel und QR-Code (fertiges SVG) bei der 2FA-Einrichtung |
+| `recoveryCodes` | Liste der Recovery-Codes, nur unmittelbar nach dem Erzeugen |
+| `account` | auf der Konto-Seite: `displayName`, `username`, `email`, `role`, `totpEnabled`, `totpRequired`, `recoveryCodesLeft`, `reauthFresh` |
+| `sessions` | auf der Konto-Seite: aktive Sitzungen mit `id`, `current`, `device`, `createdAt`, `lastSeenAt` |
+
+Wer die Partials überschreibt, muss die Formularziele, Feldnamen (`login`, `password`, `repeat`,
+`code`, `email`, `id`, `next`, `csrf`) und die `autocomplete`-Angaben beibehalten. Konto-Seiten
+werden nie zwischengespeichert. Die Kopfzeile kann mit `viewer.authenticated` zwischen
+„Anmelden“ (`/login`) und „Mein Konto“ (`/account`) umschalten; Abmelden ist ein Formular mit
+`POST /logout` und dem `csrf`-Feld.
 
 ## Block-Partials
 

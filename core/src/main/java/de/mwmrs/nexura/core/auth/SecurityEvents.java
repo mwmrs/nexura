@@ -1,0 +1,59 @@
+package de.mwmrs.nexura.core.auth;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import io.quarkus.narayana.jta.QuarkusTransaction;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.persistence.EntityManager;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * The security audit log (SPEC §2.2, table {@code security_event}, append-only for the app role).
+ * Events are written in their own transaction, so that a failed login is recorded even when the
+ * surrounding work rolls back. Details never contain passwords, codes, tokens or e-mail addresses.
+ */
+@ApplicationScoped
+public class SecurityEvents {
+
+    public enum Type {
+        LOGIN_SUCCESS, LOGIN_FAILURE, ACCOUNT_LOCKED, LOGOUT,
+        MFA_SUCCESS, MFA_FAILURE, MFA_ENABLED, MFA_DISABLED, RECOVERY_CODE_USED, RECOVERY_CODES_REGENERATED,
+        REAUTH_SUCCESS, REAUTH_FAILURE,
+        PASSWORD_CHANGED, SESSION_REVOKED, SESSIONS_REVOKED,
+        PASSWORD_RESET_REQUESTED, PASSWORD_RESET_COMPLETED,
+        INVITE_SENT, INVITE_ACCEPTED, BOOTSTRAP_ADMIN;
+
+        public String code() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    private static final ObjectMapper JSON = new ObjectMapper();
+
+    private final EntityManager entityManager;
+
+    SecurityEvents(EntityManager entityManager) {
+        this.entityManager = entityManager;
+    }
+
+    public void record(Type type, Long userId, String ipHash) {
+        record(type, userId, ipHash, Map.of());
+    }
+
+    public void record(Type type, Long userId, String ipHash, Map<String, ?> details) {
+        String json;
+        try {
+            json = JSON.writeValueAsString(details);
+        } catch (JsonProcessingException e) {
+            throw new IllegalArgumentException(e);
+        }
+        QuarkusTransaction.requiringNew().run(() -> entityManager.createNativeQuery(
+                        "INSERT INTO security_event (type, user_id, ip_hash, details) VALUES (?1, cast(?2 AS bigint), cast(?3 AS text), cast(?4 AS jsonb))")
+                .setParameter(1, type.code())
+                .setParameter(2, userId)
+                .setParameter(3, ipHash)
+                .setParameter(4, json)
+                .executeUpdate());
+    }
+}

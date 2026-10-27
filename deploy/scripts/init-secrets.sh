@@ -31,6 +31,11 @@ create garage_rpc_secret      "$(hex 32)"
 create garage_admin_token     "$(hex 32)"
 create s3_access_key          "GK$(hex 12)"
 create s3_secret_key          "$(hex 32)"
+create totp_encryption_key    "$(hex 32)"
+create ip_hash_key            "$(hex 32)"
+create csrf_key               "$(hex 32)"
+# SMTP password of the mail account; empty if the server needs no login. Fill in by hand.
+create smtp_password          ""
 
 if [ ! -e "$deploy_dir/garage.toml" ]; then
     cp "$deploy_dir/garage.toml.example" "$deploy_dir/garage.toml"

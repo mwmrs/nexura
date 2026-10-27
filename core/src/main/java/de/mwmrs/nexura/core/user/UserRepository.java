@@ -12,6 +12,16 @@ public class UserRepository implements PanacheRepository<AppUser> {
         return find("lower(username) = lower(?1) and active = true", username).firstResultOptional();
     }
 
+    /** Login name: username or e-mail address, case-insensitive. */
+    public Optional<AppUser> findActiveByLogin(String login) {
+        return find("(lower(username) = lower(?1) or lower(email) = lower(?1)) and active = true", login)
+                .firstResultOptional();
+    }
+
+    public Optional<AppUser> findByEmail(String email) {
+        return find("lower(email) = lower(?1)", email).firstResultOptional();
+    }
+
     public Optional<AppUser> findBySlug(String slug) {
         return find("slug", slug).firstResultOptional();
     }

@@ -34,14 +34,30 @@ services:
         condition: service_healthy
     environment:
       NEXURA_DB_HOST: postgres
-      NEXURA_TRUSTED_PROXIES: ${NEXURA_TRUSTED_PROXIES:-127.0.0.1}
+      # Default: the gateway of "edge", i.e. a reverse proxy on the Docker host (see .env.example)
+      NEXURA_TRUSTED_PROXIES: ${NEXURA_TRUSTED_PROXIES:-172.31.250.1}
+      NEXURA_CLIENT_IP_HEADER: ${NEXURA_CLIENT_IP_HEADER:-x-forwarded-for}
       NEXURA_SECURITY_HSTS_ENABLED: ${NEXURA_SECURITY_HSTS_ENABLED:-true}
+      NEXURA_SITE_BASE_URL: ${NEXURA_SITE_BASE_URL:-}
+      NEXURA_MAIL_HOST: ${NEXURA_MAIL_HOST:-}
+      # Never empty, so that a missing host is reported by WebConfigGuard, not by the mailer.
+      QUARKUS_MAILER_HOST: ${NEXURA_MAIL_HOST:-localhost}
+      NEXURA_MAIL_FROM: ${NEXURA_MAIL_FROM:-}
+      QUARKUS_MAILER_PORT: ${NEXURA_MAIL_PORT:-587}
+      QUARKUS_MAILER_START_TLS: ${NEXURA_MAIL_START_TLS:-REQUIRED}
+      QUARKUS_MAILER_TLS: ${NEXURA_MAIL_TLS:-false}
+      QUARKUS_MAILER_USERNAME: ${NEXURA_MAIL_USERNAME:-}
+      NEXURA_BOOTSTRAP_ADMIN_EMAIL: ${NEXURA_BOOTSTRAP_ADMIN_EMAIL:-}
       JAVA_TOOL_OPTIONS: ${NEXURA_JAVA_OPTS:--XX:MaxRAMPercentage=75} -Djava.io.tmpdir=/tmp -Dvertx.cacheDirBase=/tmp/vertx
     secrets:
       - db_app_password
       - db_migrator_password
       - s3_access_key
       - s3_secret_key
+      - totp_encryption_key
+      - ip_hash_key
+      - csrf_key
+      - smtp_password
     tmpfs:
       - /tmp:size=64m,mode=1777
     ports:
@@ -138,7 +154,12 @@ services:
     restart: "no"
 
 networks:
-  edge: {}
+  # Fixed subnet, so that the gateway (a reverse proxy on the host) can be trusted by default.
+  edge:
+    ipam:
+      config:
+        - subnet: 172.31.250.0/24
+          gateway: 172.31.250.1
   internal:
     internal: true
 
@@ -162,3 +183,11 @@ secrets:
     file: ./secrets/s3_access_key
   s3_secret_key:
     file: ./secrets/s3_secret_key
+  totp_encryption_key:
+    file: ./secrets/totp_encryption_key
+  ip_hash_key:
+    file: ./secrets/ip_hash_key
+  csrf_key:
+    file: ./secrets/csrf_key
+  smtp_password:
+    file: ./secrets/smtp_password

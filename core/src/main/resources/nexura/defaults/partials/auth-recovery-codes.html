@@ -1,0 +1,6 @@
+<h1>Recovery-Codes</h1>
+<p class="nx-alert nx-alert-warning" role="status">Diese Codes werden nur jetzt angezeigt. Bewahre sie sicher auf, zum Beispiel im Passwortmanager oder ausgedruckt. Jeder Code gilt einmal und ersetzt den Code aus der App, falls das Gerät verloren geht.</p>
+<ol class="nx-recovery-codes">
+  {#for code in auth.recoveryCodes}<li><code>{code}</code></li>{/for}
+</ol>
+<p><a class="nx-button" href="{auth.next}">Weiter</a></p>

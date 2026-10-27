@@ -32,6 +32,13 @@ class ProductionConfigGuardTest {
         assertEquals(1, violations.size());
     }
 
+    @Test
+    void rejectsWeakArgon2Parameters() {
+        List<String> violations = ProductionConfigGuard.check(
+                config(Map.of("nexura.auth.argon2.memory-kib", "4096")), Optional.empty(), Optional.empty());
+        assertEquals(1, violations.size());
+    }
+
     private static NexuraConfig config(Map<String, String> properties) {
         return new SmallRyeConfigBuilder()
                 .withMapping(NexuraConfig.class)

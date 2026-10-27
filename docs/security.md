@@ -21,17 +21,17 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 | V3 Web Frontend Security | L2 | 🟡 | M0, M1 (öffentliche Seite), M6 |
 | V4 API and Web Service | L2 | 🟡 | M0, M3 |
 | V5 File Handling | L2 | ⏳ | M4 |
-| V6 Authentication | L3 | ⏳ | M2 |
-| V7 Session Management | L3 | ⏳ | M2 |
-| V8 Authorization | L3 | 🟡 | M0 (Deny by default), M1 (Lesen ✅), M2–M3 (Schreiben, Löschen) |
+| V6 Authentication | L3 | 🟡 | M2 ✅ (Passwort, TOTP, Recovery-Codes, Reset, Einladung), M5 (importierte Hashes), später Passkeys |
+| V7 Session Management | L3 | ✅ | M2 |
+| V8 Authorization | L3 | 🟡 | M0 (Deny by default), M1 (Lesen ✅), M2 (angemeldete Benutzer ✅), M3 (Schreiben, Löschen) |
 | V9 Self-contained Tokens | – | ➖ | keine JWTs; Tokens sind zufällig und serverseitig gehasht |
 | V10 OAuth and OIDC | – | ➖ | nicht Teil von v1 |
-| V11 Cryptography | L2 | ⏳ | M2 (Argon2id, TOTP-Secret-Verschlüsselung) |
+| V11 Cryptography | L2 | ✅ | M2 (Argon2id, AES-GCM für TOTP-Secrets, HMAC, keine eigene Kryptografie) |
 | V12 Secure Communication | L2 | 🟡 | M0 (HSTS), TLS am Reverse Proxy |
 | V13 Configuration | L2 | 🟡 | M0, M8 |
-| V14 Data Protection | L2 | 🟡 | M0, M2, M6 |
+| V14 Data Protection | L2 | 🟡 | M0, M2 (IP-Hashes ✅), M6 |
 | V15 Secure Coding and Architecture | L2 | 🟡 | M0 |
-| V16 Security Logging and Error Handling | L2 | 🟡 | M0, M2 |
+| V16 Security Logging and Error Handling | L2 | 🟡 | M0, M2 (Auditlog für Authentifizierung ✅), M3 (Benutzer-, Rechte-, Einstellungsänderungen) |
 | V17 WebRTC | – | ➖ | nicht verwendet |
 
 ## Umgesetzte Maßnahmen (M0)
@@ -57,7 +57,7 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 | Maßnahme | Umsetzung | Test |
 |---|---|---|
 | Deny by default für JAX-RS: Endpunkte ohne Berechtigungsannotation werden abgewiesen | `quarkus.security.jaxrs.deny-unannotated-endpoints=true` | `ErrorResponseTest.endpointWithoutAccessAnnotationIsDenied` |
-| Fallback-Policy `deny` für `/api/*` | `quarkus.http.auth.permission.api-fallback` | `SecurityHeadersTest` (`/api/v1/x` → 401 für Anonyme, sobald ein Authentifizierungsmechanismus existiert; vorher 403) |
+| Fallback-Policy `deny` für `/api/*` | `quarkus.http.auth.permission.api-fallback` | `SecurityHeadersTest` (`/api/v1/x` → 401 für Anonyme) |
 | Architekturtest: jeder Endpunkt deklariert `@RolesAllowed`/`@PermitAll`/`@DenyAll`/`@Authenticated` | [NexuraArchRules](../core/src/test/java/de/mwmrs/nexura/core/testing/NexuraArchRules.java) | `ArchitectureTest` (app, importer), `ArchitectureRulesDetectViolationsTest` |
 
 ### V12 Secure Communication
@@ -65,7 +65,7 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 | Maßnahme | Umsetzung | Test |
 |---|---|---|
 | HSTS (konfigurierbar über `nexura.security.hsts.*`, Standard an, 1 Jahr, `includeSubDomains`) | `SecurityHeadersFilter` | `SecurityHeadersTest` |
-| Forwarded-Header nur von vertrauenswürdigen Proxies | `quarkus.http.proxy.trusted-proxies` ← `NEXURA_TRUSTED_PROXIES` | ⏳ Test mit Client-IP-Ermittlung in M2 |
+| Forwarded-Header nur von vertrauenswürdigen Proxies | `quarkus.http.proxy.trusted-proxies` ← `NEXURA_TRUSTED_PROXIES`; Client-IP für Sicherheitszwecke über `ClientAddress` (siehe M2) | `ClientAddressTest` |
 | TLS-Terminierung | Reverse Proxy (außerhalb des Stacks) | – |
 
 ### V13 Configuration
@@ -157,9 +157,72 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 |---|---|---|
 | Fehlerseiten der öffentlichen Website aus dem Theme (`404`, `error`); unerwartete Fehler nur mit Korrelations-ID im Log | `SiteService`, `SiteResource.respond` | 404: `PublicSiteTest`; 500: Review |
 
+## Umgesetzte Maßnahmen (M2)
+
+### V6 Authentication
+
+| Maßnahme | Umsetzung | Test |
+|---|---|---|
+| Passwörter mit Argon2id (Bouncy Castle), PHC-Format, Parameter konfigurierbar, Untergrenze nach OWASP (m=19456, t=2, p=1) beim Start erzwungen; Neuberechnung bei geänderten Parametern | [PasswordHasher](../core/src/main/java/de/mwmrs/nexura/core/auth/PasswordHasher.java), `ProductionConfigGuard` | `PasswordHasherTest` (RFC-9106-Testvektor, Unicode-Normalisierung, manipulierte Hashes), `ProductionConfigGuardTest` |
+| Gespeicherte Hashes mit übergroßen Parametern werden nicht berechnet (DoS); höchstens `max-concurrent` Hashes gleichzeitig | `PasswordHasher` | `PasswordHasherTest.rejectsMalformedHashes` |
+| Passwortrichtlinie nach NIST SP 800-63B: 12–128 Zeichen (Codepoints, NFC), keine Zusammensetzungsregeln, Sperrliste (46 825 Einträge ab 12 Zeichen aus SecLists, MIT), keine Kontodaten, nicht das bisherige Passwort | [PasswordPolicy](../core/src/main/java/de/mwmrs/nexura/core/auth/PasswordPolicy.java), `AuthService.validateNewPassword` | `PasswordPolicyTest`, `AccountTest.passwordChangeFollowsThePolicyAndEndsOtherSessions` |
+| Gleiche Meldung und ein Passwort-Hash (bei unbekannten Benutzern ein Dummy-Hash) für unbekannte Benutzer, falsche Passwörter, gesperrte und inaktive Konten | [AuthService](../core/src/main/java/de/mwmrs/nexura/core/auth/AuthService.java) | `LoginFlowTest.wrongPasswordAndUnknownUserGetTheSameAnswer` (byte-gleiche Seite) |
+| Drosselung: je Konto steigende Sperre (ab dem 4. Fehlversuch 1 s, verdoppelnd bis 15 min), je IP-Hash (IPv6 je /64) 20 Fehlversuche in 10 min, getrennt für Passwort, zweiten Faktor, Reset-Anfragen und Token | [LoginThrottle](../core/src/main/java/de/mwmrs/nexura/core/auth/LoginThrottle.java), `AuthService` | `LoginThrottleTest`, `LoginFlowTest.accountIsLockedAfterRepeatedFailures`, `ipIsThrottledAcrossAccounts` |
+| TOTP (RFC 6238, java-otp), ±1 Zeitschritt, ein Code nur einmal (`totp_last_step`); 2FA-Pflicht für alle Rollen außer `member` vor jeder anderen Aktion | [TotpService](../core/src/main/java/de/mwmrs/nexura/core/auth/TotpService.java), `SessionState`, `PendingStepFilter` | `TotpServiceTest` (RFC-6238-Vektoren, otpauth-URI), `Base32Test` (RFC 4648), `LoginFlowTest.staffMustSetUpTwoFactorBeforeAnythingElse`, `secondFactorRotatesTheSessionAndCodesCannotBeReused`, `AccountTest.staffCannotSwitchTwoFactorOff` |
+| Zehn Recovery-Codes (80 Bit), nur einmal angezeigt, nur als SHA-256 gespeichert, je einmal verwendbar | [RecoveryCodes](../core/src/main/java/de/mwmrs/nexura/core/auth/RecoveryCodes.java) | `LoginFlowTest.recoveryCodeWorksExactlyOnce` |
+| Passwort-Reset: Einmal-Token (256 Bit, SHA-256, 30 min), Antwort verrät nicht, ob die Adresse existiert, höchstens eine Mail je 2 min und Konto, danach alle Sitzungen beendet und Kontosperre aufgehoben | [PasswordResetService](../core/src/main/java/de/mwmrs/nexura/core/auth/PasswordResetService.java), [OneTimeTokens](../core/src/main/java/de/mwmrs/nexura/core/auth/OneTimeTokens.java) | `PasswordResetTest` |
+| Keine Selbstregistrierung; Einladung mit Einmal-Link (48 h); erster Admin über eine idempotente Bootstrap-Einladung | [InvitationService](../core/src/main/java/de/mwmrs/nexura/core/auth/InvitationService.java), `AdminBootstrap` | `InvitationTest` |
+| Links in E-Mails nur aus `nexura.site.base-url` (kein Host-Header), in Produktion Pflicht und `https`; Mails als reiner Text, Versand asynchron (keine Kontoauskunft über die Antwortzeit) | [AuthMails](../core/src/main/java/de/mwmrs/nexura/core/auth/AuthMails.java), `WebConfigGuard` | `PasswordResetTest`, `WebConfigGuardTest` |
+| Tokens aus Reset- und Einladungslinks verlassen sofort die URL (Cookie, Weiterleitung), landen also nicht in Verlauf, Logs oder Referer | `PasswordResetResource`, `InviteResource` | `PasswordResetTest.resetSetsANewPasswordAndEndsAllSessions` |
+
+### V7 Session Management
+
+| Maßnahme | Umsetzung | Test |
+|---|---|---|
+| Serverseitige Sitzungen, Token 256 Bit nur im Cookie, in der Datenbank nur SHA-256 | [SessionService](../core/src/main/java/de/mwmrs/nexura/core/auth/SessionService.java) | `LoginFlowTest`, `AccountTest` |
+| Cookie `__Host-nexura-session`: `Secure`, `HttpOnly`, `SameSite=Strict`, `Path=/`, ohne `Domain` | [SessionCookies](../app/src/main/java/de/mwmrs/nexura/app/auth/SessionCookies.java) | `LoginFlowTest.memberSignsInWithPassword` |
+| Neue Session-ID nach dem Login und nach dem zweiten Faktor bzw. der 2FA-Einrichtung; alte ID ungültig | `SessionService.rotate` | `LoginFlowTest.secondFactorRotatesTheSessionAndCodesCannotBeReused`, `staffMustSetUpTwoFactorBeforeAnythingElse` |
+| Leerlauf-Timeout 30 min, absolutes Timeout 12 h (konfigurierbar); abgelaufene Sitzungen werden gelöscht | `SessionService`, `AuthCleanup` | `AccountTest.sessionsEndAfterIdleAndAbsoluteTimeout` |
+| Unvollständige Anmeldungen (zweiter Faktor, 2FA-Einrichtung, Pflicht-Passwortwechsel) sind anonym und erreichen nur ihren Schritt; API antwortet 401 | `SessionIdentityProvider`, `PendingStepFilter`, `SessionAuthenticationMechanism` | `LoginFlowTest.staffMustSetUpTwoFactorBeforeAnythingElse` |
+| Re-Authentifizierung (Passwort und ggf. TOTP) für Passwort und 2FA, wenn die letzte Bestätigung älter als 10 min ist | `AuthService.reauthenticate`, `ReauthRequiredMapper` | `AccountTest.sensitiveActionsNeedAFreshConfirmation` |
+| Konto-Seite mit aktiven Sitzungen; einzelne beenden, „überall sonst abmelden“; nur eigene Sitzungen | `AccountService`, `AccountResource` | `AccountTest.sessionsCanBeEndedOneByOneOrAllAtOnce` |
+| Passwortänderung beendet alle anderen Sitzungen, Reset alle | `AuthService.changePassword`, `PasswordResetService` | `AccountTest`, `PasswordResetTest` |
+| CSRF: jede verändernde Anfrage braucht `Sec-Fetch-Site: same-origin` bzw. die eigene `Origin` (falls gesendet) und ein HMAC-Token im Formular, an die Sitzung gebunden oder vor der Anmeldung per Double-Submit an ein `__Host-`-Cookie | [OriginFilter](../app/src/main/java/de/mwmrs/nexura/app/auth/OriginFilter.java), [CsrfTokens](../core/src/main/java/de/mwmrs/nexura/core/auth/CsrfTokens.java) | `LoginFlowTest.formsNeedTheirCsrfToken` |
+| Konto-Seiten und Antworten mit Cookies: `Cache-Control: private, no-store`; veraltete Cookies werden gelöscht, solche Antworten nie geteilt gecacht | `SiteService.authPage`, `PendingStepFilter.clearStaleCookie` | `LoginFlowTest.logoutEndsTheSession`, `MembersAreaTest` |
+
+### V8 Authorization
+
+| Maßnahme | Umsetzung | Test |
+|---|---|---|
+| Echte Anmeldung von Mitgliedern: Mitglieder-Startseite, `members`-Inhalte und `restricted`-Inhalte nur mit ACL; Gäste werden zur Anmeldung und zurück geleitet | Sitzungsmechanismus + `AccessControl` (M1) | `MembersAreaTest` |
+| `?next=` nur auf lokale Pfade (kein `//`, `/\`, Schema, Steuerzeichen) | [SafeRedirect](../core/src/main/java/de/mwmrs/nexura/core/site/SafeRedirect.java) | `SafeRedirectTest`, `LoginFlowTest.nextOnlyLeadsToLocalPaths` |
+
+### V11 Cryptography
+
+| Maßnahme | Umsetzung | Test |
+|---|---|---|
+| TOTP-Secrets mit AES-256-GCM, Nutzer-ID und Schlüsselversion als Associated Data (vertauschte oder veränderte Werte schlagen fehl) | `TotpService`, `KeyRing` | `TotpServiceTest.secretsAreEncryptedAndBoundToTheUser` |
+| Schlüssel (TOTP, IP-Hash, CSRF) nur aus Docker Secrets, mindestens 32 Byte, in Produktion beim Start geprüft | `KeyRing`, `WebConfigGuard`, `init-secrets.sh` | `WebConfigGuardTest` |
+| Zufall nur aus `SecureRandom`; Vergleiche von Tokens und Codes in konstanter Zeit | [Tokens](../core/src/main/java/de/mwmrs/nexura/core/auth/Tokens.java) | Review |
+
+### V14 Data Protection
+
+| Maßnahme | Umsetzung | Test |
+|---|---|---|
+| IP-Adressen nur als `HMAC-SHA256(ip_hash_key, UTC-Datum ‖ IP)` (128 Bit) gespeichert; das Salz rotiert täglich ohne gespeicherten Zustand; IPv6 je /64 | [IpHasher](../core/src/main/java/de/mwmrs/nexura/core/auth/IpHasher.java) | `IpHasherTest` |
+| Client-IP nur aus Headern vertrauenswürdiger Proxies, vom Socket ausgehend (der linke `X-Forwarded-For`-Eintrag ist fälschbar), nur IP-Literale, nie DNS | [ClientAddress](../app/src/main/java/de/mwmrs/nexura/app/web/ClientAddress.java) | `ClientAddressTest` |
+| Templates der Website erhalten keine E-Mail-Adressen; die eigene Adresse steht nur auf der eigenen Konto-Seite | `AuthView`, `ViewerView` | Review |
+
+### V16 Security Logging and Error Handling
+
+| Maßnahme | Umsetzung | Test |
+|---|---|---|
+| Auditlog für Anmeldung, Abmeldung, Sperre, zweiten Faktor, 2FA-Änderungen, Recovery-Codes, Re-Authentifizierung, Passwortänderung und -Reset, Sitzungen, Einladungen, Bootstrap; eigene Transaktion, auch bei Fehlern; ohne Passwörter, Codes, Tokens, E-Mail-Adressen | [SecurityEvents](../core/src/main/java/de/mwmrs/nexura/core/auth/SecurityEvents.java) | `LoginFlowTest`, `AccountTest`, `PasswordResetTest`, `InvitationTest` (Ereignisse je Ablauf) |
+| Fehlgeschlagene Anmeldungen im festen Format mit Client-IP (Fail2ban), ohne Benutzername | Logger `nexura.auth.failure` | Review, Beispiel in [Betrieb](operations.md#fail2ban) |
+
 ## DAST (OWASP ZAP Baseline)
 
-Lauf gegen den Compose-Stack im CI-Job `stack`. Stand M0: **0 FAIL, 2 WARN** (lokal geprüft am 2026-10-26).
+Lauf gegen den Compose-Stack im CI-Job `stack`. Die Jobs `stack`, `image` und `sonar` laufen nur auf `main` und bei manuellem Start, nicht für Pull Requests. Stand M0: **0 FAIL, 2 WARN** (lokal geprüft am 2026-10-26).
 In M0 brechen nur FAIL-Regeln den Build (`-I`); ab M8 sollen auch Befunde der Stufe Mittel den Build brechen.
 
 | Regel | Befund | Bewertung |
@@ -175,14 +238,27 @@ In M0 brechen nur FAIL-Regeln den Build (`-I`); ab M8 sollen auch Befunde der St
 
 ## Offene Punkte aus M1
 
-- **Login-Weiterleitung:** `members`-Inhalte leiten Gäste nach `/login?next=…`; die Seite existiert erst mit M2 (bis dahin 404). `next` muss in M2 auf relative Pfade der eigenen Website beschränkt werden (kein offener Redirect).
+- ~~**Login-Weiterleitung**~~: umgesetzt in M2 (`SafeRedirect`).
 - **Bilder und Galerien:** bis M4 nur Platzhalter mit Alternativtext und Bildunterschrift.
 - **Seiten-Slugs:** Reservierte erste Pfadsegmente (`ReservedPaths`) werden beim Routing ignoriert; die Ablehnung beim Anlegen folgt mit den Schreib-Services in M3.
 - **ACL-Vergabe (M3):** Direkte Einträge mit `write`/`delete` für Benutzer mit Rolle `member` ablehnen (422).
 - **ACL-Prinzipale:** `content_acl.principal_id` hat keinen Fremdschlüssel (Benutzer oder Gruppe). Beim Löschen von Benutzern und Gruppen (M3) müssen ihre ACL-Einträge mit entfernt werden.
 - **Fehlerseite bei 500:** nur per Review geprüft (kein Test, da dafür ein Mocking-Framework nötig wäre).
-- **Client-IP hinter Proxy (M2):** `CF-Connecting-IP` nur von konfigurierten Proxies; Test mit gefälschten Headern. Achtung: Ein Proxy auf dem Docker-Host erreicht die App über den veröffentlichten Port, die App sieht daher das Gateway des `edge`-Netzes (z. B. `172.18.0.1`) und nicht `127.0.0.1`. Der Standardwert `127.0.0.1` vertraut damit niemandem (sicher, aber alle Clients erscheinen mit der Gateway-IP). In M2 festlegen: Subnetz von `edge` fest vergeben und dessen Gateway als Standard eintragen.
+- ~~**Client-IP hinter Proxy**~~: umgesetzt in M2 (`ClientAddress`, festes Subnetz für `edge`, Gateway als Standard für `NEXURA_TRUSTED_PROXIES`).
 - **Dev-Passwörter:** `deploy/dev-secrets/` enthält bewusst öffentlich bekannte Passwörter nur für `compose.dev.yaml`; gitleaks-Allowlist ist auf diesen Pfad beschränkt.
+
+## Offene Punkte aus M2
+
+- **Admin und REST-Ressourcen `auth`/`account` (M3):** Die Anmeldung für `/admin` und die Prüfung „Rolle ab `contributor`“ (SPEC §15) kommen mit M3. Bis dahin liefert `/admin` nur die leere Angular-Hülle ohne Daten aus; `/api/*` bleibt deny-by-default. Das Sitzungs-Cookie authentifiziert `/api/*` bereits; für die API wird das CSRF-Token als Header `X-CSRF-Token` angebunden (`CsrfTokens` ist vorbereitet).
+- **E-Mail-Änderung (M3):** `one_time_token` kennt den Zweck `email_change`, der Ablauf fehlt noch.
+- **Token-Cookie `SameSite=Lax`:** Bewusste Abweichung von §13.3 nur für `__Host-nexura-token` (Reset- und Einladungslinks werden aus Webmail-Oberflächen, also von fremden Websites, geöffnet; Strict-Cookies würden dabei nicht mitgeschickt). Formulare bleiben über das Strict-Pre-Session-Token und die Origin-Prüfung geschützt. Mit `127.0.0.1:8025` (Mailpit) als fremder Site manuell zu prüfen.
+- **Strict-Sitzungscookie:** Wer einem Link von einer fremden Website folgt, erscheint beim ersten Aufruf als nicht angemeldet (gewolltes Verhalten von `SameSite=Strict`).
+- **Antwortzeit bei bekannten Konten:** Ein falsches Passwort für ein bestehendes Konto schreibt zusätzlich den Fehlzähler (wenige Millisekunden neben dem Hash). Die Drosselung begrenzt, wie viele Messungen ein Angreifer machen kann.
+- **IP-Drosselung im Speicher:** Ein Neustart setzt die Zähler zurück; die Kontosperre liegt in der Datenbank.
+- **Fehlschlag der Bootstrap-Mail:** nur per Review geprüft (der Mock-Mailer kann keinen SMTP-Fehler erzeugen).
+- **Manuelle Prüfung mit einer echten Authenticator-App** (Einrichtung per QR-Code, Anmeldung) steht aus; automatisiert sind RFC-Testvektoren und otpauth-URI.
+- **IP-Beschränkung für den Admin-Bereich** (§13.4, optional): M8.
+- **Passkeys (WebAuthn):** spätere Ausbaustufe.
 
 ## Review-Protokoll
 
@@ -190,3 +266,4 @@ In M0 brechen nur FAIL-Regeln den Build (`-I`); ab M8 sollen auch Befunde der St
 |---|---|---|
 | M0 | 2026-10-26 | Maßnahmen oben umgesetzt und getestet; offene Punkte siehe oben. CI-Lauf auf GitHub steht noch aus (Repository noch nicht gepusht). |
 | M1 | 2026-10-26 | Maßnahmen (M1) umgesetzt und getestet, `mvn verify` grün, Docker-Image gebaut. Offene Punkte siehe „Offene Punkte aus M1“. ZAP- und CI-Lauf stehen aus (nicht gepusht). |
+| M2 | 2026-10-26 | Maßnahmen (M2) umgesetzt und getestet, `mvn verify` grün. Offene Punkte siehe „Offene Punkte aus M2“; manuelle Prüfungen (Authenticator-App, Webmail-Link) und CI-/ZAP-Lauf stehen aus. |

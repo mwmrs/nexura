@@ -176,7 +176,9 @@ Alle Tabellen werden per Flyway angelegt (`core/src/main/resources/db/migration`
 `user_group_member`: `group_id`, `user_id`, PK über beide.
 
 **`session`**
-`id_hash` (PK, SHA-256 des Session-Tokens), `user_id`, `created_at`, `last_seen_at`, `expires_at`, `ip_hash`, `user_agent`, `mfa_verified`, `reauth_at`.
+`id_hash` (PK, SHA-256 des Session-Tokens), `user_id`, `created_at`, `last_seen_at`, `expires_at`, `ip_hash`, `user_agent`, `mfa_verified`, `reauth_at`, `pending_totp_secret` (verschlüsselt, nur während der 2FA-Einrichtung).
+
+*Ergänzt in M2:* `app_user.totp_key_version` (Version des Schlüssels, mit dem `totp_secret` verschlüsselt ist) und `app_user.totp_last_step` (zuletzt verwendeter TOTP-Zeitschritt; ein Code gilt nur einmal). Token- und Code-Hashes (`id_hash`, `code_hash`, `token_hash`) werden als SHA-256 in Hex gespeichert.
 
 **`one_time_token`**
 `token_hash` (PK), `user_id`, `purpose` (`invite` | `password_reset` | `email_change` | `preview`), `target_id`, `expires_at`, `used_at`.
@@ -761,5 +763,5 @@ Verschlüsseltes Backup und getestete Wiederherstellung, Multi-Arch-Images, opti
 1. **Bildverarbeitung:** Welche Java-Bibliothek kodiert Bilder (inkl. WebP, später AVIF) zuverlässig und sicher auf ARM64? In M4 zwei bis drei Varianten kurz testen und das Ergebnis vorlegen, bevor eine festgelegt wird. Fallback: JPEG/PNG-Varianten.
 2. ~~**Permalink-Standard:**~~ *Entschieden (M1):* Voreinstellung `/{yyyy}/{mm}/{slug}`. Alle drei Muster aus 8.1 sind umgesetzt; der Importer kann das bestehende WordPress-Schema übernehmen. *Vorschlag, noch zu bestätigen:* Beim Muster `/{slug}` gewinnt bei gleichem Slug die Seite (so umgesetzt).
 3. **UI-Bibliothek im Admin:** Angular Material (Empfehlung) oder Alternative.
-4. **E-Mail-Versand:** SMTP-Zugang für Einladungen, Passwort-Reset und Benachrichtigungen.
+4. ~~**E-Mail-Versand:**~~ *Entschieden (M2):* Quarkus Mailer über SMTP (`NEXURA_MAIL_*`, Passwort als Secret `smtp_password`); in Produktion Pflicht. In der Entwicklung fängt Mailpit alle Mails ab, in Tests der Mock-Mailer. Mails sind reiner Text.
 5. **Name:** Das Projekt heißt „Nexura“ (früherer Arbeitstitel „Pagewright“, wegen eines Namensproblems vor dem ersten Check-in geändert). Markenrecherche für „Nexura“ (EUIPO, USPTO, Klassen 9 und 42) vor einer Veröffentlichung.
