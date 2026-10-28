@@ -93,12 +93,12 @@ Sicherheit ist eine Querschnittsanforderung, kein eigener Meilenstein. Jede Funk
 | Templates (öffentliche Seite) | Qute |
 | Datenbank | PostgreSQL (aktuelle stabile Version) |
 | Objektspeicher | S3-kompatibel, im Betrieb **Garage**; Zugriff über die Quarkiverse-Extension `quarkus-amazon-s3` |
-| Admin-Frontend | Angular (aktuelle Version, Standalone-Komponenten, Signals) |
+| Admin-Frontend | Svelte 5 (Runes) mit Vite, ohne SvelteKit; Tailwind CSS 4 und Bits UI (zugängliche, ungestylte Komponenten) |
 | Editor | Tiptap (ProseMirror) |
 | CSS im Standard-Theme | Tailwind CSS 4 (Standalone-CLI im Maven-Build, kein Node für das Theme nötig) |
-| API-Client im Admin | generiert mit `openapi-generator` (Generator `typescript-angular`) aus der eingecheckten `openapi.yaml` |
+| API-Client im Admin | Typen mit `openapi-typescript` aus der eingecheckten `openapi.yaml`, Aufrufe über `openapi-fetch` |
 | HTML-Sanitisierung | OWASP Java HTML Sanitizer |
-| Build | Maven (Multi-Modul), Angular CLI; Integration über Quinoa |
+| Build | Maven (Multi-Modul), Vite; Integration über Quinoa |
 | Tests | JUnit 5, Quarkus Test, Dev Services (Testcontainers), ArchUnit, Vitest im Admin |
 | Laufzeit | Docker Compose, Images für `linux/arm64` und `linux/amd64` |
 
@@ -138,7 +138,7 @@ nexura/
 ├── plugin-api/                  # Öffentliche Schnittstellen für Plugins (stabil halten, gut dokumentieren)
 ├── app/                         # Quarkus-Anwendung: Public Site, REST API, Auslieferung des Admins
 ├── importer/                    # Quarkus Command Mode: WordPress-Import
-├── admin/                       # Angular-Workspace (Admin-SPA)
+├── admin/                       # Svelte-Workspace (Admin-SPA)
 ├── api/                         # openapi.yaml (eingecheckt) + Generierung des TypeScript-Clients
 ├── plugins/
 │   ├── reading-time/            # Beispiel-Plugin (Build-Time)
@@ -487,7 +487,7 @@ Widget-Partials erhalten `widget` (Typ, ID, validierte Einstellungen) und das Da
 
 **Ausbaustufe – Layout-Editor im Admin (siehe 20):**
 - Tabelle `widget_instance`: `id`, `theme`, `region`, `position`, `type`, `settings` (`jsonb`), `display` (`all` | `guests` | `members`), `state` (`draft` | `published`), `updated_by`, `updated_at`. Die Belegung gilt je Theme; ist für ein Theme nichts gespeichert, gelten seine `defaultWidgets`.
-- Admin-Bereich **Design → Bereiche:** Widgets per Drag & Drop (Angular CDK) zwischen Bereichen verschieben und sortieren, Einstellungsformulare aus dem JSON-Schema erzeugt (wie Theme-Einstellungen). Änderungen bleiben Entwurf, bis sie veröffentlicht werden; die Vorschau zeigt die echte, serverseitig gerenderte Seite mit der Entwurfsbelegung in einem iframe (über ein Vorschau-Token wie bei Inhalten).
+- Admin-Bereich **Design → Bereiche:** Widgets per Drag & Drop zwischen Bereichen verschieben und sortieren, Einstellungsformulare aus dem JSON-Schema erzeugt (wie Theme-Einstellungen). Änderungen bleiben Entwurf, bis sie veröffentlicht werden; die Vorschau zeigt die echte, serverseitig gerenderte Seite mit der Entwurfsbelegung in einem iframe (über ein Vorschau-Token wie bei Inhalten).
 - Nur Rolle `admin`. Das Veröffentlichen einer Belegung wird im Auditlog festgehalten.
 - Weitere Widget-Typen dann: `text` (Editor-Dokument, gleicher Renderer und gleiche Schema-Validierung wie Beiträge), `html` (nur Admin, sanitisiert), `page-content` (Inhalt einer gewählten Seite).
 - Optional: Standard-Layout-Variante je Kategorie.
@@ -522,7 +522,7 @@ Plugins sind vertrauenswürdiger Code, der zur Build-Zeit eingebunden und vorher
 - eigene Tabellen über Flyway-Migrationen in `db/migration/plugins/{pluginId}` mitbringen (Präfix `plg_{pluginId}_`);
 - Einstellungen per JSON-Schema deklarieren;
 - eigene Block-Partials (Server-Seite) registrieren. Editor-seitige Erweiterungen (eigene Blöcke im Editor) sind nicht Teil von v1;
-- eigene Admin-Seiten mitbringen: eine lazy-geladene Angular-Route, die zur Build-Zeit ins Admin eingebunden wird, mit Menüeintrag (nach Rolle) und optional einer Kachel für die Übersicht. Die Prüfung der Berechtigungen erfolgt wie immer im Backend;
+- eigene Admin-Seiten mitbringen: eine lazy-geladene Admin-Route (Svelte-Komponente), die zur Build-Zeit ins Admin eingebunden wird, mit Menüeintrag (nach Rolle) und optional einer Kachel für die Übersicht. Die Prüfung der Berechtigungen erfolgt wie immer im Backend;
 - öffentliche Formulare über Services der `plugin-api` absichern: CSRF-Token, gehashte Client-IP, Rate-Limit, Turnstile und Sicherheitsereignisse. Plugins implementieren diese Bausteine nicht selbst;
 - einen Importschritt für den WordPress-Importer bereitstellen (Abschnitt 16);
 - eigene Widget-Typen registrieren (`WidgetType`: Datenlieferant, Partial, Einstellungs-Schema; siehe 10.6).
@@ -585,14 +585,14 @@ Die genauen Algorithmen gegen den WordPress-Quellcode (`wp-includes/pluggable.ph
 
 - Basis: `/api/v1`, JSON, Fehler als Problem Details (RFC 9457) ohne interne Details.
 - Listen paginiert (`page`, `size`, Obergrenze für `size`) mit Gesamtzahl; Filter und Sortierung über eine Allowlist von Feldern.
-- Ressourcen des Kerns: `auth` (login, 2fa, logout, me, reauth), `account` (Passwort, 2FA, Sitzungen), `contents` (inkl. `acl`, `autosave`, `preview-token`), `terms`, `media`, `menus`, `users`, `groups`, `settings`, `themes`, `plugins`, `redirects`, `security-events` (nur lesen, nur Admin). Kommentare liegen unter `/api/v1/plugins/comments/…`.
+- Ressourcen des Kerns: `auth` (me, logout; Anmeldung, zweiter Faktor und Re-Auth laufen über die serverseitigen Seiten aus Abschnitt 13, das Admin leitet dorthin mit `?next=/admin/…` weiter), `account` (Passwort, 2FA, Sitzungen), `contents` (inkl. `acl`, `autosave`, `preview-token`), `terms`, `media`, `menus`, `users`, `groups`, `settings`, `themes`, `plugins`, `redirects`, `security-events` (nur lesen, nur Admin). Kommentare liegen unter `/api/v1/plugins/comments/…`.
 - Optimistisches Locking über `ETag`/`If-Match` (aus `version`).
 - Jeder Endpunkt deklariert seine Berechtigung explizit; Objektberechtigungen laufen über `AccessControl`.
-- OpenAPI wird von SmallRye erzeugt, als `api/openapi.yaml` exportiert und eingecheckt; der Angular-Client wird daraus generiert. In Produktion ist die OpenAPI-/Swagger-UI nicht erreichbar.
+- OpenAPI wird von SmallRye erzeugt, als `api/openapi.yaml` exportiert und eingecheckt; die Typen des Admin-Clients werden daraus generiert. In Produktion ist die OpenAPI-/Swagger-UI nicht erreichbar.
 
 ---
 
-## 15. Admin (Angular)
+## 15. Admin (Svelte)
 
 Ausgeliefert unter `/admin`, nur für Rollen ab `contributor`. Oberfläche zunächst auf Deutsch, vorbereitet für weitere Sprachen. Responsiv, aber primär für Desktop und Tablet.
 
@@ -609,7 +609,7 @@ Ausgeliefert unter `/admin`, nur für Rollen ab `contributor`. Oberfläche zunä
 - **Einstellungen:** Allgemein, Lesen (inkl. beider Startseiten), Permalinks, Sicherheit; Plugin-Einstellungen (z. B. Kommentare) unter Plugins.
 - **Sicherheitsprotokoll** (nur Admin): Filterbare Ansicht von `security_event`.
 
-Technisch: Standalone-Komponenten, Signals, Lazy Loading je Bereich, Angular Material/CDK. Tiptap über seinen framework-unabhängigen Kern (eigene Angular-Komponenten oder ein schlanker Wrapper wie `ngx-tiptap`). Keine Inline-Skripte, CSP-kompatibler Build. Die Oberfläche blendet Funktionen nach Rolle aus, die eigentliche Prüfung erfolgt immer im Backend.
+Technisch: Svelte 5 mit Runes, eigener kleiner Router (History API) mit Lazy Loading je Bereich, Texte über ein Wörterbuch je Sprache, Bits UI für Menüs, Dialoge und Auswahllisten. Tiptap über seinen framework-unabhängigen Kern in eigenen Svelte-Komponenten (`injectCSS: false`). Keine Inline-Skripte, keine `style`-Attribute und kein `{@html}` in Komponenten (geprüft per Test), Assets werden nicht als `data:`-URIs eingebettet. Die Anmeldung läuft über die serverseitigen Seiten; schreibende API-Aufrufe tragen das CSRF-Token der Sitzung im Header `X-CSRF-Token`. Die Oberfläche blendet Funktionen nach Rolle aus, die eigentliche Prüfung erfolgt immer im Backend.
 
 ---
 
@@ -717,7 +717,7 @@ Login mit serverseitigen Sitzungen, TOTP-Pflicht, Recovery-Codes, Re-Auth, Passw
 *Abnahme:* Alle Abläufe aus Abschnitt 13 sind getestet; Sitzungen lassen sich einzeln beenden; Mitglieder sehen genau die für sie freigegebenen Inhalte.
 
 **M3 – REST API und Admin**
-CRUD-Endpunkte für Inhalte (inkl. ACL), Taxonomien, Benutzer und Gruppen; OpenAPI-Export, generierter Client; Angular-Admin mit Tiptap-Editor (alle v1-Blöcke, Ausrichtungen), Auswahl der Layout-Variante, Berechtigungsdialog, Autosave, Vorschau, geplante Veröffentlichung, Konflikterkennung.
+CRUD-Endpunkte für Inhalte (inkl. ACL), Taxonomien, Benutzer und Gruppen; OpenAPI-Export, generierter Client; Admin mit Tiptap-Editor (alle v1-Blöcke, Ausrichtungen), Auswahl der Layout-Variante, Berechtigungsdialog, Autosave, Vorschau, geplante Veröffentlichung, Konflikterkennung.
 *Abnahme:* Ein Beitrag lässt sich im Admin anlegen, mit allen Blocktypen bearbeiten, für eine Gruppe freigeben, planen und erscheint pünktlich nur für die Berechtigten. Berechtigungsmatrix-Tests für Schreiben und Löschen sind grün.
 
 **M4 – Medien**
@@ -745,7 +745,7 @@ Verschlüsseltes Backup und getestete Wiederherstellung, Multi-Arch-Images, opti
 ## 20. Spätere Ausbaustufen
 
 - **Versionierung von Beiträgen:** Empfohlen ist **Hibernate Envers** (Quarkus-Extension). Envers schreibt Revisionen in derselben Transaktion in Audit-Tabellen, braucht keine zusätzliche Infrastruktur und erlaubt Vergleichen und Wiederherstellen. Change Data Capture mit **Debezium** ist erst sinnvoll, wenn Änderungen zusätzlich an andere Systeme fließen sollen; es benötigt weitere Dienste (Kafka oder Debezium Server) und ist für die Historie innerhalb von Nexura nicht nötig. v1 bereitet das vor durch `version`, `updated_by` und `updated_at` sowie dadurch, dass Inhalte nur über Services geändert werden.
-- **Layout-Editor:** Widgets im Admin per Drag & Drop den Bereichen zuordnen, mit Entwurf, Vorschau und Veröffentlichung; weitere Widget-Typen (`text`, `html`, `page-content`); optional Standard-Layout je Kategorie. Umsetzung mit Angular CDK Drag & Drop und aus dem JSON-Schema erzeugten Formularen, kein Page-Builder-Framework (GrapesJS u. Ä. erzeugen eigenes HTML/CSS und passen nicht zu CSP und serverseitigem Rendering). v1 bereitet das vor durch Bereiche, Widget-Typen mit Schema und `defaultWidgets` (siehe 10.6). Datenmodell und Theme-Format ändern sich dadurch nicht inkompatibel.
+- **Layout-Editor:** Widgets im Admin per Drag & Drop den Bereichen zuordnen, mit Entwurf, Vorschau und Veröffentlichung; weitere Widget-Typen (`text`, `html`, `page-content`); optional Standard-Layout je Kategorie. Umsetzung mit Drag & Drop im Svelte-Admin und aus dem JSON-Schema erzeugten Formularen, kein Page-Builder-Framework (GrapesJS u. Ä. erzeugen eigenes HTML/CSS und passen nicht zu CSP und serverseitigem Rendering). v1 bereitet das vor durch Bereiche, Widget-Typen mit Schema und `defaultWidgets` (siehe 10.6). Datenmodell und Theme-Format ändern sich dadurch nicht inkompatibel.
 - Passkeys (WebAuthn).
 - Direkt-Uploads per Presigned URL.
 - Editor-Erweiterungen durch Plugins (eigene Blöcke im Admin).
@@ -771,7 +771,7 @@ Verschlüsseltes Backup und getestete Wiederherstellung, Multi-Arch-Images, opti
 
 1. **Bildverarbeitung:** Welche Java-Bibliothek kodiert Bilder (inkl. WebP, später AVIF) zuverlässig und sicher auf ARM64? In M4 zwei bis drei Varianten kurz testen und das Ergebnis vorlegen, bevor eine festgelegt wird. Fallback: JPEG/PNG-Varianten.
 2. ~~**Permalink-Standard:**~~ *Entschieden (M1):* Voreinstellung `/{yyyy}/{mm}/{slug}`. Alle drei Muster aus 8.1 sind umgesetzt; der Importer kann das bestehende WordPress-Schema übernehmen. *Vorschlag, noch zu bestätigen:* Beim Muster `/{slug}` gewinnt bei gleichem Slug die Seite (so umgesetzt).
-3. **UI-Bibliothek im Admin:** Angular Material (Empfehlung) oder Alternative.
+3. ~~**UI-Bibliothek im Admin:**~~ *Entschieden (M3):* Svelte 5 mit Vite statt Angular, dazu Tailwind CSS 4 und Bits UI. Svelte legt Komponenten-CSS beim Build als Dateien ab und animiert über die Web Animations API; Bits UI positioniert über CSSOM. Damit gilt die strikte CSP ohne Nonce, und `index.html` bleibt statisch (geprüft mit einem Produktions-Build unter der echten CSP). SvelteKit wird nicht verwendet, weil sein statischer Build ein Inline-Bootstrap-Skript erzeugt.
 4. ~~**E-Mail-Versand:**~~ *Entschieden (M2):* Quarkus Mailer über SMTP (`NEXURA_MAIL_*`, Passwort als Secret `smtp_password`); in Produktion Pflicht. In der Entwicklung fängt Mailpit alle Mails ab, in Tests der Mock-Mailer. Mails sind reiner Text.
 5. **Name:** Das Projekt heißt „Nexura“ (früherer Arbeitstitel „Pagewright“, wegen eines Namensproblems vor dem ersten Check-in geändert). Markenrecherche für „Nexura“ (EUIPO, USPTO, Klassen 9 und 42) vor einer Veröffentlichung.
 6. **`comments_enabled`:** Bleibt die Spalte `content.comments_enabled` im Kern (generischer Schalter, den der Editor immer anbietet), oder wandert sie in das Plugin `comments` (z. B. nach `content.meta`)? Entscheidung in M6.

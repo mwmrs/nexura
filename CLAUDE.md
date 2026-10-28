@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Nexura is a self-hosted, security-first CMS (Quarkus + Angular), built milestone by milestone. **[SPEC.md](SPEC.md) is the source of truth.** Read the relevant section before implementing anything. Open decisions are listed in SPEC §22: ask about them instead of guessing. The current milestone is shown in [README.md](README.md). M1 (content, access control, public site) and M2 (authentication, members area) are done; the REST API and admin (M3) and media (M4) do not exist yet.
+Nexura is a self-hosted, security-first CMS (Quarkus + Svelte), built milestone by milestone. **[SPEC.md](SPEC.md) is the source of truth.** Read the relevant section before implementing anything. Open decisions are listed in SPEC §22: ask about them instead of guessing. The current milestone is shown in [README.md](README.md). M1 (content, access control, public site) and M2 (authentication, members area) are done. M3 (REST API and admin) is in progress in five parts: M3.1 (admin shell, `auth` API) is done; content, taxonomy and user APIs, the admin lists and the editor follow. Media (M4) does not exist yet.
 
 ## Commands
 
@@ -11,20 +11,21 @@ Requirements: Java 21, Maven 3.9, and Docker, which Testcontainers needs for eve
 ```sh
 mvn verify                                   # everything: unit, Quarkus, ArchUnit and admin (Vitest) tests
 mvn -Psbom package                           # plus CycloneDX SBOM in target/
-mvn verify -Dquarkus.quinoa.run-tests=false  # skip the Angular tests run by the app build
+mvn verify -Dquarkus.quinoa.run-tests=false  # skip the admin tests (Vitest) run by the app build
 
 # single test (with -am, the other modules have no matching test)
 mvn -pl app -am test -Dtest=AdminDeliveryTest -Dsurefire.failIfNoSpecifiedTests=false
 mvn -pl core test -Dtest=ProductionConfigGuardTest
 mvn -pl app -am test -Dtest=BlockRendererTest -Dgolden.update=true -Dsurefire.failIfNoSpecifiedTests=false  # rewrite the renderer golden file
 
-# local dev: Postgres from compose.dev.yaml, then Quarkus dev mode incl. the Angular dev server
+# local dev: Postgres from compose.dev.yaml, then Quarkus dev mode incl. the Vite dev server
 docker compose -f deploy/compose.dev.yaml up -d
 mvn quarkus:dev -pl app -am                  # -am is required so core/plugin-api come from the reactor
 
 # admin only (in admin/)
 npm test        # Vitest
-npm run build
+npm run build   # svelte-check + Vite build
+npm run gen:api # TypeScript types from ../api/openapi.yaml (also run by test/build)
 ```
 
 The full stack (`deploy/`) and its secrets are described in [docs/operations.md](docs/operations.md).
@@ -34,7 +35,7 @@ The full stack (`deploy/`) and its secrets are described in [docs/operations.md]
 The modules (Maven reactor: `plugin-api` → `core` → `themes/default` → `app`, `importer`):
 
 - **`core`** is a library with a Jandex index that `app` and `importer` share. It holds the domain, services, `@ConfigMapping` config (`NexuraConfig`, prefix `nexura.`) and **all Flyway migrations** (`core/src/main/resources/db/migration`). It also publishes a **test-jar** with the shared test infrastructure: `PostgresTestResource` and `NexuraArchRules`.
-- **`app`** is the Quarkus app: the public site (Qute SSR, root path), the REST API (`/api/v1`) and the admin SPA. The SPA lives in `admin/` and is built and served under `/admin` by Quinoa (`quarkus.quinoa.ui-dir=../admin`). The result is one deployable artifact.
+- **`app`** is the Quarkus app: the public site (Qute SSR, root path), the REST API (`/api/v1`) and the admin SPA. The SPA (Svelte 5 + Vite, no SvelteKit; Tailwind, Bits UI, `openapi-fetch` with types generated from `api/openapi.yaml`) lives in `admin/` and is built and served under `/admin` by Quinoa (`quarkus.quinoa.ui-dir=../admin`). The result is one deployable artifact.
 - **`importer`** is the WordPress importer (Quarkus command mode). It uses the app's database configuration but never runs migrations.
 - **`themes/default`** is the default theme as a resource JAR. The theme itself lives in the standard resource layout under `src/main/resources/nexura/themes/default/` (`theme.json`, templates, partials, assets); do not make the module base dir a resource root, Quarkus dev mode ignores `targetPath` and copies `target/` into itself. The Tailwind source is `src/main/tailwind/theme.css`. Its stylesheet is built by the Tailwind standalone CLI through `maven-antrun-plugin` (pinned version and SHA-256 per OS, cached in `~/.m2/repository/.cache/nexura`); `build/Tokens.java` turns the `theme.json` tokens into `@theme` variables. Default block and widget partials live in `core` (`nexura/defaults/`).
 - **`plugin-api`** holds the public plugin interfaces. It must not depend on `core`, `app` or `importer`; ArchUnit enforces this.
@@ -44,7 +45,8 @@ The modules (Maven reactor: `plugin-api` → `core` → `themes/default` → `ap
 - **Two database roles.** The default datasource connects as `nexura_app` (DML only). A second datasource named `migration` connects as `nexura_migrator` and is used only by Flyway at startup. Migrations run with the placeholder `${appRole}`, and default privileges grant the app role DML on new tables. Append-only tables such as `security_event` explicitly `REVOKE UPDATE, DELETE` from the app role. Schema `nexura`; Hibernate never generates DDL. `ProductionConfigGuard` refuses to start if both roles are the same.
 - **Tests run against the real role setup.** `@QuarkusTest` classes use `@WithTestResource(PostgresTestResource.class)`. It starts Postgres with `deploy/scripts/db-init/01-roles.sh`, so permission errors show up in tests. The Postgres image digest there must match `deploy/compose.yaml`.
 - **Deny by default.** `quarkus.security.jaxrs.deny-unannotated-endpoints=true`, plus a deny policy on `/api/*`. `NexuraArchRules.ALL` (run by each module's `ArchitectureTest`) fails the build when an endpoint has no `@RolesAllowed`/`@PermitAll`/`@DenyAll`/`@Authenticated`, when a REST resource touches a `*Repository`, when non-core code uses `core..internal..`, or when packages form cycles. New modules must add an `ArchitectureTest` that runs these rules.
-- **Strict CSP.** `SecurityHeadersFilter` sets the CSP with no `unsafe-inline`. Templates and the renderer must never emit inline `<script>`, inline `<style>` or `style=` attributes. The Angular build therefore disables critical-CSS and style inlining (`angular.json`), and `AdminDeliveryTest` checks the shipped shell for this.
+- **Strict CSP.** `SecurityHeadersFilter` sets the CSP with no `unsafe-inline`. Templates and the renderer must never emit inline `<script>`, inline `<style>` or `style=` attributes. In the admin, Svelte and Tailwind emit CSS files and Vite never inlines assets (`vite.config.ts`); components must not use `style=` attributes (use classes or `style:` directives, which go through CSSOM) or `{@html}`. `admin/src/csp.test.ts` checks the components, `AdminDeliveryTest` the shipped shell. Only in dev mode (`LaunchMode.DEVELOPMENT`, not configurable) does `/admin/*` get `style-src 'unsafe-inline'`, because the Vite dev server injects CSS for hot reload; Vite's own `/admin/@…` module paths are not rerouted to the shell (`AdminSpaRouting`).
+- **Admin and API sessions.** The admin has no login of its own: on 401 it sends the browser to `/login?next=/admin/…`, and members (role `member`) get a no-access page. `GET /api/v1/auth/me` returns the user and the session's CSRF token; every state-changing `/api/*` request must send it as `X-CSRF-Token` (`ApiCsrfFilter`) and passes `OriginFilter`. `/api/v1/*` requires an authenticated session, the rest of `/api/*` is denied; all API responses are `private, no-store`.
 - **Admin deep links.** The JAX-RS root resources would otherwise answer `/admin/...` client routes, so `AdminSpaRouting` reroutes extension-less `/admin/**` paths to `/admin/`.
 - **Config and secrets.** Secrets are read as files from `/run/secrets/<property-name>` (Docker secrets); the file-system config source is enabled in `application.properties`. Never put secrets in properties files. The only exception is the `%dev`/`%test` profile values, which are deliberately public (`deploy/dev-secrets/`). Security-relevant settings default to the safe value; add any new unsafe-in-production value to `ProductionConfigGuard`.
 - **Access control.** `core.content.AccessControl` is the only place that decides read access. `readable(viewer, alias)` returns an HQL condition that every content query must include; `canRead` evaluates the same condition. Page ACL inheritance is resolved by the view `content_access_source`. ACL rights are one level (`AclPermission`: read < write < delete); every entry grants read. The public site only shows *live* content (published and `published_at` reached). `AccessControlMatrixTest` checks every viewer kind against an independent oracle; keep it in sync with SPEC §6.2.
