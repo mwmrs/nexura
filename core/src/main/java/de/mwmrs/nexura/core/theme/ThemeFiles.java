@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
 /**
  * Read access to the files of one theme. Paths are relative to the theme root and may not
  * contain {@code ..}, empty or hidden segments. Built-in themes live on the classpath under
- * {@code nexura/themes/<name>/}; themes from {@code /data/themes} follow in M7.
+ * {@code nexura/themes/<name>/}; themes from {@code /data/themes} follow in M6.
  */
 public final class ThemeFiles {
 

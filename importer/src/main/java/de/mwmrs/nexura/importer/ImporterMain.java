@@ -4,7 +4,7 @@ import io.quarkus.runtime.QuarkusApplication;
 import io.quarkus.runtime.annotations.QuarkusMain;
 import java.util.List;
 
-/** Entry point of the WordPress importer (SPEC §16). The import itself follows in M5. */
+/** Entry point of the WordPress importer (SPEC §16). The import itself follows in M7. */
 @QuarkusMain
 public class ImporterMain implements QuarkusApplication {
 
@@ -25,7 +25,7 @@ public class ImporterMain implements QuarkusApplication {
             System.out.print(USAGE);
             return arguments.isEmpty() ? 2 : 0;
         }
-        System.err.println("The WordPress import is not implemented yet (milestone M5).");
+        System.err.println("The WordPress import is not implemented yet (milestone M7).");
         return 1;
     }
 }
