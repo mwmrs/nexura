@@ -9,7 +9,7 @@ import java.util.Set;
 /**
  * A widget type (SPEC §10.6): supplies the data for the partial {@code widgets/<id>.html} and
  * declares its settings as a schema. Content is loaded only through services that apply the
- * viewer's permissions. Moves to {@code plugin-api} in M7.
+ * viewer's permissions. Moves to {@code plugin-api} in M6.
  */
 public interface WidgetType {
 

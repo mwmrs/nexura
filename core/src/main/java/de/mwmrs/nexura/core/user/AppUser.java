@@ -39,7 +39,7 @@ public class AppUser extends PanacheEntityBase {
     @Column(name = "password_hash")
     public String passwordHash;
 
-    /** {@code argon2id}, or a WordPress scheme for imported users (M5). */
+    /** {@code argon2id}, or a WordPress scheme for imported users (M7). */
     @Column(name = "password_scheme")
     public String passwordScheme;
 

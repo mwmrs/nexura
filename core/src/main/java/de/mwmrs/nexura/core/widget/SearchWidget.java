@@ -5,7 +5,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import java.util.Map;
 import java.util.Optional;
 
-/** Search form pointing to {@code /search}; the search itself follows in M6. */
+/** Search form pointing to {@code /search}; the search itself follows in M5. */
 @ApplicationScoped
 public class SearchWidget implements WidgetType {
 

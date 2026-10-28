@@ -15,7 +15,7 @@ Dieses Dokument ist die Arbeitsgrundlage für die Umsetzung. Es beschreibt Ziele
 - Artikel (Posts) und Seiten (Pages) erstellen, bearbeiten, planen und veröffentlichen.
 - Berechtigungen pro Beitrag: Lesen, Schreiben und Löschen lassen sich einzelnen Benutzern oder Gruppen zuweisen (siehe Abschnitt 6).
 - Öffentliche Startseite für nicht angemeldete Besucher, optional eine eigene Startseite für angemeldete Mitglieder.
-- Kommentare, moderiert und gegen Spam geschützt.
+- Kommentare, moderiert und gegen Spam geschützt (als mitgeliefertes Plugin, siehe Abschnitt 9).
 - Blockbasierter Editor (Tiptap) mit einem Funktionsumfang für Redakteure, der dem Gutenberg-*Content-Editor* nahekommt.
 - Öffentliche Website wird serverseitig gerendert (schnell, SEO-tauglich, ohne JavaScript lesbar), **mobile-first** gestaltet und nutzt große Bildschirme sinnvoll aus.
 - Themes, die vor allem aus Templates, CSS und Konfiguration bestehen. Kopf- und Fußzeile, Seitenleisten und Startseite sind aus Widgets in vom Theme definierten Bereichen aufgebaut; Beiträge und Seiten können eine vom Theme angebotene Layout-Variante wählen (siehe 10.6).
@@ -141,7 +141,8 @@ nexura/
 ├── admin/                       # Angular-Workspace (Admin-SPA)
 ├── api/                         # openapi.yaml (eingecheckt) + Generierung des TypeScript-Clients
 ├── plugins/
-│   └── reading-time/            # Beispiel-Plugin (Build-Time)
+│   ├── reading-time/            # Beispiel-Plugin (Build-Time)
+│   └── comments/                # Kommentare (mitgeliefertes Plugin, siehe Abschnitt 9)
 ├── themes/
 │   └── default/                 # Standard-Theme (Tailwind, wird ins App-Image gepackt)
 ├── deploy/
@@ -205,7 +206,7 @@ Unique: (`type`, `parent_id`, `slug`) für Pages, (`type`, `slug`) für Posts.
 **`content_media`**
 `content_id`, `media_id`. Wird beim Speichern aus dem Dokument abgeleitet (Bilder, Galerien, Beitragsbild). Grundlage für Zugriffsprüfung geschützter Medien und den Verwendungsnachweis.
 
-**`comment`**
+**`plg_comments_comment`** (Tabelle des Plugins `comments`, siehe Abschnitt 9)
 `id`, `content_id`, `parent_id`, `user_id` (nullable), `author_name`, `author_email`, `author_url`, `body` (Plaintext), `status` (`pending` | `approved` | `spam` | `trash`), `ip_hash`, `created_at`, `moderated_by`, `moderated_at`.
 
 **`menu`** / **`menu_item`**
@@ -215,7 +216,7 @@ Unique: (`type`, `parent_id`, `slug`) für Pages, (`type`, `slug`) für Posts.
 ### 5.3 System
 
 **`setting`**: `key` (PK), `value` (`jsonb`), `updated_at`, `updated_by`.
-Beispiele: `site.title`, `site.tagline`, `site.timezone`, `site.locale`, `reading.front_page_public` (`posts` | `widgets` | Page-ID), `reading.front_page_members` (`none` | `posts` | `widgets` | Page-ID), `reading.posts_per_page`, `permalink.post_pattern`, `comments.*`, `theme.active`, `theme.settings.<theme>`, `security.*`.
+Beispiele: `site.title`, `site.tagline`, `site.timezone`, `site.locale`, `reading.front_page_public` (`posts` | `widgets` | Page-ID), `reading.front_page_members` (`none` | `posts` | `widgets` | Page-ID), `reading.posts_per_page`, `permalink.post_pattern`, `theme.active`, `theme.settings.<theme>`, `security.*`.
 
 **`redirect`**: `id`, `source_path` (unique), `target_path`, `status_code` (301 | 302 | 410), `hits`, `created_at`.
 
@@ -357,8 +358,10 @@ Das erste vorhandene Template gewinnt:
 
 ## 9. Kommentare
 
+Die Kommentarfunktion ist ein mitgeliefertes, standardmäßig aktives Plugin `comments` (Abschnitt 12). Sie ist zugleich das Referenz-Plugin für die Plugin-Schnittstellen. Tabelle, REST-Endpunkte, Einstellungen (`comments.*` als Plugin-Einstellungen), Partials und Admin-Oberfläche gehören zum Plugin. Ist es deaktiviert, werden keine Kommentare angezeigt oder angenommen; Inhalte bleiben unverändert.
+
 - Kommentare sind erlaubt; global (`comments.enabled`) und pro Inhalt (`comments_enabled`) abschaltbar.
-- Kommentieren dürfen alle, die den Inhalt lesen dürfen. Ob anonyme Kommentare erlaubt sind, regelt `comments.allow_anonymous` (Standard: ja für `public`-Inhalte).
+- Kommentieren dürfen alle, die den Inhalt lesen dürfen; das Plugin prüft das über den berechtigungsprüfenden Content-Service. Ob anonyme Kommentare erlaubt sind, regelt `comments.allow_anonymous` (Standard: ja für `public`-Inhalte).
 - Anonyme Kommentare sind immer zunächst `pending`. Kommentare angemeldeter Benutzer können per Einstellung automatisch freigegeben werden (Standard: nein).
 - Spam-Schutz: Cloudflare Turnstile (konfigurierbar, für anonyme Kommentare standardmäßig an), Honeypot-Feld, Mindestzeit zwischen Seitenaufruf und Absenden, Rate-Limit pro IP-Hash, maximale Länge, maximale Anzahl Links.
 - Kommentare sind Plaintext; beim Rendern werden URLs verlinkt mit `rel="nofollow ugc noopener"`. Kein HTML, kein Markdown.
@@ -512,13 +515,16 @@ Widget-Partials erhalten `widget` (Typ, ID, validierte Einstellungen) und das Da
 
 Plugins sind vertrauenswürdiger Code, der zur Build-Zeit eingebunden und vorher geprüft wird. Ein Plugin ist ein Maven-Modul, das `plugin-api` nutzt. Es kann:
 
-- auf Ereignisse reagieren (CDI-Events): `ContentSaved`, `ContentPublished`, `ContentTrashed`, `MediaUploaded`, `CommentCreated`, `UserCreated`;
+- auf Ereignisse reagieren (CDI-Events): `ContentSaved`, `ContentPublished`, `ContentTrashed`, `MediaUploaded`, `UserCreated` (Plugins können eigene Ereignisse veröffentlichen, z. B. `CommentCreated` im Plugin `comments`);
 - Inhalte vor dem Rendern verändern (`ContentRenderFilter`, geordnet über `@Priority`);
 - Template-Daten ergänzen (`TemplateDataContributor`);
 - eigene REST-Endpunkte unter `/api/v1/plugins/{pluginId}/…` bereitstellen – mit denselben Berechtigungsregeln (Architekturtest gilt auch hier);
 - eigene Tabellen über Flyway-Migrationen in `db/migration/plugins/{pluginId}` mitbringen (Präfix `plg_{pluginId}_`);
 - Einstellungen per JSON-Schema deklarieren;
-- eigene Block-Partials (Server-Seite) registrieren. Editor-seitige Erweiterungen sind nicht Teil von v1;
+- eigene Block-Partials (Server-Seite) registrieren. Editor-seitige Erweiterungen (eigene Blöcke im Editor) sind nicht Teil von v1;
+- eigene Admin-Seiten mitbringen: eine lazy-geladene Angular-Route, die zur Build-Zeit ins Admin eingebunden wird, mit Menüeintrag (nach Rolle) und optional einer Kachel für die Übersicht. Die Prüfung der Berechtigungen erfolgt wie immer im Backend;
+- öffentliche Formulare über Services der `plugin-api` absichern: CSRF-Token, gehashte Client-IP, Rate-Limit, Turnstile und Sicherheitsereignisse. Plugins implementieren diese Bausteine nicht selbst;
+- einen Importschritt für den WordPress-Importer bereitstellen (Abschnitt 16);
 - eigene Widget-Typen registrieren (`WidgetType`: Datenlieferant, Partial, Einstellungs-Schema; siehe 10.6).
 
 Plugins erhalten keinen direkten Zugriff auf `AccessControl`-Umgehungen; Inhalte laden sie nur über Services, die die Berechtigungen des aktuellen Benutzers anwenden.
@@ -579,7 +585,7 @@ Die genauen Algorithmen gegen den WordPress-Quellcode (`wp-includes/pluggable.ph
 
 - Basis: `/api/v1`, JSON, Fehler als Problem Details (RFC 9457) ohne interne Details.
 - Listen paginiert (`page`, `size`, Obergrenze für `size`) mit Gesamtzahl; Filter und Sortierung über eine Allowlist von Feldern.
-- Ressourcen: `auth` (login, 2fa, logout, me, reauth), `account` (Passwort, 2FA, Sitzungen), `contents` (inkl. `acl`, `autosave`, `preview-token`), `terms`, `media`, `comments`, `menus`, `users`, `groups`, `settings`, `themes`, `plugins`, `redirects`, `security-events` (nur lesen, nur Admin).
+- Ressourcen des Kerns: `auth` (login, 2fa, logout, me, reauth), `account` (Passwort, 2FA, Sitzungen), `contents` (inkl. `acl`, `autosave`, `preview-token`), `terms`, `media`, `menus`, `users`, `groups`, `settings`, `themes`, `plugins`, `redirects`, `security-events` (nur lesen, nur Admin). Kommentare liegen unter `/api/v1/plugins/comments/…`.
 - Optimistisches Locking über `ETag`/`If-Match` (aus `version`).
 - Jeder Endpunkt deklariert seine Berechtigung explizit; Objektberechtigungen laufen über `AccessControl`.
 - OpenAPI wird von SmallRye erzeugt, als `api/openapi.yaml` exportiert und eingecheckt; der Angular-Client wird daraus generiert. In Produktion ist die OpenAPI-/Swagger-UI nicht erreichbar.
@@ -591,15 +597,16 @@ Die genauen Algorithmen gegen den WordPress-Quellcode (`wp-includes/pluggable.ph
 Ausgeliefert unter `/admin`, nur für Rollen ab `contributor`. Oberfläche zunächst auf Deutsch, vorbereitet für weitere Sprachen. Responsiv, aber primär für Desktop und Tablet.
 
 **Bereiche:**
-- **Übersicht:** zuletzt bearbeitete Inhalte, Entwürfe, wartende Kommentare, letzte Sicherheitsereignisse (Admin).
+- **Übersicht:** zuletzt bearbeitete Inhalte, Entwürfe, letzte Sicherheitsereignisse (Admin), dazu Kacheln aus Plugins (z. B. wartende Kommentare).
 - **Beiträge / Seiten:** Liste mit Filter (Status, Sichtbarkeit, Autor, Kategorie, Suche), Bulk-Aktionen.
 - **Editor:** Tiptap mit Blockmenü („/“-Befehle), schwebender Formatierungsleiste, Drag-Handles, Ausrichtung `content`/`wide`/`full`. Seitenleiste für Status, Veröffentlichungszeitpunkt, Slug, **Sichtbarkeit und Berechtigungen** (Benutzer/Gruppen mit Lesen/Schreiben/Löschen, Vererbung bei Seiten), Layout-Variante (vom aktiven Theme angeboten), Kategorien, Schlagwörter, Beitragsbild, Auszug, SEO-Felder, Kommentare an/aus. Autosave in `content_autosave`, Vorschau in neuem Tab. Hinweis bei Bearbeitungskonflikt (409).
 - **Medien:** Rasteransicht, Upload per Drag & Drop, Alt-Text, Bildunterschrift, Sichtbarkeit, Verwendungsnachweis; Auswahl-Dialog für Editor und Beitragsbild.
-- **Kategorien / Schlagwörter**, **Menüs**, **Kommentare** (Moderation), **Weiterleitungen**.
+- **Kategorien / Schlagwörter**, **Menüs**, **Weiterleitungen**.
+- **Plugin-Seiten**, z. B. **Kommentare** (Moderation) aus dem Plugin `comments`.
 - **Benutzer und Gruppen:** anlegen, einladen, Rolle, Gruppenmitgliedschaft, sperren, Sitzungen beenden, 2FA zurücksetzen (mit Re-Auth und Auditlog).
 - **Design:** Theme auswählen, Theme-Einstellungen. Bereiche und Widgets folgen mit dem Layout-Editor (siehe 10.6).
 - **Plugins:** Liste, aktivieren/deaktivieren, Einstellungen.
-- **Einstellungen:** Allgemein, Lesen (inkl. beider Startseiten), Permalinks, Kommentare, Sicherheit.
+- **Einstellungen:** Allgemein, Lesen (inkl. beider Startseiten), Permalinks, Sicherheit; Plugin-Einstellungen (z. B. Kommentare) unter Plugins.
 - **Sicherheitsprotokoll** (nur Admin): Filterbare Ansicht von `security_event`.
 
 Technisch: Standalone-Komponenten, Signals, Lazy Loading je Bereich, Angular Material/CDK. Tiptap über seinen framework-unabhängigen Kern (eigene Angular-Komponenten oder ein schlanker Wrapper wie `ngx-tiptap`). Keine Inline-Skripte, CSP-kompatibler Build. Die Oberfläche blendet Funktionen nach Rolle aus, die eigentliche Prüfung erfolgt immer im Backend.
@@ -632,7 +639,7 @@ Ziel-Datenbank und S3-Zugang kommen aus derselben Konfiguration wie die App. Pas
    - `private` → `restricted` ohne ACL-Einträge (nur Eigentümer und Admins),
    - passwortgeschützt → `restricted`; das WordPress-Beitragspasswort wird nicht übernommen, der Bericht listet diese Beiträge zur manuellen Freigabe.
    Beitragsbild aus `_thumbnail_id`, Kommentare-Status, Menüreihenfolge und Elternseite übernehmen.
-5. **Kommentare:** nur normale Kommentare; Pingbacks/Trackbacks verwerfen. Status übernehmen, IP nur gehasht.
+5. **Kommentare:** nur wenn das Plugin `comments` aktiv ist (über dessen Importschritt), sonst nur ein Hinweis im Bericht. Nur normale Kommentare; Pingbacks/Trackbacks verwerfen. Status übernehmen, IP nur gehasht.
 6. **Menüs:** `nav_menu`-Terms und `nav_menu_item`-Posts mit ihren Metadaten.
 7. **Einstellungen:** `blogname`, `blogdescription`, `timezone_string`, `posts_per_page`, `show_on_front`, `page_on_front`, `permalink_structure`, `date_format`.
 8. **Weiterleitungen:** Wenn alte URLs nicht dem neuen Permalink-Schema entsprechen, `redirect`-Einträge (301) anlegen.
@@ -695,6 +702,8 @@ SmallRye Health (`/q/health`), strukturierte Logs ohne personenbezogene Daten od
 
 Jeder Meilenstein ist für sich lauffähig. Nach jedem Meilenstein kurz zusammenfassen, was umgesetzt wurde und was offen ist.
 
+*Umgestellt nach M2:* Kommentare sind ein Plugin und gehören zu M6; die Website-Vervollständigung rückt auf M5, der Importer auf M7, damit er Kommentare in das Plugin importieren kann.
+
 **M0 – Gerüst und Sicherheitsbasis**
 Maven-Multi-Modul, Quarkus-App startet, Flyway-Basismigration, getrennte Datenbankrollen, Compose-Stack mit gehärteten Containern und internem Netzwerk, Security-Header, CI mit Tests, Scans und Secret-Scan, `docs/security.md` mit ASVS-Checkliste.
 *Abnahme:* `docker compose up` startet alle Dienste; nur die App ist erreichbar; `/q/health` liefert UP; CI ist grün.
@@ -715,17 +724,17 @@ CRUD-Endpunkte für Inhalte (inkl. ACL), Taxonomien, Benutzer und Gruppen; OpenA
 Upload mit Prüfung und Neukodierung, privater Bucket, öffentliche und geschützte Medien, Bildvarianten, Mediathek und Auswahl-Dialog.
 *Abnahme:* Bilder erscheinen mit `srcset`; geschützte Medien sind ohne Berechtigung nicht abrufbar; manipulierte Dateien werden abgewiesen.
 
-**M5 – WordPress-Importer**
-Vollständiger Ablauf aus Abschnitt 16 inkl. Bericht, Dry-Run, Idempotenz und Sichtbarkeitsabbildung; Login mit importierten Passwörtern.
+**M5 – Website-Vervollständigung**
+Menüs, Suche, Feeds, Sitemap, robots.txt, security.txt, SEO-Metadaten, Weiterleitungen im Admin, Caching.
+*Abnahme:* Feeds und Sitemap enthalten nur öffentliche Inhalte; Lighthouse-Werte des Standard-Themes für SEO und Barrierefreiheit ≥ 90 auf Mobil und Desktop.
+
+**M6 – Plugins, Themes und Kommentare**
+`plugin-api` (inkl. `WidgetType`, Admin-Seiten, Sicherheitsbausteine für Formulare), Plugin-Verwaltung, Beispiel-Plugin `reading-time`, Plugin `comments` gemäß Abschnitt 9 inkl. Turnstile und Moderation, Themes aus `/data/themes`, Theme-Einstellungen, Dev-Mode, `docs/themes.md` (inkl. Bereiche, Widgets, Layout-Varianten) und `docs/plugins.md`.
+*Abnahme:* Ein zweites Theme (ohne Tailwind, mit eigenen Bereichen und Layout-Varianten) lässt sich aktivieren; Inhalte mit einer Layout-Variante, die das neue Theme nicht kennt, werden mit dem Standard-Template angezeigt; beide Plugins funktionieren und lassen sich deaktivieren, ohne dass Inhalte brechen; der Spam-Schutz für Kommentare greift.
+
+**M7 – WordPress-Importer**
+Vollständiger Ablauf aus Abschnitt 16 inkl. Bericht, Dry-Run, Idempotenz und Sichtbarkeitsabbildung; Kommentare über den Importschritt des Plugins `comments`; Login mit importierten Passwörtern.
 *Abnahme:* Import der Beispieldatenbank ohne Fehler; zweiter Lauf ohne Duplikate; importierte Benutzer melden sich mit altem Passwort an und werden zu Passwortwechsel bzw. 2FA geführt; alte URLs leiten korrekt weiter.
-
-**M6 – Kommentare und Website-Vervollständigung**
-Kommentare gemäß Abschnitt 9 inkl. Turnstile und Moderation; Menüs, Suche, Feeds, Sitemap, robots.txt, security.txt, SEO-Metadaten, Weiterleitungen im Admin, Caching.
-*Abnahme:* Spam-Schutz greift; Feeds und Sitemap enthalten nur öffentliche Inhalte; Lighthouse-Werte des Standard-Themes für SEO und Barrierefreiheit ≥ 90 auf Mobil und Desktop.
-
-**M7 – Plugins und Themes**
-`plugin-api` (inkl. `WidgetType`), Plugin-Verwaltung, Beispiel-Plugin, Themes aus `/data/themes`, Theme-Einstellungen, Dev-Mode, `docs/themes.md` (inkl. Bereiche, Widgets, Layout-Varianten) und `docs/plugins.md`.
-*Abnahme:* Ein zweites Theme (ohne Tailwind, mit eigenen Bereichen und Layout-Varianten) lässt sich aktivieren; Inhalte mit einer Layout-Variante, die das neue Theme nicht kennt, werden mit dem Standard-Template angezeigt; das Beispiel-Plugin funktioniert und lässt sich deaktivieren.
 
 **M8 – Betrieb und abschließende Härtung**
 Verschlüsseltes Backup und getestete Wiederherstellung, Multi-Arch-Images, optionale IP-Beschränkung für den Admin, vollständiger ZAP-Scan ohne offene Befunde der Stufe Mittel oder höher, ASVS-Checkliste vollständig.
@@ -765,3 +774,4 @@ Verschlüsseltes Backup und getestete Wiederherstellung, Multi-Arch-Images, opti
 3. **UI-Bibliothek im Admin:** Angular Material (Empfehlung) oder Alternative.
 4. ~~**E-Mail-Versand:**~~ *Entschieden (M2):* Quarkus Mailer über SMTP (`NEXURA_MAIL_*`, Passwort als Secret `smtp_password`); in Produktion Pflicht. In der Entwicklung fängt Mailpit alle Mails ab, in Tests der Mock-Mailer. Mails sind reiner Text.
 5. **Name:** Das Projekt heißt „Nexura“ (früherer Arbeitstitel „Pagewright“, wegen eines Namensproblems vor dem ersten Check-in geändert). Markenrecherche für „Nexura“ (EUIPO, USPTO, Klassen 9 und 42) vor einer Veröffentlichung.
+6. **`comments_enabled`:** Bleibt die Spalte `content.comments_enabled` im Kern (generischer Schalter, den der Editor immer anbietet), oder wandert sie in das Plugin `comments` (z. B. nach `content.meta`)? Entscheidung in M6.

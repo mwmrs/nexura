@@ -16,12 +16,12 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 
 | Kapitel | Ziel | Status | Meilenstein |
 |---|---|---|---|
-| V1 Encoding and Sanitization | L2 | 🟡 | M1 (Renderer, Sanitizer ✅), M3 (Editor), M5 (Import) |
+| V1 Encoding and Sanitization | L2 | 🟡 | M1 (Renderer, Sanitizer ✅), M3 (Editor), M7 (Import) |
 | V2 Validation and Business Logic | L2 | 🟡 | M1 (Dokument- und Einstellungs-Schema), M3 (API) |
-| V3 Web Frontend Security | L2 | 🟡 | M0, M1 (öffentliche Seite), M6 |
+| V3 Web Frontend Security | L2 | 🟡 | M0, M1 (öffentliche Seite), M5, M6 (Kommentar-Plugin) |
 | V4 API and Web Service | L2 | 🟡 | M0, M3 |
 | V5 File Handling | L2 | ⏳ | M4 |
-| V6 Authentication | L3 | 🟡 | M2 ✅ (Passwort, TOTP, Recovery-Codes, Reset, Einladung), M5 (importierte Hashes), später Passkeys |
+| V6 Authentication | L3 | 🟡 | M2 ✅ (Passwort, TOTP, Recovery-Codes, Reset, Einladung), M7 (importierte Hashes), später Passkeys |
 | V7 Session Management | L3 | ✅ | M2 |
 | V8 Authorization | L3 | 🟡 | M0 (Deny by default), M1 (Lesen ✅), M2 (angemeldete Benutzer ✅), M3 (Schreiben, Löschen) |
 | V9 Self-contained Tokens | – | ➖ | keine JWTs; Tokens sind zufällig und serverseitig gehasht |
@@ -29,7 +29,7 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 | V11 Cryptography | L2 | ✅ | M2 (Argon2id, AES-GCM für TOTP-Secrets, HMAC, keine eigene Kryptografie) |
 | V12 Secure Communication | L2 | 🟡 | M0 (HSTS), TLS am Reverse Proxy |
 | V13 Configuration | L2 | 🟡 | M0, M8 |
-| V14 Data Protection | L2 | 🟡 | M0, M2 (IP-Hashes ✅), M6 |
+| V14 Data Protection | L2 | 🟡 | M0, M2 (IP-Hashes ✅), M5, M6 (Kommentar-Plugin) |
 | V15 Secure Coding and Architecture | L2 | 🟡 | M0 |
 | V16 Security Logging and Error Handling | L2 | 🟡 | M0, M2 (Auditlog für Authentifizierung ✅), M3 (Benutzer-, Rechte-, Einstellungsänderungen) |
 | V17 WebRTC | – | ➖ | nicht verwendet |
@@ -227,14 +227,14 @@ In M0 brechen nur FAIL-Regeln den Build (`-I`); ab M8 sollen auch Befunde der St
 
 | Regel | Befund | Bewertung |
 |---|---|---|
-| 10049 Storable and Cacheable Content | Startseite ohne `Cache-Control` | Seit M1 behoben: öffentliche Seiten `public, max-age=60, s-maxage=300` mit `ETag`, sonst `private, no-store`. Serverseitiger Render-Cache folgt in M6. ZAP-Lauf gegen M1 steht aus (CI) |
-| 90004 Cross-Origin-Embedder-Policy fehlt | kein COEP-Header | Offen, Entscheidung in M6: `require-corp` würde Embeds nach Klick (YouTube/Vimeo) blockieren; `credentialless` prüfen |
+| 10049 Storable and Cacheable Content | Startseite ohne `Cache-Control` | Seit M1 behoben: öffentliche Seiten `public, max-age=60, s-maxage=300` mit `ETag`, sonst `private, no-store`. Serverseitiger Render-Cache folgt in M5. ZAP-Lauf gegen M1 steht aus (CI) |
+| 90004 Cross-Origin-Embedder-Policy fehlt | kein COEP-Header | Offen, Entscheidung in M5: `require-corp` würde Embeds nach Klick (YouTube/Vimeo) blockieren; `credentialless` prüfen |
 
 ## Offene Punkte aus M0
 
 - **CSP-Nonce für den Admin (M3):** Angular Material/CDK fügen Komponenten-Styles zur Laufzeit als `<style>`-Elemente ein; mit `style-src 'self'` würden sie blockiert. Lösung ohne Aufweichung der CSP: pro Anfrage ein Nonce erzeugen, im CSP-Header setzen und als `ngCspNonce`-Attribut in die ausgelieferte `index.html` schreiben. Dazu muss `index.html` von der App (statt statisch von Quinoa) ausgeliefert werden.
 - ~~Fehlerseiten der öffentlichen Website (M1)~~: umgesetzt, siehe V16 (M1). REST-Fehler bleiben Problem Details.
-- ~~Cache-Control (M1)~~: umgesetzt, siehe V8 (M1); Render-Cache in M6.
+- ~~Cache-Control (M1)~~: umgesetzt, siehe V8 (M1); Render-Cache in M5.
 
 ## Offene Punkte aus M1
 

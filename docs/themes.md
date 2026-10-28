@@ -2,7 +2,7 @@
 
 > **Stand M1 (Entwurf).** Beschrieben ist das, was das Standard-Theme heute nutzt. Eigene Themes
 > aus `/data/themes`, Theme-Einstellungen im Admin und der Entwicklungsmodus für Theme-Autoren
-> folgen mit M7; dann wird dieses Dokument vervollständigt.
+> folgen mit M6; dann wird dieses Dokument vervollständigt.
 
 Ein Theme bestimmt Struktur und HTML der öffentlichen Website. Es enthält **keinen Java-Code**,
 nur Qute-Templates, eine `theme.json` und fertig gebaute Assets. Nexura selbst hängt nicht von
