@@ -1,0 +1,79 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { match, Router, type Route } from './router.svelte';
+
+const page = () => Promise.resolve({ default: (() => {}) as never });
+const routes: Route[] = [
+  { path: '/', load: page },
+  { path: '/posts', load: page },
+  { path: '/posts/:id', load: page },
+];
+
+describe('match', () => {
+  it('maps paths below /admin to routes', () => {
+    expect(match(routes, '/admin')?.route.path).toBe('/');
+    expect(match(routes, '/admin/')?.route.path).toBe('/');
+    expect(match(routes, '/admin/posts')?.route.path).toBe('/posts');
+    expect(match(routes, '/admin/posts/42')).toEqual({ route: routes[2], params: { id: '42' } });
+  });
+
+  it('decodes parameters', () => {
+    expect(match(routes, '/admin/posts/a%20b')?.params).toEqual({ id: 'a b' });
+  });
+
+  it('finds nothing outside the admin or for unknown paths', () => {
+    expect(match(routes, '/administration')).toBeNull();
+    expect(match(routes, '/posts/42')).toBeNull();
+    expect(match(routes, '/admin/posts/42/edit')).toBeNull();
+  });
+});
+
+describe('Router', () => {
+  let stop: (() => void) | undefined;
+
+  afterEach(() => {
+    stop?.();
+    document.body.innerHTML = '';
+    history.replaceState(null, '', '/');
+  });
+
+  function click(href: string, init: MouseEventInit = {}): MouseEvent {
+    const link = document.createElement('a');
+    link.href = href;
+    document.body.append(link);
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ...init });
+    link.dispatchEvent(event);
+    return event;
+  }
+
+  it('navigates admin links without reloading', () => {
+    history.replaceState(null, '', '/admin/');
+    const router = new Router(routes);
+    stop = router.start();
+
+    expect(click('/admin/posts/7').defaultPrevented).toBe(true);
+    expect(location.pathname).toBe('/admin/posts/7');
+    expect(router.current?.params).toEqual({ id: '7' });
+  });
+
+  it('leaves other links and modified clicks to the browser', () => {
+    history.replaceState(null, '', '/admin/');
+    const router = new Router(routes);
+    stop = router.start();
+
+    expect(click('/').defaultPrevented).toBe(false);
+    expect(click('https://example.org/admin/posts').defaultPrevented).toBe(false);
+    expect(click('/admin/posts', { ctrlKey: true }).defaultPrevented).toBe(false);
+    expect(router.pathname).toBe('/admin/');
+  });
+
+  it('follows back and forward', () => {
+    history.replaceState(null, '', '/admin/');
+    const router = new Router(routes);
+    stop = router.start();
+    router.navigate('/admin/posts');
+
+    history.replaceState(null, '', '/admin/');
+    dispatchEvent(new PopStateEvent('popstate'));
+    expect(router.pathname).toBe('/admin/');
+  });
+});

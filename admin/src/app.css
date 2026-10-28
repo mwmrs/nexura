@@ -1,0 +1,12 @@
+@import 'tailwindcss';
+
+/* Same base tokens as the default theme (themes/default/.../theme.json). */
+@theme {
+  --color-primary: #1d4ed8;
+  --color-text: #111827;
+  --font-sans: system-ui, sans-serif;
+}
+
+body {
+  @apply bg-gray-50 text-text;
+}

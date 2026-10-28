@@ -7,6 +7,7 @@ import static org.hamcrest.Matchers.not;
 import de.mwmrs.nexura.core.testing.PostgresTestResource;
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -16,13 +17,19 @@ class AdminDeliveryTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"/admin/", "/admin/posts/42"})
-    void servesAngularShellWithoutInlineCode(String path) {
+    void servesShellWithoutInlineCode(String path) {
         given().get(path)
                 .then()
                 .statusCode(200)
-                .body(containsString("<nx-root>"))
+                .body(containsString("<div id=\"nx-admin\">"))
                 .body(not(containsString("<style")))
                 .body(not(containsString("onload=")))
-                .body(not(containsString("<script>")));
+                .body(not(containsString("<script>")))
+                .body(not(containsString(" style=")));
+    }
+
+    @Test
+    void missingAssetsAreNotAnsweredWithTheShell() {
+        given().get("/admin/assets/missing.js").then().statusCode(404);
     }
 }

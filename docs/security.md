@@ -40,9 +40,9 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 
 | Maßnahme | Umsetzung | Test |
 |---|---|---|
-| Strikte CSP ohne `unsafe-inline`/`unsafe-eval`, `frame-ancestors 'none'`, `object-src 'none'`, `base-uri 'self'` (nötig für Angulars `<base href>`) | [SecurityHeadersFilter](../app/src/main/java/de/mwmrs/nexura/app/web/SecurityHeadersFilter.java) – gilt für alle Antworten inkl. statischer Dateien und Fehlerseiten | `SecurityHeadersTest` |
+| Strikte CSP ohne `unsafe-inline`/`unsafe-eval`, `frame-ancestors 'none'`, `object-src 'none'`, `base-uri 'self'` | [SecurityHeadersFilter](../app/src/main/java/de/mwmrs/nexura/app/web/SecurityHeadersFilter.java) – gilt für alle Antworten inkl. statischer Dateien und Fehlerseiten | `SecurityHeadersTest` |
 | `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` restriktiv, `Cross-Origin-Opener-Policy: same-origin`, `X-Frame-Options: DENY` | dito | `SecurityHeadersTest` |
-| Admin-Build ohne Inline-Skripte/-Styles (kein `inlineCritical`, keine Inline-Fonts), Subresource Integrity | `admin/angular.json` | `AdminDeliveryTest` |
+| Admin-Build ohne Inline-Skripte/-Styles: Svelte und Tailwind erzeugen CSS-Dateien, keine `data:`-Assets, keine `style`-Attribute und kein `{@html}` in Komponenten | [vite.config.ts](../admin/vite.config.ts) | `AdminDeliveryTest`, [csp.test.ts](../admin/src/csp.test.ts) |
 | Kein `Server`-Header | `SecurityHeadersFilter` | `SecurityHeadersTest` |
 
 ### V4 API and Web Service
@@ -220,6 +220,23 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 | Auditlog für Anmeldung, Abmeldung, Sperre, zweiten Faktor, 2FA-Änderungen, Recovery-Codes, Re-Authentifizierung, Passwortänderung und -Reset, Sitzungen, Einladungen, Bootstrap; eigene Transaktion, auch bei Fehlern; ohne Passwörter, Codes, Tokens, E-Mail-Adressen | [SecurityEvents](../core/src/main/java/de/mwmrs/nexura/core/auth/SecurityEvents.java) | `LoginFlowTest`, `AccountTest`, `PasswordResetTest`, `InvitationTest` (Ereignisse je Ablauf) |
 | Fehlgeschlagene Anmeldungen im festen Format mit Client-IP (Fail2ban), ohne Benutzername | Logger `nexura.auth.failure` | Review, Beispiel in [Betrieb](operations.md#fail2ban) |
 
+## Umgesetzte Maßnahmen (M3)
+
+### V3 Web Frontend Security
+
+| Maßnahme | Umsetzung | Test |
+|---|---|---|
+| Admin unter der strikten CSP ohne Nonce: Svelte-Komponenten-CSS als Datei, Bits UI positioniert über CSSOM, keine `style`-Attribute, kein `{@html}`, keine `data:`-Assets | [vite.config.ts](../admin/vite.config.ts), Komponenten in `admin/src` | [csp.test.ts](../admin/src/csp.test.ts), `AdminDeliveryTest`; einmalig manuell: Produktions-Build in Chromium ohne CSP-Verstöße |
+| Admin ohne eigenes Login: Anmeldung, zweiter Faktor und Re-Auth über die serverseitigen Seiten (`?next=/admin/…`); Mitglieder sehen nur „Kein Zugang“, Daten liefert erst die rollengeprüfte API | `admin/src/App.svelte`, `admin/src/lib/api/client.ts` | `App.test.ts`, `AuthApiTest.meNeedsACompleteSession` |
+
+### V4 API and Web Service
+
+| Maßnahme | Umsetzung | Test |
+|---|---|---|
+| CSRF für die API: verändernde Anfragen einer Sitzung brauchen deren Token im Header `X-CSRF-Token` (zusätzlich zur Origin-Prüfung) | [ApiCsrfFilter](../app/src/main/java/de/mwmrs/nexura/app/api/ApiCsrfFilter.java), `OriginFilter` | `AuthApiTest.logoutNeedsTheCsrfHeader` |
+| `/api/v1/*` nur mit vollständiger Sitzung, übriges `/api/*` gesperrt; jede Ressource deklariert zusätzlich ihre Rollen | `quarkus.http.auth.permission.api-v1`/`api-fallback` | `AuthApiTest.otherApiPathsStayDenied`, `SecurityHeadersTest` |
+| API-Antworten nie zwischengespeichert (`Cache-Control: private, no-store`) | [ApiCacheControl](../app/src/main/java/de/mwmrs/nexura/app/api/ApiCacheControl.java) | `AuthApiTest.meDescribesTheUserWithoutCaching` |
+
 ## DAST (OWASP ZAP Baseline)
 
 Lauf gegen den Compose-Stack im CI-Job `stack`. Die Jobs `stack`, `image` und `sonar` laufen nur auf `main` und bei manuellem Start, nicht für Pull Requests. Stand M0: **0 FAIL, 2 WARN** (lokal geprüft am 2026-10-26).
@@ -232,7 +249,7 @@ In M0 brechen nur FAIL-Regeln den Build (`-I`); ab M8 sollen auch Befunde der St
 
 ## Offene Punkte aus M0
 
-- **CSP-Nonce für den Admin (M3):** Angular Material/CDK fügen Komponenten-Styles zur Laufzeit als `<style>`-Elemente ein; mit `style-src 'self'` würden sie blockiert. Lösung ohne Aufweichung der CSP: pro Anfrage ein Nonce erzeugen, im CSP-Header setzen und als `ngCspNonce`-Attribut in die ausgelieferte `index.html` schreiben. Dazu muss `index.html` von der App (statt statisch von Quinoa) ausgeliefert werden.
+- ~~**CSP-Nonce für den Admin (M3)**~~: entfällt. Das Admin ist mit Svelte statt Angular gebaut; Komponenten-CSS kommt als Datei, Bits UI positioniert über CSSOM. Ein Produktions-Build unter der echten CSP zeigte keine Verstöße (SPEC §22, Punkt 3).
 - ~~Fehlerseiten der öffentlichen Website (M1)~~: umgesetzt, siehe V16 (M1). REST-Fehler bleiben Problem Details.
 - ~~Cache-Control (M1)~~: umgesetzt, siehe V8 (M1); Render-Cache in M5.
 
@@ -249,7 +266,7 @@ In M0 brechen nur FAIL-Regeln den Build (`-I`); ab M8 sollen auch Befunde der St
 
 ## Offene Punkte aus M2
 
-- **Admin und REST-Ressourcen `auth`/`account` (M3):** Die Anmeldung für `/admin` und die Prüfung „Rolle ab `contributor`“ (SPEC §15) kommen mit M3. Bis dahin liefert `/admin` nur die leere Angular-Hülle ohne Daten aus; `/api/*` bleibt deny-by-default. Das Sitzungs-Cookie authentifiziert `/api/*` bereits; für die API wird das CSRF-Token als Header `X-CSRF-Token` angebunden (`CsrfTokens` ist vorbereitet).
+- ~~**Admin und REST-Ressource `auth` (M3)**~~: umgesetzt in M3.1. Das Admin meldet über die serverseitigen Seiten an (`/login?next=/admin/…`), `GET /api/v1/auth/me` liefert Benutzer, Rolle und CSRF-Token, `POST /api/v1/auth/logout` beendet die Sitzung. Schreibende API-Aufrufe brauchen `X-CSRF-Token` (`ApiCsrfFilter`); `/api/v1/*` verlangt eine vollständige Sitzung, der Rest von `/api/*` bleibt gesperrt. Die Rollenprüfung für Admin-Daten folgt mit den Ressourcen ab M3.2 (`@RolesAllowed`); das Admin blendet sich für `member` aus. Die `account`-Funktionen bleiben auf der Konto-Seite.
 - **E-Mail-Änderung (M3):** `one_time_token` kennt den Zweck `email_change`, der Ablauf fehlt noch.
 - **Token-Cookie `SameSite=Lax`:** Bewusste Abweichung von §13.3 nur für `__Host-nexura-token` (Reset- und Einladungslinks werden aus Webmail-Oberflächen, also von fremden Websites, geöffnet; Strict-Cookies würden dabei nicht mitgeschickt). Formulare bleiben über das Strict-Pre-Session-Token und die Origin-Prüfung geschützt. Mit `127.0.0.1:8025` (Mailpit) als fremder Site manuell zu prüfen.
 - **Strict-Sitzungscookie:** Wer einem Link von einer fremden Website folgt, erscheint beim ersten Aufruf als nicht angemeldet (gewolltes Verhalten von `SameSite=Strict`).

@@ -4,10 +4,9 @@ target/
 *.iml
 .vscode/
 .DS_Store
-# Angular
+# Admin (Svelte)
 admin/node_modules/
 admin/dist/
-admin/.angular/
 admin/node/
 # Local secrets
 deploy/.env

@@ -14,7 +14,7 @@ Spezifikation: [SPEC.md](SPEC.md).
 | `app/` | Quarkus-Anwendung: öffentliche Website, REST API, Auslieferung des Admins |
 | `importer/` | WordPress-Importer (Quarkus Command Mode) |
 | `themes/default/` | Standard-Theme (Qute-Templates, Tailwind-Stylesheet im Maven-Build) |
-| `admin/` | Angular-Admin, per Quinoa unter `/admin` in `app` eingebunden |
+| `admin/` | Admin (Svelte 5 + Vite), per Quinoa unter `/admin` in `app` eingebunden |
 | `api/` | Exportierte `openapi.yaml` |
 | `deploy/` | Docker Compose, Dockerfile, Skripte |
 | `docs/` | [Sicherheit](docs/security.md), [Betrieb](docs/operations.md), [Themes](docs/themes.md) |

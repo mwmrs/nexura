@@ -148,7 +148,7 @@ von `dev.sh` angehalten. Von Hand geht es so:
 
 ```sh
 docker compose -f deploy/compose.dev.yaml up -d     # PostgreSQL auf 127.0.0.1:5432, Mailpit
-mvn quarkus:dev -pl app -am                          # inkl. Angular-Dev-Server über Quinoa
+mvn quarkus:dev -pl app -am                          # inkl. Vite-Dev-Server über Quinoa
 ```
 
 Im Dev-Modus schreibt Quarkus das OpenAPI-Dokument nach `app/target/openapi/`, nicht nach

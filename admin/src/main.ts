@@ -1,6 +1,5 @@
-import { bootstrapApplication } from '@angular/platform-browser';
-import { appConfig } from './app/app.config';
-import { App } from './app/app';
+import { mount } from 'svelte';
+import App from './App.svelte';
+import './app.css';
 
-bootstrapApplication(App, appConfig)
-  .catch((err) => console.error(err));
+mount(App, { target: document.getElementById('nx-admin')! });
