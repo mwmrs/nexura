@@ -13,7 +13,10 @@ export function isStaff(role: string): role is StaffRole {
 }
 
 /** The signed-in user; null while loading or after a 401 (then the login page is loading). */
-export const session = $state<{ me: Me | null }>({ me: null });
+export const session = $state<{ me: Me | null; logoutFailed: boolean }>({
+  me: null,
+  logoutFailed: false,
+});
 
 export async function loadSession(): Promise<Me | null> {
   const { data } = await api.GET('/api/v1/auth/me');
@@ -22,8 +25,12 @@ export async function loadSession(): Promise<Me | null> {
   return session.me;
 }
 
+/** Ends the session; on failure (e.g. a stale token) the user stays and sees {@link LogoutError}. */
 export async function logout(): Promise<void> {
-  await api.POST('/api/v1/auth/logout');
-  setCsrfToken(null);
-  location.assign('/');
+  const { response } = await api.POST('/api/v1/auth/logout');
+  session.logoutFailed = !response.ok;
+  if (response.ok) {
+    setCsrfToken(null);
+    location.assign('/');
+  }
 }

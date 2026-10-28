@@ -228,6 +228,7 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 |---|---|---|
 | Admin unter der strikten CSP ohne Nonce: Svelte-Komponenten-CSS als Datei, Bits UI positioniert über CSSOM, keine `style`-Attribute, kein `{@html}`, keine `data:`-Assets | [vite.config.ts](../admin/vite.config.ts), Komponenten in `admin/src` | [csp.test.ts](../admin/src/csp.test.ts), `AdminDeliveryTest`; einmalig manuell: Produktions-Build in Chromium ohne CSP-Verstöße |
 | Admin ohne eigenes Login: Anmeldung, zweiter Faktor und Re-Auth über die serverseitigen Seiten (`?next=/admin/…`); Mitglieder sehen nur „Kein Zugang“, Daten liefert erst die rollengeprüfte API | `admin/src/App.svelte`, `admin/src/lib/api/client.ts` | `App.test.ts`, `AuthApiTest.meNeedsACompleteSession` |
+| Ausnahme nur im Dev-Modus: `/admin/*` erlaubt `style-src 'unsafe-inline'`, weil der Vite-Dev-Server CSS für Hot Reload einfügt. Hängt am `LaunchMode`, ist nicht konfigurierbar und erreicht so weder Tests noch Produktion | `SecurityHeadersFilter.DEV_ADMIN_CONTENT_SECURITY_POLICY` | `SecurityHeadersTest` (`/admin/` mit strikter CSP) |
 
 ### V4 API and Web Service
 

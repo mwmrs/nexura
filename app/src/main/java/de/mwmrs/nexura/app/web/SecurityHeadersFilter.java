@@ -1,6 +1,7 @@
 package de.mwmrs.nexura.app.web;
 
 import de.mwmrs.nexura.core.config.NexuraConfig;
+import io.quarkus.runtime.LaunchMode;
 import io.quarkus.vertx.http.runtime.filters.Filters;
 import io.vertx.core.MultiMap;
 import jakarta.enterprise.event.Observes;
@@ -27,11 +28,20 @@ public class SecurityHeadersFilter {
             "form-action 'self'",
             "frame-ancestors 'none'");
 
+    /**
+     * Only in dev mode ({@code quarkus:dev}) and only for the admin: the Vite dev server injects
+     * CSS as {@code <style>} elements for hot reload. Not configurable, so it can never reach
+     * production; tests and the packaged app use {@link #CONTENT_SECURITY_POLICY}.
+     */
+    static final String DEV_ADMIN_CONTENT_SECURITY_POLICY =
+            CONTENT_SECURITY_POLICY.replace("style-src 'self'", "style-src 'self' 'unsafe-inline'");
+
     static final String PERMISSIONS_POLICY = String.join(", ",
             "accelerometer=()", "camera=()", "geolocation=()", "gyroscope=()", "magnetometer=()",
             "microphone=()", "payment=()", "usb=()", "interest-cohort=()", "browsing-topics=()");
 
     private final String strictTransportSecurity;
+    private final boolean devMode = LaunchMode.current() == LaunchMode.DEVELOPMENT;
 
     SecurityHeadersFilter(NexuraConfig config) {
         NexuraConfig.Hsts hsts = config.security().hsts();
@@ -44,15 +54,16 @@ public class SecurityHeadersFilter {
 
     void register(@Observes Filters filters) {
         filters.register(rc -> {
-            rc.addHeadersEndHandler(v -> apply(rc.response().headers()));
+            rc.addHeadersEndHandler(v -> apply(rc.response().headers(), rc.normalizedPath()));
             rc.next();
         }, Integer.MAX_VALUE);
     }
 
-    void apply(MultiMap headers) {
+    void apply(MultiMap headers, String path) {
         // A route may set a stricter policy (e.g. "sandbox" for PDFs); never overwrite it.
         if (!headers.contains("Content-Security-Policy")) {
-            headers.set("Content-Security-Policy", CONTENT_SECURITY_POLICY);
+            boolean devAdmin = devMode && (path.equals("/admin") || path.startsWith("/admin/"));
+            headers.set("Content-Security-Policy", devAdmin ? DEV_ADMIN_CONTENT_SECURITY_POLICY : CONTENT_SECURITY_POLICY);
         }
         headers.set("X-Content-Type-Options", "nosniff");
         headers.set("Referrer-Policy", "strict-origin-when-cross-origin");

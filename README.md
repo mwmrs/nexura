@@ -3,7 +3,7 @@
 Selbst gehostetes, schlankes CMS für Artikel, Blogs und Seiten – Sicherheit an erster Stelle.
 Spezifikation: [SPEC.md](SPEC.md).
 
-**Stand:** Meilenstein M2 (Authentifizierung und Mitgliederbereich).
+**Stand:** Meilenstein M3 (REST API und Admin) in Arbeit; M3.1 (Admin-Gerüst, Anmeldung) ist fertig.
 
 ## Module
 

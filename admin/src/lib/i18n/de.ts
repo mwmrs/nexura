@@ -7,6 +7,8 @@ export const de = {
   'nav.overview': 'Übersicht',
   'nav.website': 'Zur Website',
   'session.logout': 'Abmelden',
+  'session.logoutFailed':
+    'Abmelden ist fehlgeschlagen. Bitte die Seite neu laden und erneut versuchen.',
   'noAccess.title': 'Kein Zugang',
   'noAccess.text':
     'Die Verwaltung steht nur Mitwirkenden, Autoren, Redakteuren und Administratoren offen.',

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App.svelte';
 
@@ -37,5 +37,16 @@ describe('App', () => {
     expect(
       await screen.findByRole('heading', { name: 'Seite nicht gefunden' }),
     ).toBeInTheDocument();
+  });
+
+  it('stays and reports when logout fails', async () => {
+    const fetch = vi.fn(async (request: Request) =>
+      request.method === 'POST' ? new Response(null, { status: 403 }) : Response.json(me('member')),
+    );
+    vi.stubGlobal('fetch', fetch);
+    render(App);
+    await fireEvent.click(await screen.findByRole('button', { name: 'Abmelden' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Abmelden ist fehlgeschlagen');
+    expect(fetch.mock.calls[1]![0].headers.get('X-CSRF-Token')).toBe('t');
   });
 });
