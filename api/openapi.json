@@ -1,7 +1,304 @@
 {
-  "openapi" : "3.1.0",
   "components" : {
     "schemas" : {
+      "AclEntry" : {
+        "type" : "object",
+        "required" : [ "principalType", "principalId", "permission" ],
+        "properties" : {
+          "principalType" : {
+            "$ref" : "#/components/schemas/PrincipalType"
+          },
+          "principalId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "permission" : {
+            "$ref" : "#/components/schemas/AclPermission"
+          }
+        }
+      },
+      "AclGrant" : {
+        "type" : "object",
+        "required" : [ "principalType", "principalId", "name", "permission" ],
+        "properties" : {
+          "principalType" : {
+            "$ref" : "#/components/schemas/PrincipalType"
+          },
+          "principalId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "permission" : {
+            "$ref" : "#/components/schemas/AclPermission"
+          }
+        }
+      },
+      "AclPermission" : {
+        "type" : "string",
+        "enum" : [ "read", "write", "delete" ]
+      },
+      "Autosave" : {
+        "type" : "object",
+        "required" : [ "title", "updatedAt" ],
+        "properties" : {
+          "title" : {
+            "type" : "string"
+          },
+          "excerpt" : {
+            "type" : "string"
+          },
+          "body" : {
+            "$ref" : "#/components/schemas/JsonObject"
+          },
+          "updatedAt" : {
+            "$ref" : "#/components/schemas/OffsetDateTime"
+          }
+        }
+      },
+      "AutosaveInput" : {
+        "type" : "object",
+        "required" : [ "title" ],
+        "properties" : {
+          "title" : {
+            "type" : "string"
+          },
+          "excerpt" : {
+            "type" : "string"
+          },
+          "body" : {
+            "$ref" : "#/components/schemas/JsonObject"
+          }
+        }
+      },
+      "ContentDetail" : {
+        "type" : "object",
+        "required" : [ "id", "type", "status", "visibility", "aclInherit", "title", "slug", "legacyBody", "authorId", "menuOrder", "commentsEnabled", "seo", "createdAt", "updatedAt", "termIds", "version", "permissions" ],
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "type" : {
+            "$ref" : "#/components/schemas/ContentType"
+          },
+          "status" : {
+            "$ref" : "#/components/schemas/ContentStatus"
+          },
+          "visibility" : {
+            "$ref" : "#/components/schemas/Visibility"
+          },
+          "aclInherit" : {
+            "type" : "boolean"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "slug" : {
+            "type" : "string"
+          },
+          "excerpt" : {
+            "type" : "string"
+          },
+          "body" : {
+            "$ref" : "#/components/schemas/JsonObject"
+          },
+          "legacyBody" : {
+            "type" : "boolean"
+          },
+          "authorId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "authorName" : {
+            "type" : "string"
+          },
+          "parentId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "menuOrder" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "layout" : {
+            "type" : "string"
+          },
+          "commentsEnabled" : {
+            "type" : "boolean"
+          },
+          "seo" : {
+            "$ref" : "#/components/schemas/Seo"
+          },
+          "publishedAt" : {
+            "$ref" : "#/components/schemas/OffsetDateTime"
+          },
+          "createdAt" : {
+            "$ref" : "#/components/schemas/OffsetDateTime"
+          },
+          "updatedAt" : {
+            "$ref" : "#/components/schemas/OffsetDateTime"
+          },
+          "termIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "permissions" : {
+            "$ref" : "#/components/schemas/Permissions"
+          }
+        }
+      },
+      "ContentInput" : {
+        "type" : "object",
+        "required" : [ "type", "title" ],
+        "properties" : {
+          "type" : {
+            "$ref" : "#/components/schemas/ContentType"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "slug" : {
+            "type" : "string"
+          },
+          "excerpt" : {
+            "type" : "string"
+          },
+          "body" : {
+            "$ref" : "#/components/schemas/JsonObject"
+          },
+          "status" : {
+            "$ref" : "#/components/schemas/ContentStatus"
+          },
+          "visibility" : {
+            "$ref" : "#/components/schemas/Visibility"
+          },
+          "aclInherit" : {
+            "type" : "boolean"
+          },
+          "parentId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "menuOrder" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "layout" : {
+            "type" : "string"
+          },
+          "commentsEnabled" : {
+            "type" : "boolean"
+          },
+          "seo" : {
+            "$ref" : "#/components/schemas/Seo"
+          },
+          "publishedAt" : {
+            "$ref" : "#/components/schemas/OffsetDateTime"
+          },
+          "termIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        }
+      },
+      "ContentList" : {
+        "type" : "object",
+        "required" : [ "items", "total", "page", "size" ],
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ContentSummary"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "ContentStatus" : {
+        "type" : "string",
+        "enum" : [ "draft", "pending", "scheduled", "published", "trash" ]
+      },
+      "ContentSummary" : {
+        "type" : "object",
+        "required" : [ "id", "type", "status", "visibility", "title", "slug", "authorId", "updatedAt", "version", "permissions" ],
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "type" : {
+            "$ref" : "#/components/schemas/ContentType"
+          },
+          "status" : {
+            "$ref" : "#/components/schemas/ContentStatus"
+          },
+          "visibility" : {
+            "$ref" : "#/components/schemas/Visibility"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "slug" : {
+            "type" : "string"
+          },
+          "authorId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "authorName" : {
+            "type" : "string"
+          },
+          "parentId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "publishedAt" : {
+            "$ref" : "#/components/schemas/OffsetDateTime"
+          },
+          "updatedAt" : {
+            "$ref" : "#/components/schemas/OffsetDateTime"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "permissions" : {
+            "$ref" : "#/components/schemas/Permissions"
+          }
+        }
+      },
+      "ContentType" : {
+        "type" : "string",
+        "enum" : [ "post", "page" ]
+      },
+      "JsonObject" : {
+        "type" : "object",
+        "additionalProperties" : true
+      },
       "Me" : {
         "type" : "object",
         "required" : [ "id", "username", "displayName", "role", "csrfToken" ],
@@ -23,9 +320,57 @@
             "type" : "string"
           }
         }
+      },
+      "OffsetDateTime" : {
+        "type" : "string",
+        "format" : "date-time",
+        "examples" : [ "2022-03-10T12:15:50-04:00" ]
+      },
+      "Permissions" : {
+        "type" : "object",
+        "properties" : {
+          "write" : {
+            "type" : "boolean"
+          },
+          "delete" : {
+            "type" : "boolean"
+          },
+          "publish" : {
+            "type" : "boolean"
+          },
+          "manageAccess" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "PrincipalType" : {
+        "type" : "string",
+        "enum" : [ "user", "group" ]
+      },
+      "Seo" : {
+        "type" : "object",
+        "properties" : {
+          "title" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "canonical" : {
+            "type" : "string"
+          },
+          "noindex" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "Visibility" : {
+        "type" : "string",
+        "enum" : [ "public", "members", "restricted" ]
       }
     }
   },
+  "openapi" : "3.1.0",
   "paths" : {
     "/api/v1/auth/logout" : {
       "post" : {
@@ -76,6 +421,524 @@
         "tags" : [ "Auth Api" ],
         "security" : [ {
           "SecurityScheme" : [ ]
+        } ]
+      }
+    },
+    "/api/v1/contents" : {
+      "get" : {
+        "parameters" : [ {
+          "name" : "author",
+          "in" : "query",
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "asc", "desc" ],
+            "default" : "desc"
+          },
+          "name" : "dir",
+          "in" : "query"
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 1
+          }
+        }, {
+          "name" : "q",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        }, {
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "updatedAt", "publishedAt", "title" ],
+            "default" : "updatedAt"
+          },
+          "name" : "sort",
+          "in" : "query"
+        }, {
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "draft", "pending", "scheduled", "published", "trash" ]
+          },
+          "name" : "status",
+          "in" : "query"
+        }, {
+          "name" : "term",
+          "in" : "query",
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "post", "page" ]
+          },
+          "name" : "type",
+          "in" : "query"
+        }, {
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "public", "members", "restricted" ]
+          },
+          "name" : "visibility",
+          "in" : "query"
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ContentList"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "summary" : "List",
+        "tags" : [ "Content Api" ],
+        "security" : [ {
+          "SecurityScheme" : [ "admin", "editor", "author", "contributor" ]
+        } ]
+      },
+      "post" : {
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ContentInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ContentDetail"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Create",
+        "tags" : [ "Content Api" ],
+        "security" : [ {
+          "SecurityScheme" : [ "admin", "editor", "author", "contributor" ]
+        } ]
+      }
+    },
+    "/api/v1/contents/{id}" : {
+      "put" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "If-Match",
+          "in" : "header",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ContentInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ContentDetail"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Update",
+        "tags" : [ "Content Api" ],
+        "security" : [ {
+          "SecurityScheme" : [ "admin", "editor", "author", "contributor" ]
+        } ]
+      },
+      "get" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ContentDetail"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "summary" : "Get",
+        "tags" : [ "Content Api" ],
+        "security" : [ {
+          "SecurityScheme" : [ "admin", "editor", "author", "contributor" ]
+        } ]
+      },
+      "delete" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "permanent",
+          "in" : "query",
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "name" : "If-Match",
+          "in" : "header",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "summary" : "Delete",
+        "tags" : [ "Content Api" ],
+        "security" : [ {
+          "SecurityScheme" : [ "admin", "editor", "author", "contributor" ]
+        } ]
+      }
+    },
+    "/api/v1/contents/{id}/acl" : {
+      "put" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "If-Match",
+          "in" : "header",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "array",
+                "items" : {
+                  "$ref" : "#/components/schemas/AclEntry"
+                }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/AclGrant"
+                  }
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Replace Acl",
+        "tags" : [ "Content Api" ],
+        "security" : [ {
+          "SecurityScheme" : [ "admin", "editor", "author", "contributor" ]
+        } ]
+      },
+      "get" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/AclGrant"
+                  }
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "summary" : "Acl",
+        "tags" : [ "Content Api" ],
+        "security" : [ {
+          "SecurityScheme" : [ "admin", "editor", "author", "contributor" ]
+        } ]
+      }
+    },
+    "/api/v1/contents/{id}/autosave" : {
+      "put" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AutosaveInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Autosave"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Save Autosave",
+        "tags" : [ "Content Api" ],
+        "security" : [ {
+          "SecurityScheme" : [ "admin", "editor", "author", "contributor" ]
+        } ]
+      },
+      "delete" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "summary" : "Delete Autosave",
+        "tags" : [ "Content Api" ],
+        "security" : [ {
+          "SecurityScheme" : [ "admin", "editor", "author", "contributor" ]
+        } ]
+      },
+      "get" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Autosave"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "summary" : "Autosave",
+        "tags" : [ "Content Api" ],
+        "security" : [ {
+          "SecurityScheme" : [ "admin", "editor", "author", "contributor" ]
+        } ]
+      }
+    },
+    "/api/v1/contents/{id}/restore" : {
+      "post" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "If-Match",
+          "in" : "header",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ContentDetail"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "summary" : "Restore",
+        "tags" : [ "Content Api" ],
+        "security" : [ {
+          "SecurityScheme" : [ "admin", "editor", "author", "contributor" ]
         } ]
       }
     }

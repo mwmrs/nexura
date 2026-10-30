@@ -1,5 +1,10 @@
 package de.mwmrs.nexura.app.web;
 
+import de.mwmrs.nexura.core.editing.ContentForbiddenException;
+import de.mwmrs.nexura.core.editing.ContentNotFoundException;
+import de.mwmrs.nexura.core.editing.InvalidInputException;
+import de.mwmrs.nexura.core.editing.StaleVersionException;
+import de.mwmrs.nexura.core.render.InvalidDocumentException;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
 import java.util.UUID;
@@ -23,6 +28,37 @@ public class ProblemExceptionMapper {
         return problem(status.getStatusCode(), status.getReasonPhrase());
     }
 
+    /** Restricted content answers exactly like missing content (SPEC §6.3). */
+    @ServerExceptionMapper
+    public Response mapNotFound(ContentNotFoundException e) {
+        return problem(404, "Not Found");
+    }
+
+    @ServerExceptionMapper
+    public Response mapForbidden(ContentForbiddenException e) {
+        return problem(403, "Forbidden");
+    }
+
+    /** An outdated version was edited (SPEC §5.4). */
+    @ServerExceptionMapper
+    public Response mapConflict(StaleVersionException e) {
+        return problem(409, "Conflict");
+    }
+
+    @ServerExceptionMapper
+    public Response mapInvalidInput(InvalidInputException e) {
+        return invalid(Problem.invalid(e.violations().stream()
+                .map(v -> new Problem.FieldError(v.field(), v.message()))
+                .toList()));
+    }
+
+    @ServerExceptionMapper
+    public Response mapInvalidDocument(InvalidDocumentException e) {
+        return invalid(Problem.invalid(e.errors().stream()
+                .map(error -> new Problem.FieldError("body", error))
+                .toList()));
+    }
+
     @ServerExceptionMapper
     public Response mapUnexpected(Exception e) {
         return unexpected(e);
@@ -32,6 +68,10 @@ public class ProblemExceptionMapper {
         String errorId = UUID.randomUUID().toString();
         LOG.errorf(e, "Unhandled error %s", errorId);
         return problem(500, "Internal Server Error");
+    }
+
+    private static Response invalid(Problem problem) {
+        return Response.status(422).type(Problem.MEDIA_TYPE).entity(problem).build();
     }
 
     private static Response problem(int status, String title) {

@@ -33,6 +33,12 @@
             <artifactId>quarkus-jackson</artifactId>
         </dependency>
         <dependency>
+            <!-- Annotations only: required fields of the API records in core.editing (OpenAPI);
+                 validation itself happens in the services. Version from the Quarkus BOM -->
+            <groupId>jakarta.validation</groupId>
+            <artifactId>jakarta.validation-api</artifactId>
+        </dependency>
+        <dependency>
             <!-- Block partials, widgets and theme templates (SPEC §7.2, §10) -->
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-qute</artifactId>

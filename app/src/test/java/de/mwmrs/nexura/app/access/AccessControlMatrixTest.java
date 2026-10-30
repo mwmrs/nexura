@@ -18,6 +18,10 @@ import de.mwmrs.nexura.core.content.ContentService;
 import de.mwmrs.nexura.core.content.ContentStatus;
 import de.mwmrs.nexura.core.content.ContentType;
 import de.mwmrs.nexura.core.content.Visibility;
+import de.mwmrs.nexura.core.editing.ContentEditor;
+import de.mwmrs.nexura.core.editing.ContentList;
+import de.mwmrs.nexura.core.editing.ContentQuery;
+import de.mwmrs.nexura.core.editing.ContentSummary;
 import de.mwmrs.nexura.core.term.Taxonomy;
 import de.mwmrs.nexura.core.term.TermCount;
 import de.mwmrs.nexura.core.term.TermService;
@@ -28,6 +32,7 @@ import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -40,9 +45,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
 /**
- * Read permission matrix (SPEC §6, §18): every viewer kind × every visibility × owner, user ACL,
- * group ACL, every ACL level (also for members, who are capped at reading) × page inheritance. Each cell is checked against an independent
- * oracle, for single reads ({@code canRead}, lookup) as well as for lists, counts and pagination.
+ * Permission matrix (SPEC §6, §18): every viewer kind × every visibility × owner, user ACL,
+ * group ACL, every ACL level (also for members, who are capped at reading) × page inheritance. Each
+ * cell is checked against an independent oracle, for single reads ({@code canRead}, lookup) as well
+ * as for lists, counts and pagination; writing, deleting and managing access likewise, including
+ * contributors, whose rights end with publication, and the admin content list.
  */
 @QuarkusTest
 @WithTestResource(PostgresTestResource.class)
@@ -65,9 +72,12 @@ class AccessControlMatrixTest {
     @Inject
     UserService userService;
 
+    @Inject
+    ContentEditor editor;
+
     /** Expected rights, independent of the implementation. */
-    record Item(long id, ContentType type, String slug, Visibility visibility, long authorId, Item source,
-            Set<Long> aclUsers, Set<Long> aclGroups) {
+    record Item(long id, ContentType type, String slug, Visibility visibility, ContentStatus status, long authorId,
+            Item source, Map<Long, AclPermission> aclUsers, Map<Long, AclPermission> aclGroups) {
 
         Item effective() {
             return source == null ? this : source.effective();
@@ -76,8 +86,11 @@ class AccessControlMatrixTest {
 
     private static Map<String, Long> users;
     private static long group;
+    private static long writers;
     private static long term;
     private static List<Item> items;
+    /** Pages of a contributor in every status a contributor can reach, not all live. */
+    private static List<Item> drafts;
 
     @BeforeEach
     void setUp() {
@@ -94,7 +107,11 @@ class AccessControlMatrixTest {
         users.put("group-editor", fixtures.user(P + "group-editor", Role.EDITOR));
         users.put("write-member", fixtures.user(P + "write-member", Role.MEMBER));
         users.put("write-contributor", fixtures.user(P + "write-contributor", Role.CONTRIBUTOR));
+        users.put("contributor-owner", fixtures.user(P + "contributor-owner", Role.CONTRIBUTOR));
+        users.put("group-writer", fixtures.user(P + "group-writer", Role.AUTHOR));
+        users.put("group-writer-member", fixtures.user(P + "group-writer-member", Role.MEMBER));
         group = fixtures.group(P + "group", users.get("group-member"), users.get("group-editor"));
+        writers = fixtures.group(P + "writers", users.get("group-writer"), users.get("group-writer-member"));
         term = fixtures.term(Taxonomy.CATEGORY, P + "term");
 
         items = new ArrayList<>();
@@ -112,6 +129,20 @@ class AccessControlMatrixTest {
             // Non-inheriting restricted child under each parent.
             items.add(item(ContentType.PAGE, P + v + "-own", Visibility.RESTRICTED, null, false, parent.id));
         }
+        drafts = new ArrayList<>();
+        for (Visibility visibility : Visibility.values()) {
+            for (ContentStatus status : List.of(ContentStatus.DRAFT, ContentStatus.PENDING, ContentStatus.PUBLISHED)) {
+                String slug = P + "by-contributor-" + visibility.code() + "-" + status.code();
+                long id = fixtures.content(ContentType.PAGE, slug, visibility, users.get("contributor-owner"), null,
+                        false, null, status, OffsetDateTime.parse("2000-01-01T00:00:00Z"));
+                Map<Long, AclPermission> aclUsers = new HashMap<>();
+                Map<Long, AclPermission> aclGroups = new HashMap<>();
+                acl(id, aclUsers, PrincipalType.USER, users.get("write-contributor"), AclPermission.DELETE);
+                acl(id, aclGroups, PrincipalType.GROUP, writers, AclPermission.WRITE);
+                drafts.add(new Item(id, ContentType.PAGE, slug, visibility, status, users.get("contributor-owner"),
+                        null, aclUsers, aclGroups));
+            }
+        }
         // Not live: never listed, never found, for nobody.
         fixtures.content(ContentType.POST, P + "draft", Visibility.PUBLIC, users.get("owner"), null, false, term,
                 ContentStatus.DRAFT, null);
@@ -128,17 +159,22 @@ class AccessControlMatrixTest {
         long owner = users.get("owner");
         long id = fixtures.content(type, slug, visibility, owner, parentId, inheritFrom != null,
                 type == ContentType.POST ? term : null);
-        Set<Long> aclUsers = new HashSet<>();
-        Set<Long> aclGroups = new HashSet<>();
+        Map<Long, AclPermission> aclUsers = new HashMap<>();
+        Map<Long, AclPermission> aclGroups = new HashMap<>();
         if (withAcl) {
-            fixtures.acl(id, PrincipalType.USER, users.get("acl-member"), AclPermission.READ);
-            fixtures.acl(id, PrincipalType.GROUP, group, AclPermission.READ);
-            fixtures.acl(id, PrincipalType.USER, users.get("write-member"), AclPermission.DELETE);
-            fixtures.acl(id, PrincipalType.USER, users.get("write-contributor"), AclPermission.WRITE);
-            aclUsers.addAll(List.of(users.get("acl-member"), users.get("write-member"), users.get("write-contributor")));
-            aclGroups.add(group);
+            acl(id, aclUsers, PrincipalType.USER, users.get("acl-member"), AclPermission.READ);
+            acl(id, aclGroups, PrincipalType.GROUP, group, AclPermission.READ);
+            acl(id, aclUsers, PrincipalType.USER, users.get("write-member"), AclPermission.DELETE);
+            acl(id, aclUsers, PrincipalType.USER, users.get("write-contributor"), AclPermission.WRITE);
+            acl(id, aclGroups, PrincipalType.GROUP, writers, AclPermission.DELETE);
         }
-        return new Item(id, type, slug, visibility, owner, inheritFrom, aclUsers, aclGroups);
+        return new Item(id, type, slug, visibility, ContentStatus.PUBLISHED, owner, inheritFrom, aclUsers, aclGroups);
+    }
+
+    private void acl(long contentId, Map<Long, AclPermission> expected, PrincipalType type, long principal,
+            AclPermission permission) {
+        fixtures.acl(contentId, type, principal, permission);
+        expected.put(principal, permission);
     }
 
     /** SPEC §6.2, written out independently of {@link AccessControl}. */
@@ -151,12 +187,50 @@ class AccessControlMatrixTest {
         }
         Item source = item.effective();
         // Every ACL level includes reading, for members as well as for staff.
-        if (viewer.isAuthenticated() && (source.aclUsers().contains(viewer.userId())
-                || viewer.groupIds().stream().anyMatch(source.aclGroups()::contains))) {
+        if (viewer.isAuthenticated() && (source.aclUsers().containsKey(viewer.userId())
+                || viewer.groupIds().stream().anyMatch(source.aclGroups()::containsKey))) {
             return true;
         }
         return source.visibility() == Visibility.PUBLIC
                 || (source.visibility() == Visibility.MEMBERS && viewer.isAuthenticated());
+    }
+
+    /** Writing and deleting (SPEC §6.1, §6.2), written out independently of {@link AccessControl}. */
+    private static boolean expected(Viewer viewer, Item item, AclPermission level) {
+        if (level == AclPermission.READ) {
+            return expected(viewer, item);
+        }
+        if (viewer.isAdmin()) {
+            return true;
+        }
+        if (!viewer.isAuthenticated() || viewer.role() == Role.MEMBER) {
+            return false;
+        }
+        if (viewer.role() == Role.CONTRIBUTOR
+                && item.status() != ContentStatus.DRAFT && item.status() != ContentStatus.PENDING) {
+            return false;
+        }
+        if (viewer.userId() == item.authorId()) {
+            return true;
+        }
+        Item source = item.effective();
+        if (viewer.role() == Role.EDITOR && source.visibility() != Visibility.RESTRICTED) {
+            return true;
+        }
+        AclPermission own = source.aclUsers().get(viewer.userId());
+        return (own != null && own.includes(level)) || viewer.groupIds().stream()
+                .map(source.aclGroups()::get)
+                .anyMatch(granted -> granted != null && granted.includes(level));
+    }
+
+    private static boolean live(Item item) {
+        return item.status() == ContentStatus.PUBLISHED;
+    }
+
+    private static List<Item> allItems() {
+        List<Item> all = new ArrayList<>(items);
+        all.addAll(drafts);
+        return all;
     }
 
     private List<Viewer> viewers() {
@@ -180,6 +254,61 @@ class AccessControlMatrixTest {
             }
         }
         assertAll(checks);
+    }
+
+    @Test
+    void canWriteAndCanDeleteMatchRulesForEveryCell() {
+        List<Executable> checks = new ArrayList<>();
+        for (Viewer viewer : viewers()) {
+            for (Item item : allItems()) {
+                checks.add(() -> assertEquals(expected(viewer, item, AclPermission.WRITE),
+                        accessControl.canWrite(viewer, item.id()), describe(viewer) + " writing " + item.slug()));
+                checks.add(() -> assertEquals(expected(viewer, item, AclPermission.DELETE),
+                        accessControl.canDelete(viewer, item.id()), describe(viewer) + " deleting " + item.slug()));
+                // Only admins and the owner pass on rights, never editors or ACL entries.
+                boolean manage = viewer.isAdmin() || (viewer.isAuthenticated() && viewer.role() != Role.MEMBER
+                        && viewer.userId() == item.authorId());
+                checks.add(() -> assertEquals(manage, accessControl.canManageAccess(viewer, item.authorId()),
+                        describe(viewer) + " managing access to " + item.slug()));
+            }
+        }
+        assertAll(checks);
+    }
+
+    /** The admin list shows live readable content plus everything the viewer may edit, with matching flags. */
+    @Test
+    void adminListMatchesRulesForEveryViewer() {
+        List<Item> all = allItems();
+        Set<Long> known = all.stream().map(Item::id).collect(Collectors.toSet());
+        List<Executable> checks = new ArrayList<>();
+        for (Viewer viewer : viewers()) {
+            Set<Long> expected = all.stream()
+                    .filter(i -> (live(i) && expected(viewer, i)) || expected(viewer, i, AclPermission.WRITE))
+                    .map(Item::id)
+                    .collect(Collectors.toSet());
+            Map<Long, ContentSummary> listed = new HashMap<>();
+            ContentList first = editor.list(viewer, query(1));
+            for (int page = 1; (page - 1) * 7 < first.total(); page++) {
+                editor.list(viewer, query(page)).items().forEach(c -> listed.put(c.id(), c));
+            }
+            listed.keySet().retainAll(known);
+            String who = describe(viewer);
+            checks.add(() -> assertEquals(expected, listed.keySet(), who + ": admin list"));
+            for (Item item : all) {
+                ContentSummary summary = listed.get(item.id());
+                if (summary != null) {
+                    checks.add(() -> assertEquals(expected(viewer, item, AclPermission.WRITE),
+                            summary.permissions().write(), who + ": write flag of " + item.slug()));
+                    checks.add(() -> assertEquals(expected(viewer, item, AclPermission.DELETE),
+                            summary.permissions().delete(), who + ": delete flag of " + item.slug()));
+                }
+            }
+        }
+        assertAll(checks);
+    }
+
+    private static ContentQuery query(int page) {
+        return new ContentQuery(null, null, null, null, null, P, ContentQuery.Sort.TITLE, false, page, 7);
     }
 
     @Test

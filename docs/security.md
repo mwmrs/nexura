@@ -17,13 +17,13 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 | Kapitel | Ziel | Status | Meilenstein |
 |---|---|---|---|
 | V1 Encoding and Sanitization | L2 | 🟡 | M1 (Renderer, Sanitizer ✅), M3 (Editor), M7 (Import) |
-| V2 Validation and Business Logic | L2 | 🟡 | M1 (Dokument- und Einstellungs-Schema), M3 (API) |
+| V2 Validation and Business Logic | L2 | 🟡 | M1 (Dokument- und Einstellungs-Schema), M3 (Inhalte-API ✅, weitere Ressourcen) |
 | V3 Web Frontend Security | L2 | 🟡 | M0, M1 (öffentliche Seite), M5, M6 (Kommentar-Plugin) |
 | V4 API and Web Service | L2 | 🟡 | M0, M3 |
 | V5 File Handling | L2 | ⏳ | M4 |
 | V6 Authentication | L3 | 🟡 | M2 ✅ (Passwort, TOTP, Recovery-Codes, Reset, Einladung), M7 (importierte Hashes), später Passkeys |
 | V7 Session Management | L3 | ✅ | M2 |
-| V8 Authorization | L3 | 🟡 | M0 (Deny by default), M1 (Lesen ✅), M2 (angemeldete Benutzer ✅), M3 (Schreiben, Löschen) |
+| V8 Authorization | L3 | 🟡 | M0 (Deny by default), M1 (Lesen ✅), M2 (angemeldete Benutzer ✅), M3 (Schreiben, Löschen ✅; Benutzer, Gruppen, Taxonomien) |
 | V9 Self-contained Tokens | – | ➖ | keine JWTs; Tokens sind zufällig und serverseitig gehasht |
 | V10 OAuth and OIDC | – | ➖ | nicht Teil von v1 |
 | V11 Cryptography | L2 | ✅ | M2 (Argon2id, AES-GCM für TOTP-Secrets, HMAC, keine eigene Kryptografie) |
@@ -31,7 +31,7 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 | V13 Configuration | L2 | 🟡 | M0, M8 |
 | V14 Data Protection | L2 | 🟡 | M0, M2 (IP-Hashes ✅), M5, M6 (Kommentar-Plugin) |
 | V15 Secure Coding and Architecture | L2 | 🟡 | M0 |
-| V16 Security Logging and Error Handling | L2 | 🟡 | M0, M2 (Auditlog für Authentifizierung ✅), M3 (Benutzer-, Rechte-, Einstellungsänderungen) |
+| V16 Security Logging and Error Handling | L2 | 🟡 | M0, M2 (Auditlog für Authentifizierung ✅), M3 (Rechteänderungen an Inhalten ✅; Benutzer-, Einstellungsänderungen) |
 | V17 WebRTC | – | ➖ | nicht verwendet |
 
 ## Umgesetzte Maßnahmen (M0)
@@ -123,7 +123,7 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 
 | Maßnahme | Umsetzung | Test |
 |---|---|---|
-| Schema für Editor-Dokumente: erlaubte Knoten, Attribute, Marks, Verschachtelung; Grenzen für Tiefe, Knotenzahl und Textlänge; `html`-Block nur für Admins | [DocumentSchema](../core/src/main/java/de/mwmrs/nexura/core/render/DocumentSchema.java) (API-Anbindung mit 422 in M3) | `DocumentSchemaTest` |
+| Schema für Editor-Dokumente: erlaubte Knoten, Attribute, Marks, Verschachtelung; Grenzen für Tiefe, Knotenzahl und Textlänge; `html`-Block nur für Admins | [DocumentSchema](../core/src/main/java/de/mwmrs/nexura/core/render/DocumentSchema.java), in der API mit 422 (M3.2) | `DocumentSchemaTest` |
 | Widget- und Theme-Einstellungen gegen ein Schema (eigene, kleine Teilmenge von JSON Schema; unbekannte Schlüsselwörter machen das Schema ungültig) | [SettingsSchema](../core/src/main/java/de/mwmrs/nexura/core/schema/SettingsSchema.java) | `SettingsSchemaTest` |
 | Fehlerhafte `theme.json` (unbekannte Widgets, ungültige Einstellungen, fehlende Templates) verhindert den Start | `ThemeLoader`, `ThemeStartup` | `ThemeValidationTest` |
 
@@ -222,6 +222,31 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 
 ## Umgesetzte Maßnahmen (M3)
 
+### V2 Validation and Business Logic
+
+| Maßnahme | Umsetzung | Test |
+|---|---|---|
+| Inhalte werden vor dem Speichern vollständig geprüft: Dokument gegen das Block-Schema mit der Rolle der speichernden Person (`html`-Block nur für Admins), Slug (Muster, Eindeutigkeit, reservierte Systempfade bei Seiten der obersten Ebene), Elternseite (nur lesbare Seiten, keine Zyklen), Layout-Name, SEO-Felder (Canonical nur `http`, `https` oder relativ), Terme, Längen. Fehler als 422 mit Feldliste, ohne interne Details | [ContentEditor](../core/src/main/java/de/mwmrs/nexura/core/editing/ContentEditor.java), [ProblemExceptionMapper](../app/src/main/java/de/mwmrs/nexura/app/web/ProblemExceptionMapper.java) | `ContentApiTest.invalidInputIsRejectedWithFieldErrors`, `ContentApiTest.onlyAdminsMayStoreTheHtmlBlock` |
+| Optimistisches Locking: Änderungen brauchen `If-Match` mit der Version aus dem `ETag` (fehlt → 428, veraltet → 409); ACL-Änderungen erhöhen die Version mit | `ContentApi`, `ContentEditor` | `ContentApiTest.createReadAndUpdateWithOptimisticLocking` |
+| Listen nur mit Allowlist für Filter und Sortierung, Seitengröße höchstens 100, Suchbegriffe mit maskierten `LIKE`-Platzhaltern | `ContentApi`, `ContentQuery` | `ContentApiTest.listIsPagedAndValidated` |
+
+### V8 Authorization
+
+| Maßnahme | Umsetzung | Test |
+|---|---|---|
+| Schreiben und Löschen entscheidet wie das Lesen allein `AccessControl`, als Abfragebedingung und als Einzelprüfung auf derselben Bedingung: Admin; Eigentümer; Editor bei effektiver Sichtbarkeit `public`/`members`; ACL ab der jeweiligen Stufe (nur Staff-Rollen); Contributor nur bei `draft`/`pending`. Veröffentlichen nur Admin, Editor, Author | [AccessControl](../core/src/main/java/de/mwmrs/nexura/core/content/AccessControl.java) | `AccessControlMatrixTest.canWriteAndCanDeleteMatchRulesForEveryCell` (unabhängiges Orakel), `ContentApiTest.contributorsSubmitForReviewButCannotPublish` |
+| Sichtbarkeit, ACL, Vererbung und Elternseite ändern nur Admins und der Eigentümer; Editoren und ACL-Einträge können keine Rechte weitergeben | `AccessControl.canManageAccess`, `ContentEditor` | `ContentApiTest.onlyAdminsAndOwnersChangeAccess` |
+| ACL-Einträge `write`/`delete` für Benutzer mit Rolle `member` werden abgelehnt (422); Prinzipale müssen existieren | `ContentEditor.validateAcl` | `ContentApiTest.membersOnlyGetReadAccess` |
+| Die API zeigt nur live und lesbare oder bearbeitbare Inhalte, fremde Entwürfe also nur Berechtigten. Fehlendes Leserecht antwortet wie ein fehlender Inhalt (404), fehlendes Recht für die Aktion mit 403 | `ContentEditor` | `AccessControlMatrixTest.adminListMatchesRulesForEveryViewer`, `ContentApiTest.restrictedContentLooksMissing` |
+| Inhalte-API nur für Rollen ab `contributor` (`@RolesAllowed`); endgültiges Löschen nur durch Admins und nur aus dem Papierkorb | [ContentApi](../app/src/main/java/de/mwmrs/nexura/app/api/ContentApi.java) | `ContentApiTest.membersHaveNoApiAccessToContent`, `ContentApiTest.trashRestoreAndPermanentDeletion` |
+| Geplante Inhalte werden erst durch den Scheduler veröffentlicht und erscheinen dann nur für Berechtigte | [ContentScheduler](../app/src/main/java/de/mwmrs/nexura/app/content/ContentScheduler.java) | `ContentApiTest.scheduledPostAppearsOnTimeOnlyForTheGroup` |
+
+### V16 Security Logging and Error Handling
+
+| Maßnahme | Umsetzung | Test |
+|---|---|---|
+| Auditlog für Änderungen an Sichtbarkeit, Vererbung und Elternseite (`content_access_changed`), an der ACL (`content_acl_changed`) und für endgültiges Löschen (`content_deleted`) | `ContentEditor`, `SecurityEvents` | `ContentApiTest.onlyAdminsAndOwnersChangeAccess`, `ContentApiTest.trashRestoreAndPermanentDeletion` |
+
 ### V3 Web Frontend Security
 
 | Maßnahme | Umsetzung | Test |
@@ -236,7 +261,8 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 |---|---|---|
 | CSRF für die API: verändernde Anfragen einer Sitzung brauchen deren Token im Header `X-CSRF-Token` (zusätzlich zur Origin-Prüfung) | [ApiCsrfFilter](../app/src/main/java/de/mwmrs/nexura/app/api/ApiCsrfFilter.java), `OriginFilter` | `AuthApiTest.logoutNeedsTheCsrfHeader` |
 | `/api/v1/*` nur mit vollständiger Sitzung, übriges `/api/*` gesperrt; jede Ressource deklariert zusätzlich ihre Rollen | `quarkus.http.auth.permission.api-v1`/`api-fallback` | `AuthApiTest.otherApiPathsStayDenied`, `SecurityHeadersTest` |
-| API-Antworten nie zwischengespeichert (`Cache-Control: private, no-store`) | [ApiCacheControl](../app/src/main/java/de/mwmrs/nexura/app/api/ApiCacheControl.java) | `AuthApiTest.meDescribesTheUserWithoutCaching` |
+| API-Antworten nie zwischengespeichert (`Cache-Control: private, no-store`) | [ApiCacheControl](../app/src/main/java/de/mwmrs/nexura/app/api/ApiCacheControl.java) | `AuthApiTest.meDescribesTheUserWithoutCaching`, `ContentApiTest.createReadAndUpdateWithOptimisticLocking` |
+| Fehler als Problem Details (RFC 9457) ohne interne Details, auch für Validierung (422 mit Feldliste) | [ProblemExceptionMapper](../app/src/main/java/de/mwmrs/nexura/app/web/ProblemExceptionMapper.java) | `ContentApiTest.invalidInputIsRejectedWithFieldErrors`, `ErrorResponseTest` |
 
 ## DAST (OWASP ZAP Baseline)
 
@@ -258,9 +284,9 @@ In M0 brechen nur FAIL-Regeln den Build (`-I`); ab M8 sollen auch Befunde der St
 
 - ~~**Login-Weiterleitung**~~: umgesetzt in M2 (`SafeRedirect`).
 - **Bilder und Galerien:** bis M4 nur Platzhalter mit Alternativtext und Bildunterschrift.
-- **Seiten-Slugs:** Reservierte erste Pfadsegmente (`ReservedPaths`) werden beim Routing ignoriert; die Ablehnung beim Anlegen folgt mit den Schreib-Services in M3.
-- **ACL-Vergabe (M3):** Direkte Einträge mit `write`/`delete` für Benutzer mit Rolle `member` ablehnen (422).
-- **ACL-Prinzipale:** `content_acl.principal_id` hat keinen Fremdschlüssel (Benutzer oder Gruppe). Beim Löschen von Benutzern und Gruppen (M3) müssen ihre ACL-Einträge mit entfernt werden.
+- ~~**Seiten-Slugs**~~: umgesetzt in M3.2. Reservierte erste Pfadsegmente (`ReservedPaths`) werden beim Routing ignoriert und beim Anlegen von Seiten der obersten Ebene abgelehnt (abgeleitete Slugs weichen aus).
+- ~~**ACL-Vergabe**~~: umgesetzt in M3.2 (422, `ContentApiTest.membersOnlyGetReadAccess`).
+- **ACL-Prinzipale:** `content_acl.principal_id` hat keinen Fremdschlüssel (Benutzer oder Gruppe). Beim Löschen von Benutzern und Gruppen (M3.3) müssen ihre ACL-Einträge mit entfernt werden.
 - **Fehlerseite bei 500:** nur per Review geprüft (kein Test, da dafür ein Mocking-Framework nötig wäre).
 - ~~**Client-IP hinter Proxy**~~: umgesetzt in M2 (`ClientAddress`, festes Subnetz für `edge`, Gateway als Standard für `NEXURA_TRUSTED_PROXIES`).
 - **Dev-Passwörter:** `deploy/dev-secrets/` enthält bewusst öffentlich bekannte Passwörter nur für `compose.dev.yaml`; gitleaks-Allowlist ist auf diesen Pfad beschränkt.
@@ -285,3 +311,10 @@ In M0 brechen nur FAIL-Regeln den Build (`-I`); ab M8 sollen auch Befunde der St
 | M0 | 2026-10-26 | Maßnahmen oben umgesetzt und getestet; offene Punkte siehe oben. CI-Lauf auf GitHub steht noch aus (Repository noch nicht gepusht). |
 | M1 | 2026-10-26 | Maßnahmen (M1) umgesetzt und getestet, `mvn verify` grün, Docker-Image gebaut. Offene Punkte siehe „Offene Punkte aus M1“. ZAP- und CI-Lauf stehen aus (nicht gepusht). |
 | M2 | 2026-10-26 | Maßnahmen (M2) umgesetzt und getestet, `mvn verify` grün. Offene Punkte siehe „Offene Punkte aus M2“; manuelle Prüfungen (Authenticator-App, Webmail-Link) und CI-/ZAP-Lauf stehen aus. |
+
+## Offene Punkte aus M3
+
+- **`html`-Block und Editoren:** Das Dokument wird mit der Rolle der speichernden Person geprüft. Ein Editor kann deshalb einen Inhalt mit `html`-Block (von einem Admin eingefügt) nicht speichern (422). Das ist gewollt; das Admin muss den Block für Nicht-Admins schreibgeschützt anzeigen (M3.5).
+- **Contributor und Papierkorb:** Contributor können eigene Entwürfe in den Papierkorb legen, sehen sie danach aber nicht mehr und können sie nicht wiederherstellen (ihr Schreibrecht endet außerhalb von `draft`/`pending`).
+- **Autosave:** Zwischenstände werden wie gespeicherte Dokumente gegen das Schema geprüft und nirgends gerendert. Die Vorschau (M3.5) muss sie ebenfalls nur über den Renderer ausgeben.
+- **Gleichzeitiges Anlegen mit gleichem Slug:** Die Eindeutigkeit wird vorab geprüft; ein Wettlauf zweier Anfragen endet am Unique-Index mit 500 statt 422.
