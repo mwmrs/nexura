@@ -17,13 +17,13 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 | Kapitel | Ziel | Status | Meilenstein |
 |---|---|---|---|
 | V1 Encoding and Sanitization | L2 | 🟡 | M1 (Renderer, Sanitizer ✅), M3 (Editor), M7 (Import) |
-| V2 Validation and Business Logic | L2 | 🟡 | M1 (Dokument- und Einstellungs-Schema), M3 (Inhalte-API ✅, weitere Ressourcen) |
+| V2 Validation and Business Logic | L2 | 🟡 | M1 (Dokument- und Einstellungs-Schema), M3 (Inhalte-API ✅, Taxonomien, Benutzer, Gruppen ✅, weitere Ressourcen) |
 | V3 Web Frontend Security | L2 | 🟡 | M0, M1 (öffentliche Seite), M5, M6 (Kommentar-Plugin) |
 | V4 API and Web Service | L2 | 🟡 | M0, M3 |
 | V5 File Handling | L2 | ⏳ | M4 |
 | V6 Authentication | L3 | 🟡 | M2 ✅ (Passwort, TOTP, Recovery-Codes, Reset, Einladung), M7 (importierte Hashes), später Passkeys |
 | V7 Session Management | L3 | ✅ | M2 |
-| V8 Authorization | L3 | 🟡 | M0 (Deny by default), M1 (Lesen ✅), M2 (angemeldete Benutzer ✅), M3 (Schreiben, Löschen ✅; Benutzer, Gruppen, Taxonomien) |
+| V8 Authorization | L3 | 🟡 | M0 (Deny by default), M1 (Lesen ✅), M2 (angemeldete Benutzer ✅), M3 (Schreiben, Löschen ✅; Benutzer, Gruppen, Taxonomien ✅) |
 | V9 Self-contained Tokens | – | ➖ | keine JWTs; Tokens sind zufällig und serverseitig gehasht |
 | V10 OAuth and OIDC | – | ➖ | nicht Teil von v1 |
 | V11 Cryptography | L2 | ✅ | M2 (Argon2id, AES-GCM für TOTP-Secrets, HMAC, keine eigene Kryptografie) |
@@ -31,7 +31,7 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 | V13 Configuration | L2 | 🟡 | M0, M8 |
 | V14 Data Protection | L2 | 🟡 | M0, M2 (IP-Hashes ✅), M5, M6 (Kommentar-Plugin) |
 | V15 Secure Coding and Architecture | L2 | 🟡 | M0 |
-| V16 Security Logging and Error Handling | L2 | 🟡 | M0, M2 (Auditlog für Authentifizierung ✅), M3 (Rechteänderungen an Inhalten ✅; Benutzer-, Einstellungsänderungen) |
+| V16 Security Logging and Error Handling | L2 | 🟡 | M0, M2 (Auditlog für Authentifizierung ✅), M3 (Rechteänderungen an Inhalten ✅, Benutzer- und Gruppenänderungen ✅; Einstellungsänderungen) |
 | V17 WebRTC | – | ➖ | nicht verwendet |
 
 ## Umgesetzte Maßnahmen (M0)
@@ -184,7 +184,7 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 | Neue Session-ID nach dem Login und nach dem zweiten Faktor bzw. der 2FA-Einrichtung; alte ID ungültig | `SessionService.rotate` | `LoginFlowTest.secondFactorRotatesTheSessionAndCodesCannotBeReused`, `staffMustSetUpTwoFactorBeforeAnythingElse` |
 | Leerlauf-Timeout 30 min, absolutes Timeout 12 h (konfigurierbar); abgelaufene Sitzungen werden gelöscht | `SessionService`, `AuthCleanup` | `AccountTest.sessionsEndAfterIdleAndAbsoluteTimeout` |
 | Unvollständige Anmeldungen (zweiter Faktor, 2FA-Einrichtung, Pflicht-Passwortwechsel) sind anonym und erreichen nur ihren Schritt; API antwortet 401 | `SessionIdentityProvider`, `PendingStepFilter`, `SessionAuthenticationMechanism` | `LoginFlowTest.staffMustSetUpTwoFactorBeforeAnythingElse` |
-| Re-Authentifizierung (Passwort und ggf. TOTP) für Passwort und 2FA, wenn die letzte Bestätigung älter als 10 min ist | `AuthService.reauthenticate`, `ReauthRequiredMapper` | `AccountTest.sensitiveActionsNeedAFreshConfirmation` |
+| Re-Authentifizierung (Passwort und ggf. TOTP) für Passwort und 2FA, wenn die letzte Bestätigung älter als 10 min ist | `AuthService.reauthenticate`, `ReauthRequiredMapper` (in M3.3 für die API als 403-Problem) | `AccountTest.sensitiveActionsNeedAFreshConfirmation` |
 | Konto-Seite mit aktiven Sitzungen; einzelne beenden, „überall sonst abmelden“; nur eigene Sitzungen | `AccountService`, `AccountResource` | `AccountTest.sessionsCanBeEndedOneByOneOrAllAtOnce` |
 | Passwortänderung beendet alle anderen Sitzungen, Reset alle | `AuthService.changePassword`, `PasswordResetService` | `AccountTest`, `PasswordResetTest` |
 | CSRF: jede verändernde Anfrage braucht `Sec-Fetch-Site: same-origin` bzw. die eigene `Origin` (falls gesendet) und ein HMAC-Token im Formular, an die Sitzung gebunden oder vor der Anmeldung per Double-Submit an ein `__Host-`-Cookie | [OriginFilter](../app/src/main/java/de/mwmrs/nexura/app/auth/OriginFilter.java), [CsrfTokens](../core/src/main/java/de/mwmrs/nexura/core/auth/CsrfTokens.java) | `LoginFlowTest.formsNeedTheirCsrfToken` |
@@ -229,6 +229,8 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 | Inhalte werden vor dem Speichern vollständig geprüft: Dokument gegen das Block-Schema mit der Rolle der speichernden Person (`html`-Block nur für Admins), Slug (Muster, Eindeutigkeit, reservierte Systempfade bei Seiten der obersten Ebene), Elternseite (nur lesbare Seiten, keine Zyklen), Layout-Name, SEO-Felder (Canonical nur `http`, `https` oder relativ), Terme, Längen. Fehler als 422 mit Feldliste, ohne interne Details | [ContentEditor](../core/src/main/java/de/mwmrs/nexura/core/editing/ContentEditor.java), [ProblemExceptionMapper](../app/src/main/java/de/mwmrs/nexura/app/web/ProblemExceptionMapper.java) | `ContentApiTest.invalidInputIsRejectedWithFieldErrors`, `ContentApiTest.onlyAdminsMayStoreTheHtmlBlock` |
 | Optimistisches Locking: Änderungen brauchen `If-Match` mit der Version aus dem `ETag` (fehlt → 428, veraltet → 409); ACL-Änderungen erhöhen die Version mit | `ContentApi`, `ContentEditor` | `ContentApiTest.createReadAndUpdateWithOptimisticLocking` |
 | Listen nur mit Allowlist für Filter und Sortierung, Seitengröße höchstens 100, Suchbegriffe mit maskierten `LIKE`-Platzhaltern | `ContentApi`, `ContentQuery` | `ContentApiTest.listIsPagedAndValidated` |
+| Kategorien und Schlagwörter: Name, Slug (Muster, eindeutig je Taxonomie), Beschreibung; Elternkategorie nur bei Kategorien, ohne Zyklen. Benutzer: Benutzername, E-Mail (eindeutig ohne Groß-/Kleinschreibung), Anzeigename ohne Steuerzeichen, Slug, Rolle. Gruppen: Name eindeutig, Mitglieder müssen existieren. Fehler als 422 mit Feldliste (M3.3) | [core.admin](../core/src/main/java/de/mwmrs/nexura/core/admin/) | `TermApiTest.invalidInputIsRejectedWithFieldErrors`, `TermApiTest.hierarchyIsForCategoriesWithoutCycles`, `UserApiTest.updatesUseOptimisticLockingAndAreAudited`, `GroupApiTest.inputIsValidated` |
+| Optimistisches Locking auch für Terme, Benutzer und Gruppen (V8, `If-Match`); bei Benutzern zählen nur Änderungen über die Benutzerverwaltung, Mitgliederänderungen erhöhen die Gruppenversion, entfernte ACL-Einträge die Inhaltsversion (M3.3) | [ApiParams](../app/src/main/java/de/mwmrs/nexura/app/api/ApiParams.java), `UserManager`, `GroupManager`, `TermManager` | `UserApiTest.updatesUseOptimisticLockingAndAreAudited`, `GroupApiTest.membershipGrantsAclAccessAtOnce`, `TermApiTest.updatesUseOptimisticLocking` |
 
 ### V8 Authorization
 
@@ -240,12 +242,25 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 | Die API zeigt nur live und lesbare oder bearbeitbare Inhalte, fremde Entwürfe also nur Berechtigten. Fehlendes Leserecht antwortet wie ein fehlender Inhalt (404), fehlendes Recht für die Aktion mit 403 | `ContentEditor` | `AccessControlMatrixTest.adminListMatchesRulesForEveryViewer`, `ContentApiTest.restrictedContentLooksMissing` |
 | Inhalte-API nur für Rollen ab `contributor` (`@RolesAllowed`); endgültiges Löschen nur durch Admins und nur aus dem Papierkorb | [ContentApi](../app/src/main/java/de/mwmrs/nexura/app/api/ContentApi.java) | `ContentApiTest.membersHaveNoApiAccessToContent`, `ContentApiTest.trashRestoreAndPermanentDeletion` |
 | Geplante Inhalte werden erst durch den Scheduler veröffentlicht und erscheinen dann nur für Berechtigte | [ContentScheduler](../app/src/main/java/de/mwmrs/nexura/app/content/ContentScheduler.java) | `ContentApiTest.scheduledPostAppearsOnTimeOnlyForTheGroup` |
+| Benutzer- und Gruppenverwaltung nur für Admins (`@RolesAllowed` und Prüfung im Service); Rolle und Gruppen werden bei jeder Anfrage aus der Datenbank gelesen, Herabstufen und Mitgliedschaften wirken sofort; Deaktivieren beendet alle Sitzungen (M3.3) | [UserApi](../app/src/main/java/de/mwmrs/nexura/app/api/UserApi.java), [GroupApi](../app/src/main/java/de/mwmrs/nexura/app/api/GroupApi.java), [UserManager](../core/src/main/java/de/mwmrs/nexura/core/admin/UserManager.java) | `UserApiTest.onlyAdminsManageUsers`, `UserApiTest.aDemotedAdminLosesAccessAtOnce`, `UserApiTest.deactivationEndsAllSessions`, `GroupApiTest.membershipGrantsAclAccessAtOnce` |
+| Admins können die eigene Rolle nicht ändern und sich nicht selbst deaktivieren, löschen oder die 2FA zurücksetzen; die Zeilen von handelndem Admin und Ziel werden in ID-Reihenfolge gesperrt und der handelnde Admin erneut geprüft. So bleibt auch bei gleichzeitigem gegenseitigem Herabstufen ein aktiver Admin. `AppUser` schreibt nur geänderte Spalten (`@DynamicUpdate`), damit Login-Code ohne Zeilensperre keine geänderte Rolle, Deaktivierung oder Adresse zurückschreibt (M3.3) | `UserManager.lock`, `AppUser` | `UserApiTest.adminsCannotLockThemselvesOut`, `UserApiTest.aDemotedAdminLosesAccessAtOnce` |
+| Löschen von Benutzern und Gruppen entfernt ihre ACL-Einträge (kein Fremdschlüssel auf `principal_id`); Inhalte gelöschter Benutzer gehen an einen aktiven Nachfolger ab `contributor` (M3.3) | `Acls.removePrincipal`, `UserManager.delete`, `GroupManager.delete` | `UserApiTest.deletingReassignsContentAndRemovesAclEntries`, `GroupApiTest.deletingAGroupRemovesItsAclEntries` |
+| Taxonomien verwalten nur Admins und Editoren, lesen alle ab `contributor`; Beitragszähler nur aus lesbaren Live-Beiträgen (M3.3) | [TermManager](../core/src/main/java/de/mwmrs/nexura/core/admin/TermManager.java) | `TermApiTest.editorsManageTermsOthersOnlyRead`, `TermApiTest.countsOnlyIncludeReadableLivePosts` |
+| Suche nach Benutzern und Gruppen für den Berechtigungsdialog ab `contributor` nur mit Anzeige- und Gruppennamen, ohne Benutzernamen, E-Mail-Adressen und deaktivierte Konten (M3.3) | [PrincipalDirectory](../core/src/main/java/de/mwmrs/nexura/core/admin/PrincipalDirectory.java) | `GroupApiTest.principalsRevealOnlyNames` |
+
+### V7 Session Management
+
+| Maßnahme | Umsetzung | Test |
+|---|---|---|
+| Benutzer- und Gruppenverwaltung (anlegen, ändern, löschen, einladen, entsperren, Sitzungen beenden, 2FA zurücksetzen, Mitglieder) verlangt eine Re-Authentifizierung, die höchstens 10 min alt ist; die API antwortet sonst mit 403 und `urn:nexura:problem:reauth-required` statt einer Weiterleitung; das Admin leitet zu `/account/reauth?next=/admin/…`, von dort geht es zurück (M3.3) | `AuthService.requireFreshReauth`, [ReauthRequiredMapper](../app/src/main/java/de/mwmrs/nexura/app/site/ReauthRequiredMapper.java) | `UserApiTest.sensitiveChangesNeedAFreshConfirmation` |
+| Admins können alle Sitzungen eines Benutzers beenden und die 2FA zurücksetzen (Secret und Recovery-Codes gelöscht, Sitzungen beendet, Staff muss 2FA beim nächsten Login neu einrichten). Eine neue E-Mail-Adresse macht offene Einladungs- und Reset-Links ungültig (M3.3) | `UserManager` | `UserApiTest.sessionsUnlockAndTwoFactorReset`, `UserApiTest.changingTheAddressWithdrawsTheInvitation` |
 
 ### V16 Security Logging and Error Handling
 
 | Maßnahme | Umsetzung | Test |
 |---|---|---|
 | Auditlog für Änderungen an Sichtbarkeit, Vererbung und Elternseite (`content_access_changed`), an der ACL (`content_acl_changed`) und für endgültiges Löschen (`content_deleted`) | `ContentEditor`, `SecurityEvents` | `ContentApiTest.onlyAdminsAndOwnersChangeAccess`, `ContentApiTest.trashRestoreAndPermanentDeletion` |
+| Auditlog der Benutzer- und Gruppenverwaltung mit dem handelnden Admin (`by`): `user_created`, `user_updated` (nur Feldnamen, keine Adressen), `role_changed`, `user_activated`/`user_deactivated`, `user_unlocked`, `sessions_revoked`, `mfa_reset`, `user_deleted`, `group_created`, `group_updated`, `group_members_changed`, `group_deleted` (M3.3) | `UserManager`, `GroupManager`, `SecurityEvents` | `UserApiTest`, `GroupApiTest` (Ereignisse je Ablauf) |
 
 ### V3 Web Frontend Security
 
@@ -286,7 +301,7 @@ In M0 brechen nur FAIL-Regeln den Build (`-I`); ab M8 sollen auch Befunde der St
 - **Bilder und Galerien:** bis M4 nur Platzhalter mit Alternativtext und Bildunterschrift.
 - ~~**Seiten-Slugs**~~: umgesetzt in M3.2. Reservierte erste Pfadsegmente (`ReservedPaths`) werden beim Routing ignoriert und beim Anlegen von Seiten der obersten Ebene abgelehnt (abgeleitete Slugs weichen aus).
 - ~~**ACL-Vergabe**~~: umgesetzt in M3.2 (422, `ContentApiTest.membersOnlyGetReadAccess`).
-- **ACL-Prinzipale:** `content_acl.principal_id` hat keinen Fremdschlüssel (Benutzer oder Gruppe). Beim Löschen von Benutzern und Gruppen (M3.3) müssen ihre ACL-Einträge mit entfernt werden.
+- ~~**ACL-Prinzipale**~~: umgesetzt in M3.3. `content_acl.principal_id` hat weiterhin keinen Fremdschlüssel; das Löschen von Benutzern und Gruppen entfernt ihre ACL-Einträge (`Acls.removePrincipal`).
 - **Fehlerseite bei 500:** nur per Review geprüft (kein Test, da dafür ein Mocking-Framework nötig wäre).
 - ~~**Client-IP hinter Proxy**~~: umgesetzt in M2 (`ClientAddress`, festes Subnetz für `edge`, Gateway als Standard für `NEXURA_TRUSTED_PROXIES`).
 - **Dev-Passwörter:** `deploy/dev-secrets/` enthält bewusst öffentlich bekannte Passwörter nur für `compose.dev.yaml`; gitleaks-Allowlist ist auf diesen Pfad beschränkt.
@@ -317,4 +332,7 @@ In M0 brechen nur FAIL-Regeln den Build (`-I`); ab M8 sollen auch Befunde der St
 - **`html`-Block und Editoren:** Das Dokument wird mit der Rolle der speichernden Person geprüft. Ein Editor kann deshalb einen Inhalt mit `html`-Block (von einem Admin eingefügt) nicht speichern (422). Das ist gewollt; das Admin muss den Block für Nicht-Admins schreibgeschützt anzeigen (M3.5).
 - **Contributor und Papierkorb:** Contributor können eigene Entwürfe in den Papierkorb legen, sehen sie danach aber nicht mehr und können sie nicht wiederherstellen (ihr Schreibrecht endet außerhalb von `draft`/`pending`).
 - **Autosave:** Zwischenstände werden wie gespeicherte Dokumente gegen das Schema geprüft und nirgends gerendert. Die Vorschau (M3.5) muss sie ebenfalls nur über den Renderer ausgeben.
-- **Gleichzeitiges Anlegen mit gleichem Slug:** Die Eindeutigkeit wird vorab geprüft; ein Wettlauf zweier Anfragen endet am Unique-Index mit 500 statt 422.
+- **Gleichzeitiges Anlegen mit gleichem Slug:** Die Eindeutigkeit wird vorab geprüft; ein Wettlauf zweier Anfragen endet am Unique-Index mit 500 statt 422. Gilt ebenso für Slugs von Termen, Benutzernamen, E-Mail-Adressen und Gruppennamen (M3.3).
+- **Re-Auth für Inhalts-ACL:** §13.3 nennt „Berechtigungen“ unter den Aktionen mit Re-Authentifizierung. Benutzer- und Gruppenverwaltung verlangen sie (M3.3), das Ersetzen der ACL eines Inhalts (`PUT /api/v1/contents/{id}/acl`) und Änderungen der Sichtbarkeit noch nicht. Zu entscheiden, ob das für Eigentümer im Editor-Alltag gelten soll.
+- **E-Mail-Änderung durch Admins:** Die alte Adresse wird nicht benachrichtigt; offene Einladungs- und Reset-Links verfallen, eine neue Einladung muss der Admin erneut senden.
+- **Gelöschte Terme:** Das Löschen erhöht die Version betroffener Inhalte nicht. Wer einen Inhalt mit dem alten Stand speichert, bekommt 422 (unbekannter Term) statt 409.

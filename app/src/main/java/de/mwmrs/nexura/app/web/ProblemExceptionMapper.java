@@ -1,5 +1,7 @@
 package de.mwmrs.nexura.app.web;
 
+import de.mwmrs.nexura.core.admin.ActionForbiddenException;
+import de.mwmrs.nexura.core.admin.UnknownRecordException;
 import de.mwmrs.nexura.core.editing.ContentForbiddenException;
 import de.mwmrs.nexura.core.editing.ContentNotFoundException;
 import de.mwmrs.nexura.core.editing.InvalidInputException;
@@ -36,6 +38,16 @@ public class ProblemExceptionMapper {
 
     @ServerExceptionMapper
     public Response mapForbidden(ContentForbiddenException e) {
+        return problem(403, "Forbidden");
+    }
+
+    @ServerExceptionMapper
+    public Response mapUnknownRecord(UnknownRecordException e) {
+        return problem(404, "Not Found");
+    }
+
+    @ServerExceptionMapper
+    public Response mapActionForbidden(ActionForbiddenException e) {
         return problem(403, "Forbidden");
     }
 

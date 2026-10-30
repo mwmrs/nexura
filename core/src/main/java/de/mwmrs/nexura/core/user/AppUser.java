@@ -10,9 +10,15 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.OffsetDateTime;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.UpdateTimestamp;
 
-/** A user account (SPEC §5.1). */
+/**
+ * A user account (SPEC §5.1). Updates write only changed columns: login and account code may
+ * update a user without a row lock, and must not write back an old role, state or address that
+ * the user management changed in between.
+ */
+@DynamicUpdate
 @Entity
 @Table(name = "app_user")
 public class AppUser extends PanacheEntityBase {
@@ -67,6 +73,12 @@ public class AppUser extends PanacheEntityBase {
 
     @Column(name = "last_login_at")
     public OffsetDateTime lastLoginAt;
+
+    /**
+     * Version for the user management. Deliberately no {@code @Version}: only admin changes bump
+     * it (in {@code UserManager}), not logins or account actions; see also {@code @DynamicUpdate}.
+     */
+    public long version;
 
     @Column(name = "created_at", insertable = false, updatable = false)
     public OffsetDateTime createdAt;

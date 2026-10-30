@@ -181,6 +181,8 @@ Alle Tabellen werden per Flyway angelegt (`core/src/main/resources/db/migration`
 
 *Ergänzt in M2:* `app_user.totp_key_version` (Version des Schlüssels, mit dem `totp_secret` verschlüsselt ist) und `app_user.totp_last_step` (zuletzt verwendeter TOTP-Zeitschritt; ein Code gilt nur einmal). Token- und Code-Hashes (`id_hash`, `code_hash`, `token_hash`) werden als SHA-256 in Hex gespeichert.
 
+*Ergänzt in M3:* `app_user.version`, `user_group.version` und `term.version` für das optimistische Locking im Admin (§14). Bei `app_user` zählen nur Änderungen über die Benutzerverwaltung, nicht Logins oder Aktionen auf der Konto-Seite.
+
 **`one_time_token`**
 `token_hash` (PK), `user_id`, `purpose` (`invite` | `password_reset` | `email_change` | `preview`), `target_id`, `expires_at`, `used_at`.
 
@@ -587,8 +589,9 @@ Die genauen Algorithmen gegen den WordPress-Quellcode (`wp-includes/pluggable.ph
 
 - Basis: `/api/v1`, JSON, Fehler als Problem Details (RFC 9457) ohne interne Details.
 - Listen paginiert (`page`, `size`, Obergrenze für `size`) mit Gesamtzahl; Filter und Sortierung über eine Allowlist von Feldern.
-- Ressourcen des Kerns: `auth` (me, logout; Anmeldung, zweiter Faktor und Re-Auth laufen über die serverseitigen Seiten aus Abschnitt 13, das Admin leitet dorthin mit `?next=/admin/…` weiter), `account` (Passwort, 2FA, Sitzungen), `contents` (inkl. `acl`, `autosave`, `preview-token`), `terms`, `media`, `menus`, `users`, `groups`, `settings`, `themes`, `plugins`, `redirects`, `security-events` (nur lesen, nur Admin). Kommentare liegen unter `/api/v1/plugins/comments/…`.
+- Ressourcen des Kerns: `auth` (me, logout; Anmeldung, zweiter Faktor und Re-Auth laufen über die serverseitigen Seiten aus Abschnitt 13, das Admin leitet dorthin mit `?next=/admin/…` weiter), `account` (Passwort, 2FA, Sitzungen), `contents` (inkl. `acl`, `autosave`, `preview-token`), `terms`, `media`, `menus`, `users`, `groups`, `settings`, `themes`, `plugins`, `redirects`, `security-events` (nur lesen, nur Admin), `principals` (Suche nach Benutzern und Gruppen für den Berechtigungsdialog und den Autorenfilter, ab `contributor`, nur Anzeigenamen und Gruppennamen). Kommentare liegen unter `/api/v1/plugins/comments/…`.
 - Optimistisches Locking über `ETag`/`If-Match` (aus `version`).
+- *Präzisiert in M3:* `terms` lesen alle Rollen ab `contributor`, anlegen, ändern und löschen nur `admin` und `editor`; beim Löschen einer Kategorie rücken ihre Unterkategorien eine Ebene nach oben. `users` und `groups` sind nur für Admins. Jede Änderung dort verlangt eine frische Re-Authentifizierung (§13.3); fehlt sie, antwortet die API mit 403 und dem Problem-Typ `urn:nexura:problem:reauth-required`, und das Admin leitet zu `/account/reauth?next=/admin/…`. Admins können ihre eigene Rolle nicht ändern und sich nicht selbst deaktivieren, löschen oder ihre 2FA zurücksetzen; so bleibt immer ein aktiver Admin. Wer gelöscht wird und noch Inhalte besitzt, braucht einen Nachfolger (`reassignTo`, aktiv, ab `contributor`), der die Inhalte übernimmt; ACL-Einträge gelöschter Benutzer und Gruppen werden entfernt.
 - Jeder Endpunkt deklariert seine Berechtigung explizit; Objektberechtigungen laufen über `AccessControl`.
 - OpenAPI wird von SmallRye erzeugt, als `api/openapi.yaml` exportiert und eingecheckt; die Typen des Admin-Clients werden daraus generiert. In Produktion ist die OpenAPI-/Swagger-UI nicht erreichbar.
 
