@@ -30,6 +30,7 @@ public class Browser {
     // One /64 per browser: IPv6 addresses are throttled per /64.
     private final String ip = "2001:db8:" + Integer.toHexString(CLIENTS.incrementAndGet()) + "::1";
     private String csrf;
+    private String apiToken;
 
     public String ip() {
         return ip;
@@ -56,6 +57,25 @@ public class Browser {
             spec = spec.formParam("csrf", csrf);
         }
         return remember(spec.post(path).then().extract());
+    }
+
+    /**
+     * A JSON call to the API with the session's CSRF header (fetched once from
+     * {@code /api/v1/auth/me}) and, if given, {@code If-Match}.
+     */
+    public ExtractableResponse<Response> api(String method, String path, Object body, String ifMatch) {
+        if (apiToken == null) {
+            apiToken = get("/api/v1/auth/me").jsonPath().getString("csrfToken");
+        }
+        RequestSpecification spec = given().redirects().follow(false).header("X-Forwarded-For", ip).cookies(cookies)
+                .header("X-CSRF-Token", apiToken);
+        if (ifMatch != null) {
+            spec = spec.header("If-Match", ifMatch);
+        }
+        if (body != null) {
+            spec = spec.contentType(ContentType.JSON).body(body);
+        }
+        return remember(spec.request(method, path).then().extract());
     }
 
     /** Password step of the login; the response is the redirect to the next step or target. */

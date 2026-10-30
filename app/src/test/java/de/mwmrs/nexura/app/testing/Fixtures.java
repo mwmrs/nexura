@@ -104,4 +104,13 @@ public class Fixtures {
         acl.permission = permission;
         entityManager.persist(acl);
     }
+
+    /** Moves the publication time, e.g. to let a scheduled item fall due without waiting. */
+    @Transactional
+    public void publishedAt(long contentId, OffsetDateTime publishedAt) {
+        entityManager.createNativeQuery("UPDATE content SET published_at = ?1 WHERE id = ?2")
+                .setParameter(1, publishedAt)
+                .setParameter(2, contentId)
+                .executeUpdate();
+    }
 }

@@ -265,6 +265,8 @@ Jeder Inhalt hat eine Sichtbarkeit:
 
 Die Stufen `write` und `delete` wirken nur für Benutzer mit mindestens der Rolle `contributor`; Mitglieder (`member`) werden bei der Auswertung auf Lesen gekappt (z. B. bei Gruppen mit Mitgliedern und Redakteuren oder nach einem Rollenwechsel). Direkte Einträge mit `write` oder `delete` für Benutzer mit Rolle `member` lehnt die API bereits bei der Vergabe ab.
 
+**Schreiben und Rechteverwaltung** *(präzisiert in M3)*: Für Schreiben und Löschen gelten die Schritte 1 bis 4 mit der jeweiligen Stufe, nur für Rollen ab `contributor`. Ein Editor hat die Rechte, wenn die *effektive* Sichtbarkeit (nach Vererbung) `public` oder `members` ist. Contributor schreiben und löschen nur Inhalte im Status `draft` oder `pending`, auch über die ACL. Veröffentlichen und planen dürfen nur `admin`, `editor` und `author`, jeweils mit Schreibrecht. Sichtbarkeit, ACL, Vererbung und Elternseite ändern nur Admins und der Eigentümer; Editoren und ACL-Einträge können keine Rechte weitergeben. In der API ist ein Inhalt sichtbar, wenn er live und lesbar oder für den Benutzer bearbeitbar ist; fremde Entwürfe sieht also nur, wer sie bearbeiten darf.
+
 **Vererbung bei Seiten:** Ist `acl_inherit` gesetzt, übernimmt eine Seite Sichtbarkeit und ACL ihrer Elternseite (rekursiv). Neu angelegte Unterseiten erben standardmäßig. So lassen sich ganze Bereiche (z. B. ein Mitgliederbereich) mit einer Einstellung schützen.
 
 ### 6.3 Durchsetzung
