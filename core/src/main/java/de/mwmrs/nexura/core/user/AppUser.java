@@ -68,6 +68,12 @@ public class AppUser extends PanacheEntityBase {
     @Column(name = "last_login_at")
     public OffsetDateTime lastLoginAt;
 
+    /**
+     * Version for the user management. Deliberately no {@code @Version}: only admin changes bump
+     * it (in {@code UserManager}), not logins or account actions.
+     */
+    public long version;
+
     @Column(name = "created_at", insertable = false, updatable = false)
     public OffsetDateTime createdAt;
 

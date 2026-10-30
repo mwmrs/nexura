@@ -12,11 +12,18 @@ public record Problem(String type, String title, int status,
 
     public static final String MEDIA_TYPE = "application/problem+json";
 
+    /** Type of the 403 for a sensitive action whose last re-authentication is too old (SPEC §13.3). */
+    public static final String REAUTH_REQUIRED = "urn:nexura:problem:reauth-required";
+
     public record FieldError(String field, String message) {
     }
 
     public static Problem of(int status, String title) {
         return new Problem("about:blank", title, status, null);
+    }
+
+    public static Problem reauthRequired() {
+        return new Problem(REAUTH_REQUIRED, "Re-authentication required", 403, null);
     }
 
     public static Problem invalid(List<FieldError> errors) {

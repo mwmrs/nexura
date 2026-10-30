@@ -8,6 +8,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 /** A category or tag (SPEC §5.2). */
 @Entity
@@ -29,4 +30,7 @@ public class Term extends PanacheEntityBase {
 
     @Column(name = "parent_id")
     public Long parentId;
+
+    @Version
+    public long version;
 }

@@ -1,8 +1,5 @@
 package de.mwmrs.nexura.app.api;
 
-import de.mwmrs.nexura.app.site.ViewerResolver;
-import de.mwmrs.nexura.app.web.ClientAddress;
-import de.mwmrs.nexura.core.auth.Client;
 import de.mwmrs.nexura.core.content.ContentStatus;
 import de.mwmrs.nexura.core.content.ContentType;
 import de.mwmrs.nexura.core.content.Visibility;
@@ -17,8 +14,6 @@ import de.mwmrs.nexura.core.editing.ContentInput;
 import de.mwmrs.nexura.core.editing.ContentList;
 import de.mwmrs.nexura.core.editing.ContentQuery;
 import de.mwmrs.nexura.core.editing.InvalidInputException;
-import de.mwmrs.nexura.core.editing.StaleVersionException;
-import io.vertx.ext.web.RoutingContext;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
@@ -31,16 +26,10 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
-import jakarta.ws.rs.WebApplicationException;
-import jakarta.ws.rs.core.EntityTag;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
-import jakarta.ws.rs.core.Response;
 import java.net.URI;
 import java.util.List;
-import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
@@ -57,18 +46,12 @@ import org.jboss.resteasy.reactive.RestResponse;
 @Produces(MediaType.APPLICATION_JSON)
 public class ContentApi {
 
-    private static final Pattern VERSION_TAG = Pattern.compile("^(?:W/)?\"(\\d{1,18})\"$");
-
     private final ContentEditor editor;
-    private final ViewerResolver viewers;
-    private final ClientAddress clientAddress;
-    private final RoutingContext routing;
+    private final Caller caller;
 
-    ContentApi(ContentEditor editor, ViewerResolver viewers, ClientAddress clientAddress, RoutingContext routing) {
+    ContentApi(ContentEditor editor, Caller caller) {
         this.editor = editor;
-        this.viewers = viewers;
-        this.clientAddress = clientAddress;
-        this.routing = routing;
+        this.caller = caller;
     }
 
     /** Content the viewer may see here: live and readable, or editable. Trash only with {@code status=trash}. */
@@ -98,25 +81,26 @@ public class ContentApi {
         if (!dir.equals("asc") && !dir.equals("desc")) {
             throw new InvalidInputException("dir", "must be asc or desc");
         }
-        return editor.list(viewers.viewer(), new ContentQuery(parse(ContentType.class, type, "type"),
-                parse(ContentStatus.class, status, "status"), parse(Visibility.class, visibility, "visibility"),
+        return editor.list(caller.viewer(), new ContentQuery(ApiParams.parse(ContentType.class, type, "type"),
+                ApiParams.parse(ContentStatus.class, status, "status"),
+                ApiParams.parse(Visibility.class, visibility, "visibility"),
                 author, term, search, sortField, dir.equals("desc"), page, size));
     }
 
     @Consumes(MediaType.APPLICATION_JSON)
     @POST
     public RestResponse<ContentDetail> create(ContentInput input) {
-        ContentDetail created = editor.create(viewers.viewer(), required(input));
+        ContentDetail created = editor.create(caller.viewer(), ApiParams.required(input));
         return RestResponse.ResponseBuilder.<ContentDetail>created(URI.create("/api/v1/contents/" + created.id()))
                 .entity(created)
-                .tag(tag(created.version()))
+                .tag(ApiParams.tag(created.version()))
                 .build();
     }
 
     @GET
     @Path("{id}")
     public RestResponse<ContentDetail> get(@PathParam("id") long id) {
-        return withTag(editor.get(viewers.viewer(), id));
+        return withTag(editor.get(caller.viewer(), id));
     }
 
     /** Replaces all editable fields and discards the caller's autosave. */
@@ -125,7 +109,8 @@ public class ContentApi {
     @Path("{id}")
     public RestResponse<ContentDetail> update(@PathParam("id") long id,
             @HeaderParam(HttpHeaders.IF_MATCH) String ifMatch, ContentInput input) {
-        return withTag(editor.update(viewers.viewer(), id, version(ifMatch), required(input), client()));
+        return withTag(editor.update(caller.viewer(), id, ApiParams.version(ifMatch), ApiParams.required(input),
+                caller.client()));
     }
 
     /** Moves the content to the trash; {@code permanent=true} deletes trashed content for good (admins only). */
@@ -134,9 +119,9 @@ public class ContentApi {
     public void delete(@PathParam("id") long id, @HeaderParam(HttpHeaders.IF_MATCH) String ifMatch,
             @QueryParam("permanent") @DefaultValue("false") boolean permanent) {
         if (permanent) {
-            editor.deletePermanently(viewers.viewer(), id, version(ifMatch), client());
+            editor.deletePermanently(caller.viewer(), id, ApiParams.version(ifMatch), caller.client());
         } else {
-            editor.trash(viewers.viewer(), id, version(ifMatch));
+            editor.trash(caller.viewer(), id, ApiParams.version(ifMatch));
         }
     }
 
@@ -145,13 +130,13 @@ public class ContentApi {
     @Path("{id}/restore")
     public RestResponse<ContentDetail> restore(@PathParam("id") long id,
             @HeaderParam(HttpHeaders.IF_MATCH) String ifMatch) {
-        return withTag(editor.restore(viewers.viewer(), id, version(ifMatch)));
+        return withTag(editor.restore(caller.viewer(), id, ApiParams.version(ifMatch)));
     }
 
     @GET
     @Path("{id}/acl")
     public RestResponse<List<AclGrant>> acl(@PathParam("id") long id) {
-        return withTag(editor.acl(viewers.viewer(), id));
+        return withTag(editor.acl(caller.viewer(), id));
     }
 
     /** Replaces the ACL (admins and the owner only); answers with the new content version as ETag. */
@@ -160,14 +145,14 @@ public class ContentApi {
     @Path("{id}/acl")
     public RestResponse<List<AclGrant>> replaceAcl(@PathParam("id") long id,
             @HeaderParam(HttpHeaders.IF_MATCH) String ifMatch, List<AclEntry> entries) {
-        return withTag(editor.replaceAcl(viewers.viewer(), id, version(ifMatch), entries, client()));
+        return withTag(editor.replaceAcl(caller.viewer(), id, ApiParams.version(ifMatch), entries, caller.client()));
     }
 
     /** The caller's autosaved state; 204 if there is none. */
     @GET
     @Path("{id}/autosave")
     public RestResponse<Autosave> autosave(@PathParam("id") long id) {
-        return editor.autosave(viewers.viewer(), id)
+        return editor.autosave(caller.viewer(), id)
                 .map(RestResponse::ok)
                 .orElseGet(RestResponse::noContent);
     }
@@ -176,62 +161,20 @@ public class ContentApi {
     @PUT
     @Path("{id}/autosave")
     public Autosave saveAutosave(@PathParam("id") long id, AutosaveInput input) {
-        if (input == null) {
-            throw new InvalidInputException("body", "is required");
-        }
-        return editor.saveAutosave(viewers.viewer(), id, input);
+        return editor.saveAutosave(caller.viewer(), id, ApiParams.required(input));
     }
 
     @DELETE
     @Path("{id}/autosave")
     public void deleteAutosave(@PathParam("id") long id) {
-        editor.deleteAutosave(viewers.viewer(), id);
-    }
-
-    private Client client() {
-        return new Client(clientAddress.of(routing.request()), routing.request().getHeader("User-Agent"));
-    }
-
-    private static ContentInput required(ContentInput input) {
-        if (input == null) {
-            throw new InvalidInputException("body", "is required");
-        }
-        return input;
-    }
-
-    /** The version from {@code If-Match}: missing → 428; anything but a version tag cannot match → 409. */
-    private static long version(String ifMatch) {
-        if (ifMatch == null || ifMatch.isBlank()) {
-            throw new WebApplicationException(Response.status(428, "Precondition Required").build());
-        }
-        Matcher matcher = VERSION_TAG.matcher(ifMatch.strip());
-        if (!matcher.matches()) {
-            throw new StaleVersionException();
-        }
-        return Long.parseLong(matcher.group(1));
-    }
-
-    private static EntityTag tag(long version) {
-        return new EntityTag(Long.toString(version));
+        editor.deleteAutosave(caller.viewer(), id);
     }
 
     private static RestResponse<ContentDetail> withTag(ContentDetail detail) {
-        return RestResponse.ResponseBuilder.ok(detail).tag(tag(detail.version())).build();
+        return ApiParams.withTag(detail, detail.version());
     }
 
     private static RestResponse<List<AclGrant>> withTag(ContentAcls acls) {
-        return RestResponse.ResponseBuilder.ok(acls.entries()).tag(tag(acls.version())).build();
-    }
-
-    private static <E extends Enum<E>> E parse(Class<E> type, String value, String field) {
-        if (value == null || value.isBlank()) {
-            return null;
-        }
-        for (E constant : type.getEnumConstants()) {
-            if (constant.name().toLowerCase(Locale.ROOT).equals(value)) {
-                return constant;
-            }
-        }
-        throw new InvalidInputException(field, "has an unknown value");
+        return ApiParams.withTag(acls.entries(), acls.version());
     }
 }

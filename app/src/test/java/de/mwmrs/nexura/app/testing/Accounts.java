@@ -13,6 +13,7 @@ import jakarta.transaction.Transactional;
 import java.security.GeneralSecurityException;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.List;
 import javax.crypto.spec.SecretKeySpec;
 
@@ -52,6 +53,31 @@ public class Accounts {
             user.totpEnabled = true;
         }
         return user.id;
+    }
+
+    /** A browser with a complete session of the user, created with 2FA by {@link #create}. */
+    public Browser signedIn(String username, long id) {
+        Browser browser = new Browser();
+        browser.login(username, PASSWORD, "/admin/");
+        browser.get("/login/2fa");
+        browser.post("/login/2fa", "code", code(id), "next", "/admin/");
+        if (browser.get("/api/v1/auth/me").statusCode() != 200) {
+            throw new AssertionError("sign-in failed for " + username);
+        }
+        return browser;
+    }
+
+    @Transactional
+    public void deactivate(long id) {
+        entityManager.find(AppUser.class, id).active = false;
+    }
+
+    /** Locks the account as after repeated failed logins. */
+    @Transactional
+    public void lockOut(long id) {
+        AppUser user = entityManager.find(AppUser.class, id);
+        user.failedLogins = 5;
+        user.lockedUntil = OffsetDateTime.now().plusHours(1);
     }
 
     @Transactional
