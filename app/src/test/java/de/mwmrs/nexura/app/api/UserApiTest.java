@@ -276,6 +276,15 @@ class UserApiTest {
         assertEquals(403, stale.api("DELETE", USERS + "/" + adminId + "/sessions", null, null).statusCode());
         assertEquals(403, stale.api("POST", "/api/v1/groups", Map.of("name", P + "late", "memberIds", List.of()),
                 null).statusCode());
+
+        // The admin sends the browser to the re-authentication page and back.
+        assertEquals(200, stale.get("/account/reauth?next=%2Fadmin%2Fusers").statusCode());
+        ExtractableResponse<Response> confirmed = stale.post("/account/reauth", "password", Accounts.PASSWORD,
+                "code", accounts.code(id), "next", "/admin/users");
+        assertEquals(303, confirmed.statusCode());
+        assertTrue(confirmed.header("Location").endsWith("/admin/users"), confirmed.header("Location"));
+        assertEquals(201, stale.api("POST", USERS, Map.of("email", P + "late@example.test", "role", "member"), null)
+                .statusCode());
     }
 
     @Test
