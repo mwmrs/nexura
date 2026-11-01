@@ -10,9 +10,25 @@ export interface NavItem {
 }
 
 /** Areas of SPEC §15; each milestone adds its entries. */
+const STAFF: readonly StaffRole[] = ['admin', 'editor', 'author', 'contributor'];
+
 export const NAV: NavItem[] = [
-  { label: 'nav.overview', path: '/', roles: ['admin', 'editor', 'author', 'contributor'] },
+  { label: 'nav.overview', path: '/', roles: STAFF },
+  { label: 'nav.posts', path: '/posts', roles: STAFF },
+  { label: 'nav.pages', path: '/pages', roles: STAFF },
+  { label: 'nav.categories', path: '/categories', roles: STAFF },
+  { label: 'nav.tags', path: '/tags', roles: STAFF },
+  { label: 'nav.users', path: '/users', roles: ['admin'] },
+  { label: 'nav.groups', path: '/groups', roles: ['admin'] },
 ];
+
+/** Whether the entry belongs to the current route, including its detail pages. */
+export function isActive(item: NavItem, routePath: string | undefined): boolean {
+  if (routePath === undefined) {
+    return false;
+  }
+  return routePath === item.path || (item.path !== '/' && routePath.startsWith(item.path + '/'));
+}
 
 export function navFor(role: StaffRole, items: NavItem[] = NAV): NavItem[] {
   return items.filter((item) => item.roles.includes(role));

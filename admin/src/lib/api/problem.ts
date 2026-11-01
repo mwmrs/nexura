@@ -1,0 +1,146 @@
+import { t } from '../i18n';
+import type { MessageKey } from '../i18n/de';
+
+/** Problem type of a sensitive action whose last re-authentication is too old (SPEC §13.3). */
+export const REAUTH_REQUIRED = 'urn:nexura:problem:reauth-required';
+
+export interface FieldError {
+  field: string;
+  message: string;
+}
+
+/** A failed API response (Problem Details, RFC 9457); bodies without one count as `about:blank`. */
+export interface Problem {
+  status: number;
+  type: string;
+  errors: FieldError[];
+}
+
+export type Outcome<T> = { ok: true; data: T } | { ok: false; problem: Problem };
+
+/** Reads the problem from a failed response; openapi-fetch hands over the parsed body as `error`. */
+export function problemOf(response: Response, error: unknown): Problem {
+  const body =
+    typeof error === 'object' && error !== null ? (error as Record<string, unknown>) : {};
+  const errors = Array.isArray(body.errors)
+    ? body.errors.filter(
+        (entry): entry is FieldError =>
+          typeof entry?.field === 'string' && typeof entry?.message === 'string',
+      )
+    : [];
+  return {
+    status: response.status,
+    type: typeof body.type === 'string' ? body.type : 'about:blank',
+    errors,
+  };
+}
+
+/** The `If-Match` value for a version from a list or detail response (ApiParams). */
+export function ifMatch(version: number): string {
+  return `"${version}"`;
+}
+
+/** The re-authentication page that leads back to {@code path} afterwards. */
+export function reauthUrl(path: string): string {
+  return '/account/reauth?next=' + encodeURIComponent(path);
+}
+
+/**
+ * Awaits an openapi-fetch call. A missing re-authentication sends the browser to the re-auth
+ * page, which returns to the current admin page; the user then repeats the action.
+ */
+export async function send<T>(
+  call: Promise<{ data?: T; error?: unknown; response: Response }>,
+): Promise<Outcome<T>> {
+  const { data, error, response } = await call;
+  if (response.ok) {
+    return { ok: true, data: data as T };
+  }
+  const problem = problemOf(response, error);
+  if (problem.type === REAUTH_REQUIRED) {
+    location.assign(reauthUrl(location.pathname + location.search));
+  }
+  return { ok: false, problem };
+}
+
+/** The general message for a failed action; field errors are shown at their fields. */
+export function problemMessage(problem: Problem): string {
+  const keys: Record<number, MessageKey> = {
+    403: 'error.forbidden',
+    404: 'error.notFound',
+    409: 'error.conflict',
+    412: 'error.conflict',
+    422: 'error.invalid',
+    428: 'error.conflict',
+  };
+  if (problem.type === REAUTH_REQUIRED) {
+    return t('error.reauth');
+  }
+  return t(keys[problem.status] ?? 'error.failed');
+}
+
+// The server's rule texts are English (SPEC §21); the common ones get a German text.
+const RULES: [RegExp, (match: RegExpMatchArray) => string][] = [
+  [/^is required$/, () => 'ist erforderlich.'],
+  [/^must not be empty$/, () => 'darf nicht leer sein.'],
+  [/^is already used$/, () => 'ist bereits vergeben.'],
+  [/^must be an e-mail address$/, () => 'muss eine E-Mail-Adresse sein.'],
+  [/^must have at most (\d+) characters$/, (m) => `darf höchstens ${m[1]} Zeichen lang sein.`],
+  [/^must not contain control characters$/, () => 'darf keine Steuerzeichen enthalten.'],
+  [
+    /^cannot be changed for your own account$/,
+    () => 'kann am eigenen Konto nicht geändert werden.',
+  ],
+  [
+    /^you cannot deactivate your own account$/,
+    () => 'Das eigene Konto kann nicht deaktiviert werden.',
+  ],
+  [/^you cannot delete your own account$/, () => 'Das eigene Konto kann nicht gelöscht werden.'],
+  [
+    /^is required, the user still owns content$/,
+    () => 'ist erforderlich, weil das Konto noch Inhalte besitzt.',
+  ],
+  [
+    /^must be another active user from contributor up$/,
+    () => 'muss ein anderes aktives Konto ab der Rolle Mitwirkender sein.',
+  ],
+  [/^the account is deactivated$/, () => 'Das Konto ist deaktiviert.'],
+  [/^the account already has a password$/, () => 'Das Konto hat bereits ein Passwort.'],
+  [
+    /^must have 1 to 64 letters, digits, dots, hyphens or underscores and start with a letter or digit$/,
+    () =>
+      'muss 1 bis 64 Buchstaben, Ziffern, Punkte, Binde- oder Unterstriche haben und mit einem Buchstaben oder einer Ziffer beginnen.',
+  ],
+  [
+    /^must consist of lower-case letters, digits and single hyphens \(at most (\d+) characters\)$/,
+    (m) =>
+      `darf nur Kleinbuchstaben, Ziffern und einzelne Bindestriche enthalten (höchstens ${m[1]} Zeichen).`,
+  ],
+  [
+    /^must not be the category itself or one of its sub-categories$/,
+    () => 'darf weder die Kategorie selbst noch eine ihrer Unterkategorien sein.',
+  ],
+  [/^must refer to existing users$/, () => 'enthält unbekannte Benutzer.'],
+  [/^must be an existing category$/, () => 'muss eine vorhandene Kategorie sein.'],
+  [/^the page still has child pages$/, () => 'Die Seite hat noch Unterseiten.'],
+];
+
+/** A German text for a field error; unknown rules keep the server's text. */
+export function ruleMessage(message: string): string {
+  for (const [pattern, text] of RULES) {
+    const match = message.match(pattern);
+    if (match) {
+      return text(match);
+    }
+  }
+  return message;
+}
+
+/** Field errors by field name, ready for the form. */
+export function fieldErrors(problem: Problem | null): Record<string, string> {
+  const result: Record<string, string> = {};
+  for (const error of problem?.errors ?? []) {
+    result[error.field] ??= ruleMessage(error.message);
+  }
+  return result;
+}

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { DropdownMenu } from 'bits-ui';
   import { t } from './i18n';
-  import { navFor } from './nav';
+  import { isActive, navFor } from './nav';
   import { BASE, type Router } from './router.svelte';
   import { isStaff, logout, session } from './session.svelte';
   import LogoutError from './LogoutError.svelte';
@@ -27,8 +27,9 @@
           <a
             {href}
             class="block rounded px-3 py-2 hover:bg-gray-100"
-            class:font-semibold={current?.route.path === item.path}
-            aria-current={current?.route.path === item.path ? 'page' : undefined}>{t(item.label)}</a
+            class:font-semibold={isActive(item, current?.route.path)}
+            aria-current={isActive(item, current?.route.path) ? 'page' : undefined}
+            >{t(item.label)}</a
           >
         </li>
       {/each}
@@ -59,7 +60,7 @@
       <LogoutError />
       {#if current}
         {#await current.route.load() then page}
-          <page.default params={current.params} />
+          <page.default {...current.route.props} params={current.params} {router} />
         {/await}
       {:else}
         <NotFound />
