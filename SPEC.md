@@ -181,7 +181,7 @@ Alle Tabellen werden per Flyway angelegt (`core/src/main/resources/db/migration`
 
 *Ergänzt in M2:* `app_user.totp_key_version` (Version des Schlüssels, mit dem `totp_secret` verschlüsselt ist) und `app_user.totp_last_step` (zuletzt verwendeter TOTP-Zeitschritt; ein Code gilt nur einmal). Token- und Code-Hashes (`id_hash`, `code_hash`, `token_hash`) werden als SHA-256 in Hex gespeichert.
 
-*Ergänzt in M3:* `app_user.version`, `user_group.version` und `term.version` für das optimistische Locking im Admin (§14). Bei `app_user` zählen nur Änderungen über die Benutzerverwaltung, nicht Logins oder Aktionen auf der Konto-Seite.
+*Ergänzt in M3:* `app_user.version`, `user_group.version` und `term.version` für das optimistische Locking im Admin (§14). Bei `app_user` zählen nur Änderungen über die Benutzerverwaltung, nicht Logins oder Aktionen auf der Konto-Seite; einzige Ausnahme ist die bestätigte Änderung der eigenen E-Mail-Adresse (§13.3), damit ein offenes Admin-Formular die alte Adresse nicht zurückschreibt. `one_time_token.new_email` hält bei `email_change` die neue Adresse bis zur Bestätigung (nur bei diesem Zweck gesetzt).
 
 **`one_time_token`**
 `token_hash` (PK), `user_id`, `purpose` (`invite` | `password_reset` | `email_change` | `preview`), `target_id`, `expires_at`, `used_at`.
@@ -325,7 +325,7 @@ Der Inhalt eines Beitrags ist ein ProseMirror-JSON-Dokument. Unterstützte Knote
 | `/author/{slug}` | Autorenarchiv |
 | `/search?q=` | Volltextsuche (PostgreSQL `tsvector`, Sprache aus `site.locale`), nur lesbare Inhalte |
 | `/login`, `/logout` | Anmeldung (vom Theme gestaltet), inkl. 2FA-Schritt |
-| `/account` | eigenes Konto: Passwort, 2FA, aktive Sitzungen |
+| `/account` | eigenes Konto: E-Mail-Adresse, Passwort, 2FA, aktive Sitzungen; `/account/email/{token}` bestätigt eine neue Adresse |
 | `/password-reset`, `/invite/{token}` | Passwort zurücksetzen, Einladung annehmen |
 | `/feed` | RSS 2.0 der neuesten öffentlichen Beiträge; zusätzlich `/category/{slug}/feed` |
 | `/sitemap.xml`, `/robots.txt`, `/.well-known/security.txt` | automatisch erzeugt |
@@ -566,6 +566,7 @@ Beispiel-Plugin `reading-time`: berechnet die Lesezeit beim Speichern und stellt
 - Leerlauf-Timeout 30 Minuten, absolutes Timeout 12 Stunden (konfigurierbar).
 - Sensible Aktionen (Passwort, E-Mail, 2FA, Rollen, Berechtigungen, Benutzerverwaltung) erfordern eine erneute Bestätigung, wenn die letzte älter als 10 Minuten ist.
   *Präzisiert in M3.5:* „Berechtigungen“ meint Rollen, Gruppen und die Benutzerverwaltung. Sichtbarkeit und ACL einzelner Inhalte ändern Admins und Eigentümer im Editor ohne erneute Bestätigung; jede Änderung steht im Auditlog.
+  *Präzisiert in M3:* Die eigene E-Mail-Adresse ändert man unter `/account` (mit frischer Re-Auth). Die neue Adresse gilt erst, wenn der an sie geschickte Link (Einmal-Token, 24 Stunden gültig) bestätigt ist; der Link funktioniert auch ohne Anmeldung, ändert beim Öffnen aber noch nichts (Mail-Scanner), sondern erst nach einem Klick auf „Adresse bestätigen“. Die bisherige Adresse bekommt danach einen Hinweis, offene Einladungs-, Reset- und Änderungslinks werden ungültig. Ob ein anderes Konto die Adresse schon verwendet, verrät die Seite nicht: Die Antwort ist dieselbe, nur wird keine Mail verschickt; ist die Adresse beim Bestätigen vergeben, wird sie nicht übernommen. Höchstens ein Link alle zwei Minuten je Konto.
 - Unter `/account` sieht man aktive Sitzungen und kann sie beenden („überall abmelden“).
 - CSRF-Schutz für alle verändernden Anfragen (zusätzlich zu `SameSite=Strict`).
 

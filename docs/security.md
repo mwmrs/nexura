@@ -31,7 +31,7 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 | V13 Configuration | L2 | 🟡 | M0, M8 |
 | V14 Data Protection | L2 | 🟡 | M0, M2 (IP-Hashes ✅), M5, M6 (Kommentar-Plugin) |
 | V15 Secure Coding and Architecture | L2 | 🟡 | M0 |
-| V16 Security Logging and Error Handling | L2 | 🟡 | M0, M2 (Auditlog für Authentifizierung ✅), M3 (Rechteänderungen an Inhalten ✅, Benutzer- und Gruppenänderungen ✅; Einstellungsänderungen) |
+| V16 Security Logging and Error Handling | L2 | 🟡 | M0, M2 (Auditlog für Authentifizierung ✅), M3 (Rechteänderungen an Inhalten ✅, Benutzer- und Gruppenänderungen ✅, E-Mail-Änderung ✅; Einstellungsänderungen) |
 | V17 WebRTC | – | ➖ | nicht verwendet |
 
 ## Umgesetzte Maßnahmen (M0)
@@ -257,6 +257,8 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 |---|---|---|
 | Benutzer- und Gruppenverwaltung (anlegen, ändern, löschen, einladen, entsperren, Sitzungen beenden, 2FA zurücksetzen, Mitglieder) verlangt eine Re-Authentifizierung, die höchstens 10 min alt ist; die API antwortet sonst mit 403 und `urn:nexura:problem:reauth-required` statt einer Weiterleitung; das Admin leitet zu `/account/reauth?next=/admin/…`, von dort geht es zurück (M3.3) | `AuthService.requireFreshReauth`, [ReauthRequiredMapper](../app/src/main/java/de/mwmrs/nexura/app/site/ReauthRequiredMapper.java) | `UserApiTest.sensitiveChangesNeedAFreshConfirmation` |
 | Admins können alle Sitzungen eines Benutzers beenden und die 2FA zurücksetzen (Secret und Recovery-Codes gelöscht, Sitzungen beendet, Staff muss 2FA beim nächsten Login neu einrichten). Eine neue E-Mail-Adresse macht offene Einladungs- und Reset-Links ungültig (M3.3) | `UserManager` | `UserApiTest.sessionsUnlockAndTwoFactorReset`, `UserApiTest.changingTheAddressWithdrawsTheInvitation` |
+| Eigene E-Mail-Adresse ändern: nur mit frischer Re-Auth; die neue Adresse gilt erst nach Bestätigung des an sie geschickten Links (256 Bit, nur als SHA-256 gespeichert, 24 h, einmal verwendbar). Der Link wandert sofort aus der URL in das Token-Cookie und ändert beim bloßen Öffnen nichts (Mail-Scanner), erst das Formular mit CSRF-Token. Danach Hinweis an die bisherige Adresse, offene Einladungs-, Reset- und Änderungslinks werden ungültig; die Benutzerversion steigt, damit ein offenes Admin-Formular die alte Adresse nicht zurückschreibt. Eine Änderung durch Admins zieht einen offenen Änderungslink zurück | [EmailChangeService](../core/src/main/java/de/mwmrs/nexura/core/auth/EmailChangeService.java), [AccountResource](../app/src/main/java/de/mwmrs/nexura/app/site/AccountResource.java) | `EmailChangeTest.theNewAddressAppliesOnlyAfterConfirmingTheLinkSentToIt`, `requestingNeedsAFreshConfirmation`, `invalidLinksAreRejected`, `UserApiTest.ownAddressChangesAndTheUserManagementDoNotOverwriteEachOther` |
+| Keine Aufzählung von Adressen über die E-Mail-Änderung: Eine Adresse eines anderen Kontos ergibt dieselbe Antwort und dieselbe Wartezeit (es wird ein Token ausgestellt, aber keine Mail verschickt); höchstens ein Link alle zwei Minuten je Konto. Ist die Adresse beim Bestätigen vergeben, wird sie nicht übernommen (409, auch bei einem Wettlauf am Unique-Index) | `EmailChangeService` | `EmailChangeTest.anAddressOfAnotherAccountLooksTheSameButGetsNoMail`, `anAddressTakenBeforeTheConfirmationIsNotApplied` |
 
 ### V16 Security Logging and Error Handling
 
@@ -264,6 +266,7 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 |---|---|---|
 | Auditlog für Änderungen an Sichtbarkeit, Vererbung und Elternseite (`content_access_changed`), an der ACL (`content_acl_changed`) und für endgültiges Löschen (`content_deleted`) | `ContentEditor`, `SecurityEvents` | `ContentApiTest.onlyAdminsAndOwnersChangeAccess`, `ContentApiTest.trashRestoreAndPermanentDeletion` |
 | Auditlog der Benutzer- und Gruppenverwaltung mit dem handelnden Admin (`by`): `user_created`, `user_updated` (nur Feldnamen, keine Adressen), `role_changed`, `user_activated`/`user_deactivated`, `user_unlocked`, `sessions_revoked`, `mfa_reset`, `user_deleted`, `group_created`, `group_updated`, `group_members_changed`, `group_deleted` (M3.3) | `UserManager`, `GroupManager`, `SecurityEvents` | `UserApiTest`, `GroupApiTest` (Ereignisse je Ablauf) |
+| Auditlog der eigenen E-Mail-Änderung: `email_change_requested`, `email_changed`, ohne Adressen | `EmailChangeService`, `SecurityEvents` | `EmailChangeTest` |
 
 ### V3 Web Frontend Security
 
@@ -315,7 +318,7 @@ In M0 brechen nur FAIL-Regeln den Build (`-I`); ab M8 sollen auch Befunde der St
 ## Offene Punkte aus M2
 
 - ~~**Admin und REST-Ressource `auth` (M3)**~~: umgesetzt in M3.1. Das Admin meldet über die serverseitigen Seiten an (`/login?next=/admin/…`), `GET /api/v1/auth/me` liefert Benutzer, Rolle und CSRF-Token, `POST /api/v1/auth/logout` beendet die Sitzung. Schreibende API-Aufrufe brauchen `X-CSRF-Token` (`ApiCsrfFilter`); `/api/v1/*` verlangt eine vollständige Sitzung, der Rest von `/api/*` bleibt gesperrt. Die Rollenprüfung für Admin-Daten folgt mit den Ressourcen ab M3.2 (`@RolesAllowed`); das Admin blendet sich für `member` aus. Die `account`-Funktionen bleiben auf der Konto-Seite.
-- **E-Mail-Änderung (M3):** `one_time_token` kennt den Zweck `email_change`, der Ablauf fehlt noch.
+- ~~**E-Mail-Änderung (M3)**~~: umgesetzt in M3 (`EmailChangeService`, siehe Maßnahmen M3, V7 und V16).
 - **Token-Cookie `SameSite=Lax`:** Bewusste Abweichung von §13.3 nur für `__Host-nexura-token` (Reset- und Einladungslinks werden aus Webmail-Oberflächen, also von fremden Websites, geöffnet; Strict-Cookies würden dabei nicht mitgeschickt). Formulare bleiben über das Strict-Pre-Session-Token und die Origin-Prüfung geschützt. Mit `127.0.0.1:8025` (Mailpit) als fremder Site manuell zu prüfen.
 - **Strict-Sitzungscookie:** Wer einem Link von einer fremden Website folgt, erscheint beim ersten Aufruf als nicht angemeldet (gewolltes Verhalten von `SameSite=Strict`).
 - **Antwortzeit bei bekannten Konten:** Ein falsches Passwort für ein bestehendes Konto schreibt zusätzlich den Fehlzähler (wenige Millisekunden neben dem Hash). Die Drosselung begrenzt, wie viele Messungen ein Angreifer machen kann.

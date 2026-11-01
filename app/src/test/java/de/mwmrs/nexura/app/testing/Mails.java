@@ -23,6 +23,21 @@ public final class Mails {
         throw new AssertionError("no e-mail to " + to);
     }
 
+    /** The last mail to {@code to} whose subject contains {@code subject}. */
+    public static Mail await(MockMailbox mailbox, String to, String subject) {
+        for (int i = 0; i < 100; i++) {
+            List<Mail> mails = mailbox.getMailsSentTo(to);
+            if (mails != null) {
+                List<Mail> matching = mails.stream().filter(m -> m.getSubject().contains(subject)).toList();
+                if (!matching.isEmpty()) {
+                    return matching.getLast();
+                }
+            }
+            sleep();
+        }
+        throw new AssertionError("no e-mail \"" + subject + "\" to " + to);
+    }
+
     /** Waits briefly and checks that nothing was sent. */
     public static boolean none(MockMailbox mailbox, String to) {
         for (int i = 0; i < 10; i++) {

@@ -151,6 +151,36 @@ class UserApiTest {
     }
 
     @Test
+    void ownAddressChangesAndTheUserManagementDoNotOverwriteEachOther() {
+        long id = accounts.create(P + "selfmail", Role.MEMBER, false);
+        Browser user = new Browser();
+        user.login(P + "selfmail", Accounts.PASSWORD, null);
+        user.get("/account");
+
+        // An admin changing the address withdraws a pending change of the user.
+        user.post("/account/email", "email", P + "selfmail-1@example.test");
+        String pending = Mails.link(Mails.await(mailbox, P + "selfmail-1@example.test"));
+        AppUser before = accounts.user(id);
+        assertEquals(200, admin.api("PUT", USERS + "/" + id, input(before.username, P + "selfmail-admin@example.test",
+                before.displayName, before.slug, "member", true), "\"0\"").statusCode());
+        Browser mailClient = new Browser();
+        mailClient.get(pending);
+        assertEquals(410, mailClient.get("/account/email/confirm").statusCode());
+
+        // A confirmed change of the user makes an open admin form stale.
+        user.get("/account");
+        user.post("/account/email", "email", P + "selfmail-2@example.test");
+        mailClient.get(Mails.link(Mails.await(mailbox, P + "selfmail-2@example.test")));
+        mailClient.get("/account/email/confirm");
+        mailClient.post("/account/email/confirm");
+        AppUser after = accounts.user(id);
+        assertEquals(P + "selfmail-2@example.test", after.email);
+        assertEquals(409, admin.api("PUT", USERS + "/" + id, input(after.username, P + "selfmail-admin@example.test",
+                after.displayName, after.slug, "member", true), "\"1\"").statusCode());
+        assertEquals(P + "selfmail-2@example.test", accounts.user(id).email);
+    }
+
+    @Test
     void adminsCannotLockThemselvesOut() {
         AppUser self = accounts.user(adminId);
         String path = USERS + "/" + adminId;

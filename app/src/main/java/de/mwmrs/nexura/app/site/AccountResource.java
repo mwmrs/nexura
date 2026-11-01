@@ -5,15 +5,19 @@ import de.mwmrs.nexura.core.auth.AccountService;
 import de.mwmrs.nexura.core.auth.AuthResult;
 import de.mwmrs.nexura.core.auth.AuthService;
 import de.mwmrs.nexura.core.auth.CurrentSession;
+import de.mwmrs.nexura.core.auth.EmailChangeService;
 import de.mwmrs.nexura.core.render.QrSvg;
 import de.mwmrs.nexura.core.site.SafeRedirect;
 import de.mwmrs.nexura.core.view.AuthView;
 import io.quarkus.security.Authenticated;
+import jakarta.annotation.security.PermitAll;
 import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.CookieParam;
 import jakarta.ws.rs.FormParam;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.Context;
@@ -24,9 +28,10 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * {@code /account} (SPEC §8.1, §13.3): own account, password, 2FA, recovery codes and active
- * sessions. Signed-in users only (anonymous visitors are sent to the login page); sensitive
- * actions need a fresh re-authentication ({@code ReauthRequiredException} → {@code /account/reauth}).
+ * {@code /account} (SPEC §8.1, §13.3): own account, e-mail address, password, 2FA, recovery codes
+ * and active sessions. Signed-in users only (anonymous visitors are sent to the login page),
+ * except for the confirmation link of a new e-mail address; sensitive actions need a fresh
+ * re-authentication ({@code ReauthRequiredException} → {@code /account/reauth}).
  */
 @Path("account")
 @Authenticated
@@ -35,14 +40,16 @@ public class AccountResource {
 
     private final AuthService auth;
     private final AccountService accounts;
+    private final EmailChangeService emailChanges;
     private final AuthPages pages;
 
     @Context
     Request request;
 
-    AccountResource(AuthService auth, AccountService accounts, AuthPages pages) {
+    AccountResource(AuthService auth, AccountService accounts, EmailChangeService emailChanges, AuthPages pages) {
         this.auth = auth;
         this.accounts = accounts;
+        this.emailChanges = emailChanges;
         this.pages = pages;
     }
 
@@ -92,6 +99,76 @@ public class AccountResource {
         return error.map(e -> overview(e, null, 200))
                 .orElseGet(() -> overview(null, "Das Passwort wurde geändert. Alle anderen Sitzungen wurden beendet.",
                         200));
+    }
+
+    // --- E-mail address ----------------------------------------------------------------------
+
+    @POST
+    @Path("email")
+    @Consumes(MediaType.APPLICATION_FORM_URLENCODED)
+    public Response requestEmailChange(@FormParam("email") String email, @FormParam("csrf") String csrf) {
+        CurrentSession session = session();
+        if (!pages.validSessionToken(session, csrf)) {
+            return overview(AuthPages.FORM_EXPIRED, null, 400);
+        }
+        return emailChanges.request(session, email, pages.client())
+                .map(e -> overview(e, null, 200))
+                .orElseGet(() -> overview(null, "Wir haben dir einen Link an die neue Adresse geschickt. Erst wenn du "
+                        + "ihn öffnest und bestätigst, gilt die neue Adresse.", 200));
+    }
+
+    /**
+     * The link from the e-mail. It works without being signed in (opened from a webmail, the
+     * strict session cookie is not sent) and changes nothing by itself, because mail scanners
+     * open links; the token moves into a cookie and the next page asks for confirmation.
+     */
+    @GET
+    @PermitAll
+    @Path("email/{token: [A-Za-z0-9_-]{22,64}}")
+    public Response emailFromMail(@PathParam("token") String token,
+            @CookieParam(SessionCookies.PRE_SESSION) String pre) {
+        return AuthPages.redirect("/account/email/confirm", SessionCookies.token(token, EmailChangeService.VALIDITY),
+                AuthPages.preSessionCookie(pages.preSession(pre)));
+    }
+
+    @GET
+    @PermitAll
+    @Path("email/confirm")
+    public Response emailConfirmForm(@CookieParam(SessionCookies.TOKEN) String token,
+            @CookieParam(SessionCookies.PRE_SESSION) String pre) {
+        if (!emailChanges.valid(token, pages.client())) {
+            return emailInvalid();
+        }
+        String preSession = pages.preSession(pre);
+        return pages.render("account", AuthView.of("email-confirm", pages.preSessionToken(preSession)), 200, request,
+                AuthPages.preSessionCookie(preSession));
+    }
+
+    @POST
+    @PermitAll
+    @Path("email/confirm")
+    @Consumes(MediaType.APPLICATION_FORM_URLENCODED)
+    public Response confirmEmail(@FormParam("csrf") String csrf, @CookieParam(SessionCookies.TOKEN) String token,
+            @CookieParam(SessionCookies.PRE_SESSION) String pre) {
+        if (!pages.validPreSessionToken(pre, csrf)) {
+            String preSession = pages.preSession(null);
+            return pages.render("account", AuthView.of("email-confirm", pages.preSessionToken(preSession))
+                    .withError(AuthPages.FORM_EXPIRED), 400, request, AuthPages.preSessionCookie(preSession));
+        }
+        return switch (emailChanges.confirm(token, pages.client())) {
+            case CHANGED -> pages.render("account", AuthView.of("email-done", null)
+                    .withNotice("Die neue E-Mail-Adresse gilt ab sofort."), 200, request,
+                    SessionCookies.clear(SessionCookies.TOKEN));
+            case TAKEN -> pages.render("account", AuthView.of("email-invalid", null).withError(
+                    "Diese Adresse wird inzwischen von einem anderen Konto verwendet und wurde nicht übernommen."),
+                    409, request, SessionCookies.clear(SessionCookies.TOKEN));
+            case INVALID -> emailInvalid();
+        };
+    }
+
+    private Response emailInvalid() {
+        return pages.render("account", AuthView.of("email-invalid", null), 410, request,
+                SessionCookies.clear(SessionCookies.TOKEN));
     }
 
     // --- Two-factor authentication -----------------------------------------------------------
