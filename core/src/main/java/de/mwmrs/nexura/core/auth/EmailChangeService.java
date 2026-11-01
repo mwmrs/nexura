@@ -111,16 +111,19 @@ public class EmailChangeService {
         Change change;
         try {
             change = QuarkusTransaction.requiringNew().call(() -> {
-                Optional<EmailChange> consumed = tokens.consumeEmailChange(token);
-                if (consumed.isEmpty()) {
+                // The user row first, then the token: the same order as UserManager, which locks
+                // the user and then withdraws their tokens.
+                Optional<Long> owner = tokens.peek(token, Purpose.EMAIL_CHANGE);
+                if (owner.isEmpty()) {
                     return new Change(Result.INVALID, 0, null, null);
                 }
-                AppUser user = entityManager.find(AppUser.class, consumed.get().userId(),
-                        LockModeType.PESSIMISTIC_WRITE);
-                String email = consumed.get().newEmail();
-                if (!user.active) {
+                AppUser user = entityManager.find(AppUser.class, owner.get(), LockModeType.PESSIMISTIC_WRITE);
+                Optional<EmailChange> consumed = tokens.consumeEmailChange(token)
+                        .filter(c -> c.userId() == user.id);
+                if (consumed.isEmpty() || !user.active) {
                     return new Change(Result.INVALID, user.id, null, null);
                 }
+                String email = consumed.get().newEmail();
                 if (users.findByEmail(email).filter(other -> !other.id.equals(user.id)).isPresent()) {
                     return new Change(Result.TAKEN, user.id, null, null);
                 }
@@ -133,7 +136,10 @@ public class EmailChangeService {
                 }
                 return done;
             });
-        } catch (ConstraintViolationException e) {
+        } catch (RuntimeException e) {
+            if (!uniqueViolation(e)) {
+                throw e;
+            }
             // Another account took the address at the same moment (unique index).
             return Result.TAKEN;
         }
@@ -142,5 +148,15 @@ public class EmailChangeService {
             mails.emailChanged(change.previous(), change.displayName());
         }
         return change.result();
+    }
+
+    /** True if a unique index refused the change (SQLState 23505), however JPA or JTA wrapped it. */
+    private static boolean uniqueViolation(Throwable e) {
+        for (Throwable cause = e; cause != null; cause = cause.getCause()) {
+            if (cause instanceof ConstraintViolationException violation && "23505".equals(violation.getSQLState())) {
+                return true;
+            }
+        }
+        return false;
     }
 }

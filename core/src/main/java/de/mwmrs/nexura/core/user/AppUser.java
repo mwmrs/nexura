@@ -76,7 +76,9 @@ public class AppUser extends PanacheEntityBase {
 
     /**
      * Version for the user management. Deliberately no {@code @Version}: only admin changes bump
-     * it (in {@code UserManager}), not logins or account actions; see also {@code @DynamicUpdate}.
+     * it (in {@code UserManager}), not logins or account actions; the one exception is a confirmed
+     * change of the own address ({@code EmailChangeService}), a field the admin form sends back.
+     * See also {@code @DynamicUpdate}.
      */
     public long version;
 
