@@ -91,6 +91,28 @@ describe('ContentDraft', () => {
     expect(draft.dirty).toBe(false);
   });
 
+  it("takes the editor's form of the loaded text as unchanged", async () => {
+    stubApi((request, url) =>
+      url.pathname === '/api/v1/contents/7'
+        ? withTag(
+            detail({
+              body: { ...DOC, content: [{ type: 'paragraph', attrs: { textAlign: null } }] },
+            }),
+            4,
+          )
+        : new Response(null, { status: 204 }),
+    );
+    const draft = new ContentDraft('post', false);
+    await draft.load(7);
+    draft.adopt({ type: 'doc', content: [{ type: 'paragraph' }] });
+    expect(draft.dirty).toBe(false);
+    draft.changed();
+    expect(await draft.autosave()).toBeUndefined();
+
+    draft.form.body = DOC;
+    expect(draft.dirty).toBe(true);
+  });
+
   it('creates new content without If-Match', async () => {
     const requests = stubApi((request) =>
       request.method === 'POST' ? withTag(detail({ id: 9, status: 'draft' }), 0) : undefined,

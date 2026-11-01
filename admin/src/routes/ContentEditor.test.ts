@@ -105,6 +105,21 @@ describe('ContentEditor', () => {
     expect(await put.json()).toMatchObject({ title: 'Neuer Titel', body: DOC, status: 'draft' });
   });
 
+  it('has no unsaved changes right after loading', async () => {
+    signIn('editor');
+    const requests = api(() => Response.json(detail()));
+    const router = show('/admin/posts/7', { id: '7' });
+
+    expect(await screen.findByText('Hallo Welt')).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal('confirm', confirm);
+    expect(screen.queryByText('Ungespeicherte Änderungen')).toBeNull();
+    expect(router.leaveGuard?.()).toBe(true);
+    expect(confirm).not.toHaveBeenCalled();
+    expect(requests.filter((r) => r.method !== 'GET')).toEqual([]);
+  });
+
   it('shows a conflict and offers to reload', async () => {
     signIn('editor');
     api((request) => (request.method === 'PUT' ? problem(409) : Response.json(detail())));

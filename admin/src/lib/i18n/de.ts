@@ -133,7 +133,7 @@ export const de = {
   'editor.restore': 'Zwischenstand übernehmen',
   'editor.discard': 'Verwerfen',
   'editor.conflict':
-    'Der Inhalt wurde inzwischen an anderer Stelle geändert. Ihr Stand ist als Zwischenstand gesichert. Nach dem Neuladen können Sie ihn übernehmen und erneut speichern.',
+    'Der Inhalt wurde inzwischen an anderer Stelle geändert. Titel, Auszug und Text sind als Zwischenstand gesichert; nach dem Neuladen können Sie sie übernehmen. Änderungen in der Seitenleiste bitte erneut vornehmen.',
   'editor.reload': 'Neu laden',
   'editor.leave': 'Es gibt ungespeicherte Änderungen. Die Seite trotzdem verlassen?',
   'editor.readOnly': 'Sie können diesen Inhalt nur lesen.',
@@ -142,7 +142,7 @@ export const de = {
   'editor.htmlBlocked':
     'Der Text enthält einen HTML-Block. Nur Administratoren können ihn ändern und speichern.',
   'editor.legacy':
-    'Dieser Inhalt wurde importiert. Sein Text lässt sich erst mit dem Importer (M7) im Editor bearbeiten; alle anderen Angaben können Sie ändern.',
+    'Dieser Inhalt wurde importiert. Sein Text lässt sich hier noch nicht bearbeiten; alle anderen Angaben können Sie ändern.',
   'editor.bodyInvalid': 'Der Text enthält ungültige Blöcke.',
   'editor.details': 'Einzelheiten',
   'editor.issue.embedUrl': 'Ein Video-Block braucht eine YouTube- oder Vimeo-Adresse.',
@@ -212,7 +212,7 @@ export const de = {
   'block.caption': 'Bildunterschrift',
   'block.galleryColumns': 'Spalten',
   'block.default': 'Standard',
-  'block.mediaLater': 'Bilder auswählen und hochladen kommt mit der Mediathek (M4).',
+  'block.mediaLater': 'Bilder auswählen und hochladen folgt mit der Mediathek.',
   'block.videoUrl': 'Adresse (YouTube oder Vimeo)',
   'block.variant': 'Variante',
   'block.buttonText': 'Beschriftung',

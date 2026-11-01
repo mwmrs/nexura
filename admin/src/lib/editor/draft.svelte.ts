@@ -113,7 +113,7 @@ export class ContentDraft {
   autosaveFailed = $state(false);
 
   #saved = $state(snapshot(emptyForm()));
-  #autosaved = '';
+  #autosaved = autosaveKey(emptyForm());
   #timer: ReturnType<typeof setTimeout> | undefined;
   #pending: Promise<void> = Promise.resolve();
 
@@ -313,6 +313,29 @@ export class ContentDraft {
       this.#autosaved = key;
       this.autosavedAt = outcome.data?.updatedAt ?? null;
     }
+  }
+
+  /**
+   * The editor's own form of the text it was given (load, restore). It can differ from the
+   * stored JSON (mark order, dropped null attributes) without being a change, so it replaces the
+   * text in the saved and autosaved states it matched.
+   */
+  adopt(doc: JSONContent): void {
+    const given = JSON.stringify(this.form.body);
+    const saved = JSON.parse(this.#saved) as Form;
+    if (JSON.stringify(saved.body) === given) {
+      saved.body = doc;
+      this.#saved = snapshot(saved);
+    }
+    const [title, excerpt, body] = JSON.parse(this.#autosaved) as [
+      string,
+      string,
+      JSONContent | null,
+    ];
+    if (JSON.stringify(body) === given) {
+      this.#autosaved = autosaveKey({ title, excerpt, body: doc });
+    }
+    this.form.body = doc;
   }
 
   /** Takes over the offered autosave as unsaved changes. */

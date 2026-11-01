@@ -231,6 +231,7 @@
             admin={role === 'admin'}
             label={t('editor.text')}
             onchange={(doc) => (draft.form.body = doc)}
+            onready={(doc) => draft.adopt(doc)}
           />
         {/key}
       {/if}

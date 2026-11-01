@@ -23,6 +23,7 @@
     admin,
     label,
     onchange,
+    onready,
   }: {
     /** The initial document; RichText is recreated (`{#key}`) to load another one. */
     content: JSONContent | null;
@@ -30,6 +31,8 @@
     admin: boolean;
     label: string;
     onchange: (doc: JSONContent) => void;
+    /** The editor's form of `content` once it is loaded; it may differ in detail from the input. */
+    onready: (doc: JSONContent) => void;
   } = $props();
 
   let element: HTMLDivElement;
@@ -82,6 +85,7 @@
       onUpdate: ({ editor: e }) => onchange(clean(e.getJSON())),
     });
     view.editor = editor;
+    onready(clean(editor.getJSON()));
     return () => {
       view.editor = null;
       editor.destroy();
