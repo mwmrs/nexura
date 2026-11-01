@@ -106,6 +106,20 @@ const RULES: [RegExp, (match: RegExpMatchArray) => string][] = [
   ],
   [/^the account is deactivated$/, () => 'Das Konto ist deaktiviert.'],
   [/^the account already has a password$/, () => 'Das Konto hat bereits ein Passwort.'],
+  [
+    /^must have 1 to 64 letters, digits, dots, hyphens or underscores and start with a letter or digit$/,
+    () =>
+      'muss 1 bis 64 Buchstaben, Ziffern, Punkte, Binde- oder Unterstriche haben und mit einem Buchstaben oder einer Ziffer beginnen.',
+  ],
+  [
+    /^must consist of lower-case letters, digits and single hyphens \(at most (\d+) characters\)$/,
+    (m) =>
+      `darf nur Kleinbuchstaben, Ziffern und einzelne Bindestriche enthalten (höchstens ${m[1]} Zeichen).`,
+  ],
+  [
+    /^must not be the category itself or one of its sub-categories$/,
+    () => 'darf weder die Kategorie selbst noch eine ihrer Unterkategorien sein.',
+  ],
   [/^must refer to existing users$/, () => 'enthält unbekannte Benutzer.'],
   [/^must be an existing category$/, () => 'muss eine vorhandene Kategorie sein.'],
   [/^the page still has child pages$/, () => 'Die Seite hat noch Unterseiten.'],

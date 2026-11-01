@@ -48,6 +48,32 @@ describe('messages', () => {
     });
   });
 
+  it('translates the pattern rules for usernames, slugs and parents', () => {
+    const errors = fieldErrors({
+      status: 422,
+      type: 'about:blank',
+      errors: [
+        {
+          field: 'username',
+          message:
+            'must have 1 to 64 letters, digits, dots, hyphens or underscores and start with a letter or digit',
+        },
+        {
+          field: 'slug',
+          message:
+            'must consist of lower-case letters, digits and single hyphens (at most 200 characters)',
+        },
+        {
+          field: 'parentId',
+          message: 'must not be the category itself or one of its sub-categories',
+        },
+      ],
+    });
+    expect(errors.username).toMatch(/^muss 1 bis 64/);
+    expect(errors.slug).toMatch(/höchstens 200 Zeichen/);
+    expect(errors.parentId).toMatch(/^darf weder/);
+  });
+
   it('names the general cause', () => {
     expect(problemMessage({ status: 409, type: 'about:blank', errors: [] })).toMatch(/inzwischen/);
     expect(problemMessage({ status: 500, type: 'about:blank', errors: [] })).toMatch(
