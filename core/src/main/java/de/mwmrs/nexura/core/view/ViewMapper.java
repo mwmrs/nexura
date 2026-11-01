@@ -73,6 +73,11 @@ public class ViewMapper {
     }
 
     public ContentView content(Content content, SiteSettings site) {
+        return content(content, site, false);
+    }
+
+    /** {@code preview}: the content of a preview, which is never indexed. */
+    public ContentView content(Content content, SiteSettings site, boolean preview) {
         List<Term> terms = termService.termsOf(List.of(content.id)).getOrDefault(content.id, List.of());
         boolean isPublic = accessControl.effectiveVisibility(content.id).orElse(null) == Visibility.PUBLIC;
         String url = permalinks.of(content, site);
@@ -95,7 +100,7 @@ public class ViewMapper {
                         text(seo, "title", content.title),
                         text(seo, "description", excerpt(content)),
                         canonical == null ? url : canonical,
-                        !isPublic || (seo != null && seo.path("noindex").asBoolean(false))),
+                        preview || !isPublic || (seo != null && seo.path("noindex").asBoolean(false))),
                 isPublic);
     }
 

@@ -60,13 +60,15 @@ public class SecurityHeadersFilter {
     }
 
     void apply(MultiMap headers, String path) {
-        // A route may set a stricter policy (e.g. "sandbox" for PDFs); never overwrite it.
+        // A route may set a stricter policy (e.g. "sandbox" for PDFs, no referrer for previews); never overwrite it.
         if (!headers.contains("Content-Security-Policy")) {
             boolean devAdmin = devMode && (path.equals("/admin") || path.startsWith("/admin/"));
             headers.set("Content-Security-Policy", devAdmin ? DEV_ADMIN_CONTENT_SECURITY_POLICY : CONTENT_SECURITY_POLICY);
         }
         headers.set("X-Content-Type-Options", "nosniff");
-        headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+        if (!headers.contains("Referrer-Policy")) {
+            headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+        }
         headers.set("Permissions-Policy", PERMISSIONS_POLICY);
         headers.set("Cross-Origin-Opener-Policy", "same-origin");
         headers.set("X-Frame-Options", "DENY");

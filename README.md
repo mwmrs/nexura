@@ -3,7 +3,7 @@
 Selbst gehostetes, schlankes CMS für Artikel, Blogs und Seiten – Sicherheit an erster Stelle.
 Spezifikation: [SPEC.md](SPEC.md).
 
-**Stand:** Meilenstein M3 (REST API und Admin) in Arbeit; M3.1 (Admin-Gerüst, Anmeldung), M3.2 (Inhalte-API mit ACL, Autosave und geplanter Veröffentlichung), M3.3 (APIs für Kategorien und Schlagwörter, Benutzer und Gruppen), M3.4 (Listen und Verwaltung im Admin) und M3.5 (Editor mit allen Blöcken, Berechtigungsdialog, Autosave und Konflikterkennung) sind fertig; es folgt M3.6 (Vorschau).
+**Stand:** Meilenstein M3 (REST API und Admin) fertig: M3.1 (Admin-Gerüst, Anmeldung), M3.2 (Inhalte-API mit ACL, Autosave und geplanter Veröffentlichung), M3.3 (APIs für Kategorien und Schlagwörter, Benutzer und Gruppen), M3.4 (Listen und Verwaltung im Admin), M3.5 (Editor mit allen Blöcken, Berechtigungsdialog, Autosave und Konflikterkennung) und M3.6 (Vorschau). Es folgt M4 (Medien).
 
 ## Module
 

@@ -175,33 +175,45 @@ public class SiteService {
         return render(request, TemplateResolver.error(), 500, false);
     }
 
+    /**
+     * A preview (SPEC §8.1): the given content in its single view, never cached and never
+     * indexed. The caller has checked the viewer's right to it; {@code content} must be a detached
+     * copy, the page is rendered as given.
+     */
+    public SiteResult preview(Viewer viewer, Content content, String path) {
+        Request request = request(viewer, path);
+        request.data().put("preview", true);
+        return single(request, content, true);
+    }
+
     private SiteResult single(Request request, ContentLookup lookup) {
         return switch (lookup) {
-            case ContentLookup.Found found -> {
-                Content content = found.content();
-                ContentView view = viewMapper.content(content, request.site);
-                request.data().put("content", view);
-                request.data().put("layout", view.layout() == null ? "" : view.layout());
-                List<String> chain;
-                if (content.type == ContentType.POST) {
-                    chain = TemplateResolver.single(content.slug, content.layout, request.theme.layoutsFor("post"));
-                    request.data().put("previous", contentService.adjacentPost(request.viewer, content, false)
-                            .map(p -> viewMapper.summaries(List.of(p), request.site).getFirst()).orElse(null));
-                    request.data().put("next", contentService.adjacentPost(request.viewer, content, true)
-                            .map(p -> viewMapper.summaries(List.of(p), request.site).getFirst()).orElse(null));
-                } else {
-                    chain = TemplateResolver.page(content.slug, content.layout, request.theme.layoutsFor("page"));
-                }
-                if (!request.theme.layoutsFor(content.type == ContentType.POST ? "post" : "page")
-                        .contains(String.valueOf(content.layout))) {
-                    request.data().put("layout", "");
-                }
-                yield render(request, chain, 200, view.isPublic());
-            }
+            case ContentLookup.Found found -> single(request, found.content(), false);
             case ContentLookup.LoginRequired ignored -> new SiteResult.Redirect(302,
                     "/login?next=" + URLEncoder.encode(request.path, StandardCharsets.UTF_8));
             case ContentLookup.NotFound ignored -> notFound(request);
         };
+    }
+
+    private SiteResult single(Request request, Content content, boolean preview) {
+        ContentView view = viewMapper.content(content, request.site, preview);
+        request.data().put("content", view);
+        request.data().put("layout", view.layout() == null ? "" : view.layout());
+        List<String> chain;
+        if (content.type == ContentType.POST) {
+            chain = TemplateResolver.single(content.slug, content.layout, request.theme.layoutsFor("post"));
+            request.data().put("previous", contentService.adjacentPost(request.viewer, content, false)
+                    .map(p -> viewMapper.summaries(List.of(p), request.site).getFirst()).orElse(null));
+            request.data().put("next", contentService.adjacentPost(request.viewer, content, true)
+                    .map(p -> viewMapper.summaries(List.of(p), request.site).getFirst()).orElse(null));
+        } else {
+            chain = TemplateResolver.page(content.slug, content.layout, request.theme.layoutsFor("page"));
+        }
+        if (!request.theme.layoutsFor(content.type == ContentType.POST ? "post" : "page")
+                .contains(String.valueOf(content.layout))) {
+            request.data().put("layout", "");
+        }
+        return render(request, chain, 200, view.isPublic() && !preview);
     }
 
     private SiteResult postList(Request request, List<String> chain, ContentFilter filter, int page, String base) {
@@ -246,6 +258,7 @@ public class SiteService {
             data.put(key, null);
         }
         data.put("layout", "");
+        data.put("preview", false);
         Map<String, Object> widgetData = Map.copyOf(Map.of("site", data.get("site"), "theme", data.get("theme"),
                 "viewer", data.get("viewer")));
         data.put("regions", new RegionsView(theme, new WidgetContext(viewer, site, path), engine, widgetData));

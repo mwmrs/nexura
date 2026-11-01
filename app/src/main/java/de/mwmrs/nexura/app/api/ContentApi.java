@@ -14,6 +14,7 @@ import de.mwmrs.nexura.core.editing.ContentInput;
 import de.mwmrs.nexura.core.editing.ContentList;
 import de.mwmrs.nexura.core.editing.ContentQuery;
 import de.mwmrs.nexura.core.editing.InvalidInputException;
+import de.mwmrs.nexura.core.editing.PreviewLink;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
@@ -168,6 +169,16 @@ public class ContentApi {
     @Path("{id}/autosave")
     public void deleteAutosave(@PathParam("id") long id) {
         editor.deleteAutosave(caller.viewer(), id);
+    }
+
+    /**
+     * A short-lived preview address for the caller: it shows the caller's autosave (otherwise the
+     * stored content) and works only in the caller's session.
+     */
+    @POST
+    @Path("{id}/preview-token")
+    public PreviewLink previewToken(@PathParam("id") long id) {
+        return editor.previewToken(caller.viewer(), id);
     }
 
     private static RestResponse<ContentDetail> withTag(ContentDetail detail) {

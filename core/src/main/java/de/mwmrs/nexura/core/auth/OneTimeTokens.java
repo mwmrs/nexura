@@ -12,8 +12,8 @@ import java.util.Optional;
 
 /**
  * One-time tokens (SPEC §5.1 {@code one_time_token}): 256 bit random, stored as SHA-256, bound to
- * a purpose, usable once until they expire. A new token replaces the open ones of the same user
- * and purpose.
+ * a purpose, usable once until they expire. A new token replaces the open ones of the same user,
+ * purpose and target.
  */
 @ApplicationScoped
 public class OneTimeTokens {
@@ -37,19 +37,28 @@ public class OneTimeTokens {
     /** Issues a token and returns it; only its hash is stored. */
     @Transactional
     public String issue(long userId, Purpose purpose, Duration validity) {
-        entityManager.createNativeQuery("DELETE FROM one_time_token WHERE user_id = ?1 AND purpose = ?2 AND used_at IS NULL")
+        return issue(userId, purpose, null, validity);
+    }
+
+    /** Issues a token for a target (e.g. the content of a preview); only its hash is stored. */
+    @Transactional
+    public String issue(long userId, Purpose purpose, Long targetId, Duration validity) {
+        entityManager.createNativeQuery("DELETE FROM one_time_token WHERE user_id = ?1 AND purpose = ?2 "
+                        + "AND target_id IS NOT DISTINCT FROM CAST(?3 AS bigint) AND used_at IS NULL")
                 .setParameter(1, userId)
                 .setParameter(2, purpose.code())
+                .setParameter(3, targetId)
                 .executeUpdate();
         String token = Tokens.random();
         OffsetDateTime now = now();
-        entityManager.createNativeQuery("INSERT INTO one_time_token (token_hash, user_id, purpose, created_at, expires_at) "
-                        + "VALUES (?1, ?2, ?3, ?4, ?5)")
+        entityManager.createNativeQuery("INSERT INTO one_time_token (token_hash, user_id, purpose, target_id, created_at, "
+                        + "expires_at) VALUES (?1, ?2, ?3, CAST(?4 AS bigint), ?5, ?6)")
                 .setParameter(1, Tokens.hash(token))
                 .setParameter(2, userId)
                 .setParameter(3, purpose.code())
-                .setParameter(4, now)
-                .setParameter(5, now.plus(validity))
+                .setParameter(4, targetId)
+                .setParameter(5, now)
+                .setParameter(6, now.plus(validity))
                 .executeUpdate();
         return token;
     }
@@ -74,6 +83,25 @@ public class OneTimeTokens {
                 .setParameter(1, Tokens.hash(token))
                 .setParameter(2, purpose.code())
                 .setParameter(3, now())
+                .getResultList();
+        return ids.stream().findFirst().map(id -> ((Number) id).longValue());
+    }
+
+    /**
+     * The target of a valid, unused token that belongs to the user, without using it up (a preview
+     * can be reloaded while it is valid).
+     */
+    @Transactional
+    public Optional<Long> target(String token, Purpose purpose, long userId) {
+        if (!Tokens.wellFormed(token)) {
+            return Optional.empty();
+        }
+        List<?> ids = entityManager.createNativeQuery("SELECT target_id FROM one_time_token WHERE token_hash = ?1 "
+                        + "AND purpose = ?2 AND user_id = ?3 AND target_id IS NOT NULL AND used_at IS NULL AND expires_at > ?4")
+                .setParameter(1, Tokens.hash(token))
+                .setParameter(2, purpose.code())
+                .setParameter(3, userId)
+                .setParameter(4, now())
                 .getResultList();
         return ids.stream().findFirst().map(id -> ((Number) id).longValue());
     }

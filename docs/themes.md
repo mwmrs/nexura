@@ -80,6 +80,7 @@ Zugriffskontrolle bereits für den Betrachter gefiltert.
 | `author` | Autor im Archiv: `name`, `url` |
 | `front` | Art der Startseite: `posts`, `widgets` oder die ID der statischen Seite |
 | `auth` | nur in den Konto-Templates, siehe [Konto-Seiten](#konto-seiten) |
+| `preview` | wahr in der Vorschau (`/preview/{token}`) mit dem Zwischenstand aus dem Editor, sonst falsch. Das Standard-Theme zeigt dann einen Hinweis oben auf der Seite |
 
 Nicht zutreffende Objekte sind vorhanden, aber leer. `{#if content}` ist deshalb immer erlaubt.
 

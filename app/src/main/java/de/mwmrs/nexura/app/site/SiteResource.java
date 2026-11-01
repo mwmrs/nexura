@@ -1,5 +1,6 @@
 package de.mwmrs.nexura.app.site;
 
+import de.mwmrs.nexura.core.editing.ContentPreviews;
 import de.mwmrs.nexura.core.site.SiteResult;
 import de.mwmrs.nexura.core.site.SiteService;
 import de.mwmrs.nexura.core.term.Taxonomy;
@@ -9,6 +10,7 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.Context;
+import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Request;
 import jakarta.ws.rs.core.Response;
@@ -32,6 +34,7 @@ public class SiteResource {
     private static final String PAGE = "{page: [1-9][0-9]{0,5}}";
 
     private final SiteService site;
+    private final ContentPreviews previews;
     private final ViewerResolver viewers;
     private final SiteResponses responses;
 
@@ -41,8 +44,9 @@ public class SiteResource {
     @Context
     Request request;
 
-    SiteResource(SiteService site, ViewerResolver viewers, SiteResponses responses) {
+    SiteResource(SiteService site, ContentPreviews previews, ViewerResolver viewers, SiteResponses responses) {
         this.site = site;
+        this.previews = previews;
         this.viewers = viewers;
         this.responses = responses;
     }
@@ -95,6 +99,22 @@ public class SiteResource {
     public Response author(@PathParam("slug") String slug, @PathParam("page") int page) {
         return page == 1 ? permanent("/author/" + slug)
                 : respond(() -> site.authorArchive(viewers.viewer(), slug, page, path()));
+    }
+
+    /**
+     * Preview of the content behind a token, only in the session of the user it was issued to.
+     * The token is in the address, so no answer (not even the 404 for guests) may be cached, and
+     * the page sends no referrer and must not be indexed.
+     */
+    @GET
+    @Path("preview/{token}")
+    public Response preview(@PathParam("token") String token) {
+        return Response.fromResponse(respond(() -> previews.render(viewers.viewer(), token, path())))
+                .header(HttpHeaders.CACHE_CONTROL, null)
+                .header(HttpHeaders.CACHE_CONTROL, SiteResponses.NO_STORE)
+                .header("Referrer-Policy", "no-referrer")
+                .header("X-Robots-Tag", "noindex, nofollow")
+                .build();
     }
 
     /** Posts under the permalink pattern and hierarchical pages (trailing slashes: {@link RedirectFilter}). */

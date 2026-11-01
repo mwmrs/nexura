@@ -117,6 +117,15 @@ public class Accounts {
         session.reauthAt = session.reauthAt == null ? null : session.reauthAt.minus(idle);
     }
 
+    /** Lets the user's one-time tokens (invitations, resets, previews) expire. */
+    @Transactional
+    public void expireTokens(long userId) {
+        entityManager.createNativeQuery("UPDATE one_time_token SET expires_at = now() - interval '1 minute' "
+                        + "WHERE user_id = ?1")
+                .setParameter(1, userId)
+                .executeUpdate();
+    }
+
     /** Deactivates all admins who can sign in (for bootstrap tests); returns them for {@link #activate}. */
     @Transactional
     public List<Long> deactivateAdmins() {

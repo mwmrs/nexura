@@ -442,6 +442,16 @@ components:
           type: boolean
         manageAccess:
           type: boolean
+    PreviewLink:
+      type: object
+      required:
+      - url
+      - expiresAt
+      properties:
+        url:
+          type: string
+        expiresAt:
+          $ref: "#/components/schemas/OffsetDateTime"
     Principal:
       type: object
       required:
@@ -1069,6 +1079,35 @@ paths:
         "403":
           description: Not Allowed
       summary: Autosave
+      tags:
+      - Content Api
+      security:
+      - SecurityScheme:
+        - admin
+        - editor
+        - author
+        - contributor
+  /api/v1/contents/{id}/preview-token:
+    post:
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PreviewLink"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      summary: Preview Token
       tags:
       - Content Api
       security:

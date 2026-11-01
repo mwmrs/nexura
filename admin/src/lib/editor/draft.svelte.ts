@@ -144,6 +144,11 @@ export class ContentDraft {
     );
   }
 
+  /** An open autosave offer would show in the preview; the user decides on it first. */
+  get canPreview(): boolean {
+    return this.id !== null && this.detail?.permissions.write === true && this.offer === null;
+  }
+
   get issues() {
     return blockIssues(this.form.body);
   }
@@ -313,6 +318,22 @@ export class ContentDraft {
       this.#autosaved = key;
       this.autosavedAt = outcome.data?.updatedAt ?? null;
     }
+  }
+
+  /**
+   * Autosaves the latest text, then asks for a preview address (SPEC §8.1). The preview shows
+   * title, excerpt and text of the autosave and everything else as stored; null on failure.
+   */
+  async previewUrl(): Promise<string | null> {
+    const id = this.id;
+    if (id === null || !this.canPreview) {
+      return null;
+    }
+    await this.autosave();
+    const outcome = await send(
+      api.POST('/api/v1/contents/{id}/preview-token', { params: { path: { id } } }),
+    );
+    return outcome.ok ? outcome.data.url : null;
   }
 
   /**

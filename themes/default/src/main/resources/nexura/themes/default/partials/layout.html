@@ -16,6 +16,7 @@
 </head>
 <body class="nx-template-{template}{#if layout} nx-layout-{layout}{/if}">
   <a class="skip-link" href="#main">Zum Inhalt springen</a>
+  {#if preview}<p class="site-preview" role="status">Vorschau: So sähe der Inhalt mit dem letzten Zwischenstand aus. Nur Sie sehen diese Seite.</p>{/if}
   {#if regions.header}
   <header class="site-header">
     <div class="site-header-inner">
