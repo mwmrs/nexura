@@ -43,6 +43,16 @@ public class OneTimeTokens {
     /** Issues a token for a target (e.g. the content of a preview); only its hash is stored. */
     @Transactional
     public String issue(long userId, Purpose purpose, Long targetId, Duration validity) {
+        return issue(userId, purpose, targetId, null, validity);
+    }
+
+    /** Issues an {@link Purpose#EMAIL_CHANGE} token that carries the new address until it is confirmed. */
+    @Transactional
+    public String issueEmailChange(long userId, String newEmail, Duration validity) {
+        return issue(userId, Purpose.EMAIL_CHANGE, null, newEmail, validity);
+    }
+
+    private String issue(long userId, Purpose purpose, Long targetId, String newEmail, Duration validity) {
         entityManager.createNativeQuery("DELETE FROM one_time_token WHERE user_id = ?1 AND purpose = ?2 "
                         + "AND target_id IS NOT DISTINCT FROM CAST(?3 AS bigint) AND used_at IS NULL")
                 .setParameter(1, userId)
@@ -51,14 +61,15 @@ public class OneTimeTokens {
                 .executeUpdate();
         String token = Tokens.random();
         OffsetDateTime now = now();
-        entityManager.createNativeQuery("INSERT INTO one_time_token (token_hash, user_id, purpose, target_id, created_at, "
-                        + "expires_at) VALUES (?1, ?2, ?3, CAST(?4 AS bigint), ?5, ?6)")
+        entityManager.createNativeQuery("INSERT INTO one_time_token (token_hash, user_id, purpose, target_id, "
+                        + "new_email, created_at, expires_at) VALUES (?1, ?2, ?3, CAST(?4 AS bigint), CAST(?5 AS text), ?6, ?7)")
                 .setParameter(1, Tokens.hash(token))
                 .setParameter(2, userId)
                 .setParameter(3, purpose.code())
                 .setParameter(4, targetId)
-                .setParameter(5, now)
-                .setParameter(6, now.plus(validity))
+                .setParameter(5, newEmail)
+                .setParameter(6, now)
+                .setParameter(7, now.plus(validity))
                 .executeUpdate();
         return token;
     }
@@ -119,6 +130,28 @@ public class OneTimeTokens {
                 .setParameter(3, now())
                 .getResultList();
         return ids.stream().findFirst().map(id -> ((Number) id).longValue());
+    }
+
+    /** User and new address of an e-mail change token. */
+    public record EmailChange(long userId, String newEmail) {
+    }
+
+    /** Uses an {@link Purpose#EMAIL_CHANGE} token up (atomically); empty if it is invalid, expired or used. */
+    @Transactional
+    public Optional<EmailChange> consumeEmailChange(String token) {
+        if (!Tokens.wellFormed(token)) {
+            return Optional.empty();
+        }
+        List<?> rows = entityManager.createNativeQuery("UPDATE one_time_token SET used_at = ?2 WHERE token_hash = ?1 "
+                        + "AND purpose = 'email_change' AND used_at IS NULL AND expires_at > ?2 "
+                        + "RETURNING user_id, new_email")
+                .setParameter(1, Tokens.hash(token))
+                .setParameter(2, now())
+                .getResultList();
+        return rows.stream().findFirst().map(row -> {
+            Object[] columns = (Object[]) row;
+            return new EmailChange(((Number) columns[0]).longValue(), (String) columns[1]);
+        });
     }
 
     /** True if the user has an open token of this purpose issued less than {@code age} ago. */

@@ -1,6 +1,8 @@
 {!
   Forms of the account template (SPEC §8.1 /account). auth.step: overview, reauth, 2fa-setup,
-  recovery-codes. Changes need a fresh confirmation (account.reauthFresh).
+  recovery-codes; email-confirm, email-done, email-invalid (link to confirm a new address, also
+  without being signed in, so auth.account is not set there). Changes need a fresh confirmation
+  (account.reauthFresh).
 !}
 <div class="nx-auth nx-account nx-auth-{auth.step}">
 {#switch auth.step}
@@ -19,10 +21,25 @@
 
   {#if !auth.account.reauthFresh}
   <section class="nx-account-section">
-    <p>Um Passwort oder Zwei-Faktor-Authentifizierung zu ändern, bestätige zuerst noch einmal dein Passwort.</p>
+    <p>Um E-Mail-Adresse, Passwort oder Zwei-Faktor-Authentifizierung zu ändern, bestätige zuerst noch einmal dein Passwort.</p>
     <p><a class="nx-button" href="/account/reauth?next=%2Faccount">Bestätigen und ändern</a></p>
   </section>
   {/if}
+
+  <section class="nx-account-section" aria-labelledby="account-email">
+    <h2 id="account-email">E-Mail-Adresse</h2>
+    <p>Die neue Adresse gilt erst, wenn du den Link bestätigst, den wir an sie schicken. Die bisherige Adresse erfährt von der Änderung.</p>
+    {#if auth.account.reauthFresh}
+    <form class="nx-form" method="post" action="/account/email">
+      <input type="hidden" name="csrf" value="{auth.csrf}">
+      <div class="nx-field">
+        <label for="email">Neue E-Mail-Adresse</label>
+        <input id="email" name="email" type="email" autocomplete="email" maxlength="254" required>
+      </div>
+      <button class="nx-button" type="submit">Bestätigungslink senden</button>
+    </form>
+    {/if}
+  </section>
 
   <section class="nx-account-section" aria-labelledby="account-password">
     <h2 id="account-password">Passwort</h2>
@@ -111,5 +128,23 @@
   <p class="nx-auth-links"><a href="/account">Abbrechen</a></p>
 {#case 'recovery-codes'}
   {#include partials/auth-recovery-codes /}
+{#case 'email-confirm'}
+  <h1>Neue E-Mail-Adresse bestätigen</h1>
+  <p>Ab jetzt gilt diese Adresse für dein Konto, auch für Links zum Zurücksetzen des Passworts.</p>
+  {#include partials/auth-messages /}
+  <form class="nx-form" method="post" action="/account/email/confirm">
+    <input type="hidden" name="csrf" value="{auth.csrf}">
+    <button class="nx-button" type="submit">Adresse bestätigen</button>
+  </form>
+{#case 'email-done'}
+  <h1>E-Mail-Adresse geändert</h1>
+  {#include partials/auth-messages /}
+  <p><a class="nx-button" href="/account">Zum Konto</a></p>
+{#case 'email-invalid'}
+  <h1>Link ungültig</h1>
+  {#if auth.error}{#include partials/auth-messages /}{#else}
+  <p>Dieser Link ist abgelaufen oder wurde schon verwendet. Die E-Mail-Adresse wurde nicht geändert.</p>
+  {/if}
+  <p class="nx-auth-links"><a href="/account">Zum Konto</a></p>
 {/switch}
 </div>

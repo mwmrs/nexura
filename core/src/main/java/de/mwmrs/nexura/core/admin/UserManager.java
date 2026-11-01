@@ -17,6 +17,7 @@ import de.mwmrs.nexura.core.editing.Slugs;
 import de.mwmrs.nexura.core.editing.StaleVersionException;
 import de.mwmrs.nexura.core.editing.Violation;
 import de.mwmrs.nexura.core.user.AppUser;
+import de.mwmrs.nexura.core.user.EmailAddresses;
 import de.mwmrs.nexura.core.user.UserGroup;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
@@ -44,9 +45,7 @@ import java.util.stream.Stream;
 public class UserManager {
 
     static final int MAX_DISPLAY_NAME = 100;
-    static final int MAX_EMAIL = 254;
     private static final Pattern USERNAME = Pattern.compile("^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$");
-    private static final Pattern EMAIL = Pattern.compile("^[^@\\s\\p{Cntrl}]+@[^@\\s\\p{Cntrl}]+$");
 
     private final EntityManager entityManager;
     private final AuthService auth;
@@ -382,7 +381,7 @@ public class UserManager {
     /** A plausible, unused address; {@code id} is the user to exclude, null for a new one. */
     private String email(String value, Long id, List<Violation> violations) {
         String email = value == null ? "" : value.strip();
-        if (email.length() > MAX_EMAIL || !EMAIL.matcher(email).matches()) {
+        if (!EmailAddresses.plausible(email)) {
             violations.add(new Violation("email", "must be an e-mail address"));
         } else if (entityManager.createQuery("select count(u) from AppUser u where lower(u.email) = lower(:email)"
                         + " and u.id <> :id", Long.class)

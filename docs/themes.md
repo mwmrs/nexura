@@ -124,7 +124,7 @@ Die Formulare selbst liegen als Partials in Nexura und lassen sich wie Widget-Pa
 | Partial | Template | Schritte (`auth.step`) |
 |---|---|---|
 | `auth-login` | `login` | `password`, `2fa`, `2fa-setup`, `recovery-codes`, `password-change` |
-| `auth-account` | `account` | `overview`, `reauth`, `2fa-setup`, `recovery-codes` |
+| `auth-account` | `account` | `overview`, `reauth`, `2fa-setup`, `recovery-codes`, `email-confirm`, `email-done`, `email-invalid` |
 | `auth-reset` | `password-reset` | `request`, `sent`, `new`, `invite`, `done`, `invalid` |
 
 Gemeinsame Teile: `auth-messages` (Fehler- und Erfolgsmeldung), `auth-new-password` (neues

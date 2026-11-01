@@ -9,11 +9,11 @@ import jakarta.enterprise.context.ApplicationScoped;
 import org.jboss.logging.Logger;
 
 /**
- * E-mails for invitations and password resets (SPEC §13.1). Plain text only: no HTML that could
- * carry injected markup. Links are built from {@code nexura.site.base-url}, never from the
- * request's {@code Host} header. Sending is asynchronous, so that the response time does not tell
- * whether an account exists; only the bootstrap invitation is sent synchronously, so that a failure
- * is noticed.
+ * E-mails for invitations, password resets (SPEC §13.1) and e-mail changes (§13.3). Plain text
+ * only: no HTML that could carry injected markup. Links are built from
+ * {@code nexura.site.base-url}, never from the request's {@code Host} header. Sending is
+ * asynchronous, so that the response time does not tell whether an account exists; only the
+ * bootstrap invitation is sent synchronously, so that a failure is noticed.
  */
 @ApplicationScoped
 public class AuthMails {
@@ -45,6 +45,37 @@ public class AuthMails {
                 "angemeldeten Sitzungen beendet.",
                 "",
                 "Wenn du das nicht warst, kannst du diese E-Mail ignorieren; dein Passwort bleibt unverändert.",
+                ""));
+    }
+
+    /** To the new address: the link that confirms it. */
+    public void emailChange(String to, String displayName, String token) {
+        String site = siteTitle();
+        send(to, "Neue E-Mail-Adresse bestätigen – " + site, String.join("\n",
+                "Hallo " + oneLine(displayName) + ",",
+                "",
+                "für dein Konto bei " + site + " soll künftig diese E-Mail-Adresse gelten. Mit diesem Link bestätigst",
+                "du sie:",
+                "",
+                link("/account/email/" + token),
+                "",
+                "Der Link ist 24 Stunden gültig und funktioniert nur einmal. Bis dahin bleibt die bisherige Adresse",
+                "gültig.",
+                "",
+                "Wenn du das nicht warst, kannst du diese E-Mail ignorieren; an deinem Konto ändert sich nichts.",
+                ""));
+    }
+
+    /** To the previous address after the change, so that the owner notices a change they did not make. */
+    public void emailChanged(String to, String displayName) {
+        String site = siteTitle();
+        send(to, "E-Mail-Adresse geändert – " + site, String.join("\n",
+                "Hallo " + oneLine(displayName) + ",",
+                "",
+                "die E-Mail-Adresse deines Kontos bei " + site + " wurde gerade geändert. Mails zum Konto, etwa zum",
+                "Zurücksetzen des Passworts, gehen ab jetzt an die neue Adresse.",
+                "",
+                "Wenn du das nicht warst, wende dich bitte sofort an die Administration der Website.",
                 ""));
     }
 

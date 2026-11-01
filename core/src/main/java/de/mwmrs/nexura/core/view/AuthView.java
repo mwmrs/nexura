@@ -10,7 +10,8 @@ import java.util.List;
  *
  * @param step          which form to show, e.g. {@code password}, {@code 2fa}, {@code 2fa-setup},
  *                      {@code recovery-codes}, {@code password-change}, {@code reauth} (login);
- *                      {@code overview} (account); {@code request}, {@code sent}, {@code new},
+ *                      {@code overview}, {@code email-confirm}, {@code email-done},
+ *                      {@code email-invalid} (account); {@code request}, {@code sent}, {@code new},
  *                      {@code invite}, {@code invalid} (password-reset)
  * @param csrf          value for the hidden field {@code csrf} of every form
  * @param error         error message for the user, or null
