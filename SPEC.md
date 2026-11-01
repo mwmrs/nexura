@@ -563,6 +563,7 @@ Beispiel-Plugin `reading-time`: berechnet die Lesezeit beim Speichern und stellt
 - Neue Session-ID nach Login und nach 2FA-Bestätigung.
 - Leerlauf-Timeout 30 Minuten, absolutes Timeout 12 Stunden (konfigurierbar).
 - Sensible Aktionen (Passwort, E-Mail, 2FA, Rollen, Berechtigungen, Benutzerverwaltung) erfordern eine erneute Bestätigung, wenn die letzte älter als 10 Minuten ist.
+  *Präzisiert in M3.5:* „Berechtigungen“ meint Rollen, Gruppen und die Benutzerverwaltung. Sichtbarkeit und ACL einzelner Inhalte ändern Admins und Eigentümer im Editor ohne erneute Bestätigung; jede Änderung steht im Auditlog.
 - Unter `/account` sieht man aktive Sitzungen und kann sie beenden („überall abmelden“).
 - CSRF-Schutz für alle verändernden Anfragen (zusätzlich zu `SameSite=Strict`).
 
@@ -604,7 +605,7 @@ Ausgeliefert unter `/admin`, nur für Rollen ab `contributor`. Oberfläche zunä
 **Bereiche:**
 - **Übersicht:** zuletzt bearbeitete Inhalte, Entwürfe, letzte Sicherheitsereignisse (Admin), dazu Kacheln aus Plugins (z. B. wartende Kommentare).
 - **Beiträge / Seiten:** Liste mit Filter (Status, Sichtbarkeit, Autor, Kategorie, Suche), Bulk-Aktionen.
-- **Editor:** Tiptap mit Blockmenü („/“-Befehle), schwebender Formatierungsleiste, Drag-Handles, Ausrichtung `content`/`wide`/`full`. Seitenleiste für Status, Veröffentlichungszeitpunkt, Slug, **Sichtbarkeit und Berechtigungen** (Benutzer/Gruppen mit Lesen/Schreiben/Löschen, Vererbung bei Seiten), Layout-Variante (vom aktiven Theme angeboten), Kategorien, Schlagwörter, Beitragsbild, Auszug, SEO-Felder, Kommentare an/aus. Autosave in `content_autosave`, Vorschau in neuem Tab. Hinweis bei Bearbeitungskonflikt (409).
+- **Editor:** Tiptap mit Blockmenü („/“-Befehle), schwebender Formatierungsleiste, Drag-Handles, Ausrichtung `content`/`wide`/`full`. Seitenleiste für Status, Veröffentlichungszeitpunkt, Slug, **Sichtbarkeit und Berechtigungen** (Benutzer/Gruppen mit Lesen/Schreiben/Löschen, Vererbung bei Seiten), Layout-Variante (vom aktiven Theme angeboten), Kategorien, Schlagwörter, Beitragsbild, Auszug, SEO-Felder, Kommentare an/aus. Autosave in `content_autosave`, Vorschau in neuem Tab. Hinweis bei Bearbeitungskonflikt (409). *Präzisiert in M3.5:* Bild und Galerie werden bis zur Mediathek (M4) nur angezeigt und beschriftet, eingefügt werden sie mit dem Auswahl-Dialog. Der `html`-Block ist für Nicht-Admins schreibgeschützt; einen Inhalt mit diesem Block speichern nur Admins. Importierte Inhalte (7.3) zeigt der Editor bis zum Importer (M7) ohne Text; ihre übrigen Angaben lassen sich ändern. Die Vorschau zeigt den eigenen Autosave-Stand (sonst den gespeicherten) und folgt in M3.6.
 - **Medien:** Rasteransicht, Upload per Drag & Drop, Alt-Text, Bildunterschrift, Sichtbarkeit, Verwendungsnachweis; Auswahl-Dialog für Editor und Beitragsbild.
 - **Kategorien / Schlagwörter**, **Menüs**, **Weiterleitungen**.
 - **Plugin-Seiten**, z. B. **Kommentare** (Moderation) aus dem Plugin `comments`.
