@@ -8,6 +8,8 @@ export interface Route {
   path: string;
   /** Lazy import, so each area becomes its own chunk (SPEC §15). */
   load: () => Promise<{ default: Component<any> }>;
+  /** Fixed props for the page, e.g. the content type of a shared list component. */
+  props?: Record<string, unknown>;
 }
 
 export interface Match {
@@ -49,6 +51,8 @@ function split(path: string): string[] {
 /** Client-side navigation with the History API; links inside the admin do not reload the page. */
 export class Router {
   pathname = $state(location.pathname);
+  /** The query string including `?`; list filters live here, so reload and back keep them. */
+  search = $state(location.search);
 
   constructor(readonly routes: Route[]) {}
 
@@ -56,16 +60,52 @@ export class Router {
     return match(this.routes, this.pathname);
   }
 
-  navigate(to: string): void {
+  get query(): URLSearchParams {
+    return new URLSearchParams(this.search);
+  }
+
+  /** `replace` overwrites the current history entry, e.g. while typing into a search field. */
+  navigate(to: string, { replace = false } = {}): void {
     if (to !== location.pathname + location.search) {
-      history.pushState(null, '', to);
+      if (replace) {
+        history.replaceState(null, '', to);
+      } else {
+        history.pushState(null, '', to);
+      }
     }
-    this.pathname = location.pathname;
+    this.sync();
+  }
+
+  /**
+   * The current page with changed query parameters; empty values are removed. A filter change
+   * starts again at the first page unless the patch sets `page` itself.
+   */
+  hrefWith(patch: Record<string, string | null | undefined>): string {
+    const query = this.query;
+    for (const [name, value] of Object.entries(patch)) {
+      if (value === null || value === undefined || value === '') {
+        query.delete(name);
+      } else {
+        query.set(name, value);
+      }
+    }
+    if (!('page' in patch)) {
+      query.delete('page');
+    }
+    const search = query.toString();
+    return this.pathname + (search ? '?' + search : '');
+  }
+
+  setQuery(
+    patch: Record<string, string | null | undefined>,
+    options: { replace?: boolean } = {},
+  ): void {
+    this.navigate(this.hrefWith(patch), options);
   }
 
   /** Listens to back/forward and intercepts clicks on admin links. Returns the cleanup. */
   start(): () => void {
-    const onPop = () => (this.pathname = location.pathname);
+    const onPop = () => this.sync();
     const onClick = (event: MouseEvent) => {
       const href = internalHref(event);
       if (href !== null) {
@@ -79,6 +119,11 @@ export class Router {
       removeEventListener('popstate', onPop);
       document.removeEventListener('click', onClick);
     };
+  }
+
+  private sync(): void {
+    this.pathname = location.pathname;
+    this.search = location.search;
   }
 }
 

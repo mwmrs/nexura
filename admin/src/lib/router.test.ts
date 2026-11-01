@@ -76,4 +76,29 @@ describe('Router', () => {
     dispatchEvent(new PopStateEvent('popstate'));
     expect(router.pathname).toBe('/admin/');
   });
+
+  it('keeps the query string and changes it', () => {
+    history.replaceState(null, '', '/admin/posts?status=draft&page=3');
+    const router = new Router(routes);
+    stop = router.start();
+    expect(router.query.get('status')).toBe('draft');
+
+    router.setQuery({ q: 'katze' });
+    expect(location.search).toBe('?status=draft&q=katze');
+    router.setQuery({ page: '2' });
+    expect(router.search).toBe('?status=draft&q=katze&page=2');
+    router.setQuery({ status: '', q: null, page: null });
+    expect(location.pathname + location.search).toBe('/admin/posts');
+    expect(router.search).toBe('');
+  });
+
+  it('replaces the history entry on request', () => {
+    history.replaceState(null, '', '/admin/posts');
+    const router = new Router(routes);
+    const length = history.length;
+    router.setQuery({ q: 'a' }, { replace: true });
+    router.setQuery({ q: 'ab' }, { replace: true });
+    expect(history.length).toBe(length);
+    expect(location.search).toBe('?q=ab');
+  });
 });
