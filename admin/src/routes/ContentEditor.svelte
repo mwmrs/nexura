@@ -47,6 +47,7 @@
   let pages = $state<PageSummary[]>([]);
   let aclOpen = $state(false);
   let message = $state('');
+  let previewFailed = $state(false);
 
   const form = $derived(draft.form);
   const detail = $derived(draft.detail);
@@ -125,6 +126,24 @@
       } else {
         message = t('common.saved');
       }
+    }
+  }
+
+  async function preview() {
+    previewFailed = false;
+    // Opened right away: browsers block windows opened after an await.
+    const tab = window.open('', '_blank');
+    if (tab) {
+      tab.opener = null;
+    }
+    const url = await draft.previewUrl();
+    if (url === null) {
+      tab?.close();
+      previewFailed = true;
+    } else if (tab) {
+      tab.location.href = url;
+    } else {
+      window.open(url, '_blank', 'noopener');
     }
   }
 
@@ -309,6 +328,15 @@
             class="rounded bg-primary px-4 py-1.5 text-white disabled:opacity-50"
             disabled={!draft.canSave}>{draft.saving ? t('editor.saving') : t('common.save')}</button
           >
+          {#if !isNew}
+            <button
+              type="button"
+              class="rounded border border-gray-300 px-4 py-1.5 hover:bg-gray-50 disabled:opacity-50"
+              aria-describedby="preview-hint"
+              disabled={!draft.canPreview}
+              onclick={preview}>{t('editor.preview')}</button
+            >
+          {/if}
           <span class="text-sm text-gray-600" aria-live="polite">
             {#if draft.autosaveFailed}
               {t('editor.autosaveFailed')}
@@ -319,6 +347,14 @@
             {/if}
           </span>
         </div>
+        {#if !isNew}
+          <p id="preview-hint" class="mt-2 text-xs text-gray-600">
+            {t(draft.offer ? 'editor.previewOffer' : 'editor.previewHint')}
+          </p>
+          {#if previewFailed}
+            <p role="alert" class="mt-1 text-sm text-red-700">{t('editor.previewFailed')}</p>
+          {/if}
+        {/if}
       </section>
 
       <section class="rounded border border-gray-200 bg-white p-4">

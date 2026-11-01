@@ -130,6 +130,12 @@ export const de = {
   'editor.autosaveFailed': 'Der Zwischenstand konnte nicht gesichert werden.',
   'editor.autosaveOffer':
     'Es gibt einen automatisch gesicherten Zwischenstand vom {time}, der vom gespeicherten Stand abweicht.',
+  'editor.preview': 'Vorschau',
+  'editor.previewHint':
+    'Die Vorschau öffnet sich in einem neuen Tab: Titel, Auszug und Text mit dem letzten Zwischenstand, alle übrigen Angaben wie gespeichert.',
+  'editor.previewOffer':
+    'Für die Vorschau den Zwischenstand bitte zuerst übernehmen oder verwerfen.',
+  'editor.previewFailed': 'Die Vorschau konnte nicht geöffnet werden.',
   'editor.restore': 'Zwischenstand übernehmen',
   'editor.discard': 'Verwerfen',
   'editor.conflict':

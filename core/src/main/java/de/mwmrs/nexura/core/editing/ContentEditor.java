@@ -7,6 +7,7 @@ import de.mwmrs.nexura.core.access.Role;
 import de.mwmrs.nexura.core.access.Viewer;
 import de.mwmrs.nexura.core.auth.Client;
 import de.mwmrs.nexura.core.auth.IpHasher;
+import de.mwmrs.nexura.core.auth.OneTimeTokens;
 import de.mwmrs.nexura.core.auth.SecurityEvents;
 import de.mwmrs.nexura.core.content.AccessControl;
 import de.mwmrs.nexura.core.content.AccessControl.Condition;
@@ -30,6 +31,7 @@ import jakarta.persistence.LockModeType;
 import jakarta.persistence.OptimisticLockException;
 import jakarta.transaction.Transactional;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -62,6 +64,7 @@ public class ContentEditor {
     static final int MAX_SEO_DESCRIPTION = 1000;
     static final int MAX_ACL_ENTRIES = 200;
     private static final int MAX_DEPTH = 64;
+    static final Duration PREVIEW_VALIDITY = Duration.ofMinutes(30);
     private static final Pattern LAYOUT = Pattern.compile("^[a-z0-9]+(-[a-z0-9]+)*$");
 
     private final EntityManager entityManager;
@@ -69,15 +72,17 @@ public class ContentEditor {
     private final UserService users;
     private final SecurityEvents events;
     private final IpHasher ipHasher;
+    private final OneTimeTokens tokens;
     private final Clock clock;
 
     ContentEditor(EntityManager entityManager, AccessControl accessControl, UserService users,
-            SecurityEvents events, IpHasher ipHasher, Clock clock) {
+            SecurityEvents events, IpHasher ipHasher, OneTimeTokens tokens, Clock clock) {
         this.entityManager = entityManager;
         this.accessControl = accessControl;
         this.users = users;
         this.events = events;
         this.ipHasher = ipHasher;
+        this.tokens = tokens;
         this.clock = clock;
     }
 
@@ -356,6 +361,20 @@ public class ContentEditor {
         discardAutosave(content.id, viewer.userId());
     }
 
+    // Preview
+
+    /**
+     * A short-lived link to {@code /preview/{token}} for the viewer (SPEC §8.1): it shows the
+     * viewer's autosave, otherwise the stored content, and works only in the viewer's own session.
+     */
+    @Transactional
+    public PreviewLink previewToken(Viewer viewer, long id) {
+        Content content = load(viewer, id);
+        requireWrite(viewer, content);
+        String token = tokens.issue(viewer.userId(), OneTimeTokens.Purpose.PREVIEW, content.id, PREVIEW_VALIDITY);
+        return new PreviewLink("/preview/" + token, now().plus(PREVIEW_VALIDITY));
+    }
+
     // Scheduling
 
     /** Publishes scheduled content whose time has come (SPEC §5.4); returns the number of items. */
@@ -435,7 +454,7 @@ public class ContentEditor {
         slug(content, input.slug(), violations);
     }
 
-    private static Content editableCopy(Content source) {
+    static Content editableCopy(Content source) {
         Content copy = new Content();
         copy.id = source.id;
         copy.type = source.type;

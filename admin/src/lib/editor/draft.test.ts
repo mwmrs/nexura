@@ -268,4 +268,34 @@ describe('ContentDraft', () => {
     expect(draft.readOnly).toBe(true);
     expect(draft.offer).toBeNull();
   });
+
+  it('previews only without an open autosave offer and with the right to edit', async () => {
+    let autosave: Response = Response.json({ title: 'Anders', updatedAt: '2026-10-02T08:00:00Z' });
+    let write = true;
+    stubApi((request, url) => {
+      if (url.pathname === '/api/v1/contents/7') {
+        return withTag(detail({ permissions: { write, delete: true, publish: true } }), 4);
+      }
+      if (url.pathname === '/api/v1/contents/7/autosave') {
+        return request.method === 'DELETE' ? new Response(null, { status: 204 }) : autosave;
+      }
+      if (url.pathname === '/api/v1/contents/7/preview-token') {
+        return Response.json({ url: '/preview/abc', expiresAt: '2026-10-02T08:30:00Z' });
+      }
+    });
+    const draft = new ContentDraft('post', false);
+    expect(draft.canPreview).toBe(false);
+    await draft.load(7);
+    expect(draft.offer).not.toBeNull();
+    expect(draft.canPreview).toBe(false);
+    expect(await draft.previewUrl()).toBeNull();
+    await draft.discard();
+    expect(draft.canPreview).toBe(true);
+    expect(await draft.previewUrl()).toBe('/preview/abc');
+
+    autosave = new Response(null, { status: 204 });
+    write = false;
+    await draft.load(7);
+    expect(draft.canPreview).toBe(false);
+  });
 });

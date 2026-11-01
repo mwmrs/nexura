@@ -35,8 +35,15 @@ function detail(overrides: object = {}) {
 }
 
 /** Answers the editor's side requests; `content` handles the content item itself. */
-function api(content: (request: Request) => Response | Promise<Response>) {
+function api(
+  content: (request: Request) => Response | Promise<Response>,
+  preview: () => Response = () =>
+    Response.json({ url: '/preview/abc', expiresAt: '2026-10-02T08:30:00Z' }),
+) {
   return stubApi((request, url) => {
+    if (url.pathname === '/api/v1/contents/7/preview-token') {
+      return preview();
+    }
     if (
       url.pathname === '/api/v1/contents/7' ||
       (url.pathname === '/api/v1/contents' && request.method === 'POST')
@@ -190,5 +197,53 @@ describe('ContentEditor', () => {
     await vi.waitFor(() => expect(router.pathname).toBe('/admin/posts/7'));
     const post = requests.find((r) => r.method === 'POST')!;
     expect(new URL(post.url).pathname).toBe('/api/v1/contents');
+  });
+
+  it('autosaves the latest text and then opens the preview in the new tab', async () => {
+    signIn('author');
+    const requests = api(() => Response.json(detail()));
+    const tab = { opener: {}, location: { href: '' }, close: vi.fn() };
+    const open = vi.fn(() => tab);
+    vi.stubGlobal('open', open);
+    show('/admin/posts/7', { id: '7' });
+
+    const title = await screen.findByLabelText('Titel');
+    await fireEvent.input(title, { target: { value: 'Noch nicht gesichert' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Vorschau' }));
+
+    await vi.waitFor(() => expect(tab.location.href).toBe('/preview/abc'));
+    // The tab opens on the click itself; the address follows once the token is there.
+    expect(open).toHaveBeenCalledOnce();
+    expect(tab.opener).toBeNull();
+    const writes = requests.filter((r) => r.method !== 'GET');
+    expect(writes.map((r) => `${r.method} ${new URL(r.url).pathname}`)).toEqual([
+      'PUT /api/v1/contents/7/autosave',
+      'POST /api/v1/contents/7/preview-token',
+    ]);
+    expect(await writes[0]!.json()).toMatchObject({ title: 'Noch nicht gesichert' });
+  });
+
+  it('closes the tab again if there is no preview', async () => {
+    signIn('author');
+    api(
+      () => Response.json(detail()),
+      () => problem(404),
+    );
+    const tab = { opener: {}, location: { href: '' }, close: vi.fn() };
+    vi.stubGlobal('open', vi.fn(() => tab));
+    show('/admin/posts/7', { id: '7' });
+
+    await fireEvent.click(await screen.findByRole('button', { name: 'Vorschau' }));
+    expect(await screen.findByText('Die Vorschau konnte nicht geöffnet werden.')).toBeInTheDocument();
+    expect(tab.close).toHaveBeenCalledOnce();
+    expect(tab.location.href).toBe('');
+  });
+
+  it('offers no preview before the first save', async () => {
+    signIn('author');
+    api(() => Response.json(detail()));
+    show('/admin/posts/new', {});
+    expect(screen.getByLabelText('Titel')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Vorschau' })).toBeNull();
   });
 });
