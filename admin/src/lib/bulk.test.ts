@@ -23,7 +23,7 @@ describe('runBulk', () => {
         if (n === 3) {
           throw new Error('offline');
         }
-        return { ok: true, data: null };
+        return { ok: true, data: null, response: new Response(null) };
       },
     );
     expect(order).toEqual([1, 2, 3]);

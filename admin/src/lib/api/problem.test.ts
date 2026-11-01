@@ -7,6 +7,7 @@ import {
   reauthUrl,
   REAUTH_REQUIRED,
   send,
+  versionOf,
 } from './problem';
 
 describe('problemOf', () => {
@@ -106,7 +107,16 @@ describe('send', () => {
   });
 
   it('passes data through', async () => {
-    const outcome = await send(Promise.resolve({ data: 1, response: new Response(null) }));
-    expect(outcome).toEqual({ ok: true, data: 1 });
+    const response = new Response(null);
+    const outcome = await send(Promise.resolve({ data: 1, response }));
+    expect(outcome).toEqual({ ok: true, data: 1, response });
+  });
+});
+
+describe('versionOf', () => {
+  it('reads the version from the ETag', () => {
+    expect(versionOf(new Response(null, { headers: { ETag: '"7"' } }))).toBe(7);
+    expect(versionOf(new Response(null, { headers: { ETag: 'W/"12"' } }))).toBe(12);
+    expect(versionOf(new Response(null))).toBeNull();
   });
 });

@@ -1,0 +1,194 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Router } from '../lib/router.svelte';
+import { page, problem, signIn, stubApi } from '../testing/api';
+import ContentEditor from './ContentEditor.svelte';
+
+const DOC = {
+  type: 'doc',
+  content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hallo Welt' }] }],
+};
+
+function detail(overrides: object = {}) {
+  return {
+    id: 7,
+    type: 'post',
+    status: 'draft',
+    visibility: 'public',
+    aclInherit: false,
+    title: 'Mein Beitrag',
+    slug: 'mein-beitrag',
+    body: DOC,
+    legacyBody: false,
+    authorId: 1,
+    authorName: 'Anna',
+    menuOrder: 0,
+    commentsEnabled: true,
+    seo: {},
+    createdAt: '2026-10-01T10:00:00Z',
+    updatedAt: '2026-10-01T10:00:00Z',
+    termIds: [],
+    version: 4,
+    permissions: { write: true, delete: true, publish: true, manageAccess: true },
+    ...overrides,
+  };
+}
+
+/** Answers the editor's side requests; `content` handles the content item itself. */
+function api(content: (request: Request) => Response | Promise<Response>) {
+  return stubApi((request, url) => {
+    if (
+      url.pathname === '/api/v1/contents/7' ||
+      (url.pathname === '/api/v1/contents' && request.method === 'POST')
+    ) {
+      return content(request);
+    }
+    if (url.pathname === '/api/v1/contents/7/autosave') {
+      return request.method === 'PUT'
+        ? Response.json({ title: 'x', updatedAt: '2026-10-02T08:00:00Z' })
+        : new Response(null, { status: 204 });
+    }
+    if (url.pathname === '/api/v1/themes/active') {
+      return Response.json({
+        name: 'default',
+        title: 'Default',
+        postLayouts: [{ name: 'wide-hero', label: 'Großes Titelbild' }],
+        pageLayouts: [],
+      });
+    }
+    if (url.pathname === '/api/v1/terms') {
+      return page([]);
+    }
+  });
+}
+
+function show(path: string, params: { id?: string }) {
+  history.replaceState(null, '', path);
+  const router = new Router([]);
+  render(ContentEditor, { router, params, type: 'post' });
+  return router;
+}
+
+describe('ContentEditor', () => {
+  // Unmount first: leaving the page autosaves (after the requests before it), which must
+  // still hit the stub.
+  afterEach(async () => {
+    cleanup();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    vi.unstubAllGlobals();
+  });
+
+  it('loads the content and saves it with its version', async () => {
+    signIn('editor');
+    const requests = api((request) =>
+      request.method === 'PUT'
+        ? Response.json(detail({ title: 'Neuer Titel', version: 5 }))
+        : Response.json(detail()),
+    );
+    const router = show('/admin/posts/7', { id: '7' });
+
+    const title = await screen.findByLabelText('Titel');
+    expect(title).toHaveValue('Mein Beitrag');
+    expect(await screen.findByText('Hallo Welt')).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Großes Titelbild' })).toBeInTheDocument();
+
+    await fireEvent.input(title, { target: { value: 'Neuer Titel' } });
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal('confirm', confirm);
+    expect(router.leaveGuard?.()).toBe(false);
+    expect(confirm).toHaveBeenCalledOnce();
+    await fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+
+    expect(await screen.findByText('Gespeichert.')).toBeInTheDocument();
+    const put = requests.find((r) => r.method === 'PUT')!;
+    expect(put.headers.get('If-Match')).toBe('"4"');
+    expect(await put.json()).toMatchObject({ title: 'Neuer Titel', body: DOC, status: 'draft' });
+  });
+
+  it('has no unsaved changes right after loading', async () => {
+    signIn('editor');
+    const requests = api(() => Response.json(detail()));
+    const router = show('/admin/posts/7', { id: '7' });
+
+    expect(await screen.findByText('Hallo Welt')).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal('confirm', confirm);
+    expect(screen.queryByText('Ungespeicherte Änderungen')).toBeNull();
+    expect(router.leaveGuard?.()).toBe(true);
+    expect(confirm).not.toHaveBeenCalled();
+    expect(requests.filter((r) => r.method !== 'GET')).toEqual([]);
+  });
+
+  it('shows a conflict and offers to reload', async () => {
+    signIn('editor');
+    api((request) => (request.method === 'PUT' ? problem(409) : Response.json(detail())));
+    show('/admin/posts/7', { id: '7' });
+
+    await fireEvent.input(await screen.findByLabelText('Titel'), { target: { value: 'Anders' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+
+    expect(await screen.findByText(/inzwischen an anderer Stelle geändert/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Neu laden' })).toBeInTheDocument();
+  });
+
+  it('shows field errors from the server', async () => {
+    signIn('editor');
+    api((request) =>
+      request.method === 'PUT'
+        ? problem(422, { errors: [{ field: 'slug', message: 'is already used' }] })
+        : Response.json(detail()),
+    );
+    show('/admin/posts/7', { id: '7' });
+
+    await fireEvent.input(await screen.findByLabelText('Slug'), { target: { value: 'belegt' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+
+    expect(await screen.findByText('Slug ist bereits vergeben.')).toBeInTheDocument();
+  });
+
+  it('keeps an html block read-only for editors', async () => {
+    signIn('editor');
+    api(() =>
+      Response.json(
+        detail({ body: { type: 'doc', content: [{ type: 'html', attrs: { html: '<b>x</b>' } }] } }),
+      ),
+    );
+    show('/admin/posts/7', { id: '7' });
+
+    expect(await screen.findByText(/enthält einen HTML-Block/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Block einfügen' })).toBeNull();
+  });
+
+  it('hides access settings from those who may not change them', async () => {
+    signIn('author');
+    api(() =>
+      Response.json(
+        detail({
+          permissions: { write: true, delete: true, publish: true, manageAccess: false },
+        }),
+      ),
+    );
+    show('/admin/posts/7', { id: '7' });
+
+    expect(await screen.findByLabelText('Sichtbarkeit')).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Berechtigungen bearbeiten …' })).toBeNull();
+  });
+
+  it('creates new content and opens it', async () => {
+    signIn('contributor');
+    const requests = api(() => Response.json(detail()));
+    const router = show('/admin/posts/new', {});
+
+    expect(screen.getByRole('heading', { name: 'Neuer Beitrag' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Veröffentlicht' })).toBeDisabled();
+    expect(screen.queryByLabelText('Veröffentlichungszeitpunkt')).toBeNull();
+    await fireEvent.input(screen.getByLabelText('Titel'), { target: { value: 'Entwurf' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+
+    await vi.waitFor(() => expect(router.pathname).toBe('/admin/posts/7'));
+    const post = requests.find((r) => r.method === 'POST')!;
+    expect(new URL(post.url).pathname).toBe('/api/v1/contents');
+  });
+});

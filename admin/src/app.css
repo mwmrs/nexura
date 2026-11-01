@@ -10,3 +10,161 @@
 body {
   @apply bg-gray-50 text-text;
 }
+
+/*
+ * Editor (RichText). Tiptap runs with injectCSS: false, so ProseMirror's required rules are here,
+ * next to a simple text style. Classes nx-ed-* come from the node renderers in lib/editor/schema.ts.
+ */
+.nx-editor-content {
+  position: relative;
+  min-height: 16rem;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  font-variant-ligatures: none;
+  outline: none;
+
+  & [contenteditable='false'] {
+    white-space: normal;
+  }
+  & > * + * {
+    margin-top: 0.75rem;
+  }
+  & h2 {
+    @apply text-2xl font-semibold;
+  }
+  & h3 {
+    @apply text-xl font-semibold;
+  }
+  & h4,
+  & h5,
+  & h6 {
+    @apply text-lg font-semibold;
+  }
+  & ul {
+    @apply list-disc pl-6;
+  }
+  & ol {
+    @apply list-decimal pl-6;
+  }
+  & blockquote {
+    @apply border-l-4 border-gray-300 pl-4 text-gray-700 italic;
+  }
+  & pre {
+    @apply overflow-x-auto rounded bg-gray-900 p-3 font-mono text-sm text-gray-100;
+  }
+  & code {
+    @apply rounded bg-gray-100 px-1 font-mono text-sm;
+  }
+  & pre code {
+    @apply bg-transparent p-0;
+  }
+  & a {
+    @apply text-primary underline;
+  }
+  & mark {
+    @apply bg-yellow-200;
+  }
+  & hr {
+    @apply my-4 border-gray-300;
+  }
+  & table {
+    @apply w-full border-collapse;
+  }
+  & td,
+  & th {
+    @apply relative border border-gray-300 px-2 py-1 align-top;
+  }
+  & th {
+    @apply bg-gray-50 text-left font-semibold;
+  }
+  & .tableWrapper {
+    @apply overflow-x-auto;
+  }
+  & .selectedCell::after {
+    @apply pointer-events-none absolute inset-0 bg-blue-100/50;
+    content: '';
+  }
+  & .nx-ed-atom {
+    @apply rounded border border-dashed border-gray-400 bg-gray-50 px-3 py-4 text-center text-gray-700;
+  }
+  & .nx-ed-html {
+    @apply text-left font-mono text-sm whitespace-pre-wrap;
+  }
+  & .nx-ed-button {
+    @apply inline-block bg-primary text-white;
+  }
+  & .nx-ed-callout {
+    @apply rounded border-l-4 px-4 py-2;
+  }
+  & .nx-ed-callout-info {
+    @apply border-blue-400 bg-blue-50;
+  }
+  & .nx-ed-callout-warning {
+    @apply border-amber-400 bg-amber-50;
+  }
+  & .nx-ed-callout-success {
+    @apply border-green-500 bg-green-50;
+  }
+  & .nx-ed-columns {
+    @apply grid gap-4;
+  }
+  & .nx-ed-columns-2 {
+    @apply md:grid-cols-2;
+  }
+  & .nx-ed-columns-3 {
+    @apply md:grid-cols-3;
+  }
+  & .nx-ed-column {
+    @apply rounded border border-dotted border-gray-300 p-2;
+  }
+  & [data-align='wide'] {
+    @apply outline outline-1 outline-offset-4 outline-blue-200;
+  }
+  & [data-align='full'] {
+    @apply outline outline-2 outline-offset-4 outline-blue-300;
+  }
+  & .ProseMirror-selectednode {
+    @apply outline-2 outline-primary;
+  }
+  & p.is-empty:first-child::before {
+    content: attr(data-placeholder);
+  }
+}
+
+.ProseMirror-hideselection *::selection {
+  background: transparent;
+}
+
+.ProseMirror-gapcursor {
+  display: none;
+  pointer-events: none;
+  position: absolute;
+
+  &::after {
+    content: '';
+    display: block;
+    position: absolute;
+    top: -2px;
+    width: 20px;
+    border-top: 1px solid black;
+    animation: ProseMirror-cursor-blink 1.1s steps(2, start) infinite;
+  }
+}
+
+@keyframes ProseMirror-cursor-blink {
+  to {
+    visibility: hidden;
+  }
+}
+
+.ProseMirror-focused .ProseMirror-gapcursor {
+  display: block;
+}
+
+.nx-ed-handle {
+  @apply absolute left-2 flex h-6 w-6 cursor-grab items-center justify-center rounded text-gray-500 select-none hover:bg-gray-100;
+
+  &[hidden] {
+    display: none;
+  }
+}

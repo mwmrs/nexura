@@ -40,6 +40,30 @@
         "type" : "string",
         "enum" : [ "read", "write", "delete" ]
       },
+      "ActiveTheme" : {
+        "type" : "object",
+        "required" : [ "name", "title", "postLayouts", "pageLayouts" ],
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "postLayouts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Layout"
+            }
+          },
+          "pageLayouts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Layout"
+            }
+          }
+        }
+      },
       "Autosave" : {
         "type" : "object",
         "required" : [ "title", "updatedAt" ],
@@ -439,6 +463,18 @@
       "JsonObject" : {
         "type" : "object",
         "additionalProperties" : true
+      },
+      "Layout" : {
+        "type" : "object",
+        "required" : [ "name", "label" ],
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          }
+        }
       },
       "Me" : {
         "type" : "object",
@@ -1770,6 +1806,33 @@
         "tags" : [ "Term Api" ],
         "security" : [ {
           "SecurityScheme" : [ "admin", "editor" ]
+        } ]
+      }
+    },
+    "/api/v1/themes/active" : {
+      "get" : {
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ActiveTheme"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "summary" : "Active",
+        "tags" : [ "Theme Api" ],
+        "security" : [ {
+          "SecurityScheme" : [ "admin", "editor", "author", "contributor" ]
         } ]
       }
     },

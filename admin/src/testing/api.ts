@@ -2,7 +2,10 @@ import { vi } from 'vitest';
 import { setCsrfToken } from '../lib/api/client';
 import { session, type Me } from '../lib/session.svelte';
 
-export type Handler = (request: Request, url: URL) => Response | Promise<Response> | undefined;
+export type Handler = (
+  request: Request,
+  url: URL,
+) => Response | undefined | Promise<Response | undefined>;
 
 /** Stubs fetch for the API client; unhandled requests answer 404. Returns the recorded requests. */
 export function stubApi(handler: Handler): Request[] {

@@ -16,7 +16,7 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 
 | Kapitel | Ziel | Status | Meilenstein |
 |---|---|---|---|
-| V1 Encoding and Sanitization | L2 | 🟡 | M1 (Renderer, Sanitizer ✅), M3 (Editor), M7 (Import) |
+| V1 Encoding and Sanitization | L2 | 🟡 | M1 (Renderer, Sanitizer ✅), M3 (Editor ✅), M7 (Import) |
 | V2 Validation and Business Logic | L2 | 🟡 | M1 (Dokument- und Einstellungs-Schema), M3 (Inhalte-API ✅, Taxonomien, Benutzer, Gruppen ✅, weitere Ressourcen) |
 | V3 Web Frontend Security | L2 | 🟡 | M0, M1 (öffentliche Seite), M5, M6 (Kommentar-Plugin) |
 | V4 API and Web Service | L2 | 🟡 | M0, M3 |
@@ -247,6 +247,7 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 | Löschen von Benutzern und Gruppen entfernt ihre ACL-Einträge (kein Fremdschlüssel auf `principal_id`); Inhalte gelöschter Benutzer gehen an einen aktiven Nachfolger ab `contributor` (M3.3) | `Acls.removePrincipal`, `UserManager.delete`, `GroupManager.delete` | `UserApiTest.deletingReassignsContentAndRemovesAclEntries`, `GroupApiTest.deletingAGroupRemovesItsAclEntries` |
 | Taxonomien verwalten nur Admins und Editoren, lesen alle ab `contributor`; Beitragszähler nur aus lesbaren Live-Beiträgen (M3.3) | [TermManager](../core/src/main/java/de/mwmrs/nexura/core/admin/TermManager.java) | `TermApiTest.editorsManageTermsOthersOnlyRead`, `TermApiTest.countsOnlyIncludeReadableLivePosts` |
 | Suche nach Benutzern und Gruppen für den Berechtigungsdialog ab `contributor` nur mit Anzeige- und Gruppennamen, ohne Benutzernamen, E-Mail-Adressen und deaktivierte Konten (M3.3) | [PrincipalDirectory](../core/src/main/java/de/mwmrs/nexura/core/admin/PrincipalDirectory.java) | `GroupApiTest.principalsRevealOnlyNames` |
+| Layout-Varianten des aktiven Themes für den Editor ab `contributor`, nur Name, Titel und Layouts (M3.5) | [ThemeApi](../app/src/main/java/de/mwmrs/nexura/app/api/ThemeApi.java) | `ThemeApiTest.staffSeesTheLayoutsOfTheActiveTheme` |
 
 ### V7 Session Management
 
@@ -269,6 +270,8 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 | Admin unter der strikten CSP ohne Nonce: Svelte-Komponenten-CSS als Datei, Bits UI positioniert über CSSOM, keine `style`-Attribute, kein `{@html}`, keine `data:`-Assets | [vite.config.ts](../admin/vite.config.ts), Komponenten in `admin/src` | [csp.test.ts](../admin/src/csp.test.ts), `AdminDeliveryTest`; einmalig manuell: Produktions-Build in Chromium ohne CSP-Verstöße |
 | Admin ohne eigenes Login: Anmeldung, zweiter Faktor und Re-Auth über die serverseitigen Seiten (`?next=/admin/…`); Mitglieder sehen nur „Kein Zugang“, Daten liefert erst die rollengeprüfte API | `admin/src/App.svelte`, `admin/src/lib/api/client.ts` | `App.test.ts`, `AuthApiTest.meNeedsACompleteSession` |
 | Admin-Listen und Verwaltung blenden Aktionen nur nach Rolle und den `permissions` der API aus; geprüft wird jede Anfrage im Backend. Schreibende Aufrufe senden die Version als `If-Match`, Bulk-Aktionen laufen als Einzelanfragen mit eigener Version. Fehlt die Re-Auth, leitet das Admin zu `/account/reauth?next=/admin/…` (Ziel über `SafeRedirect`); Filter stehen in der Adresse, die Aktion wird danach wiederholt (M3.4) | `admin/src/lib/api/problem.ts`, `admin/src/lib/bulk.ts`, `admin/src/routes/` | `problem.test.ts`, `bulk.test.ts`, `ContentList.test.ts`, `Users.test.ts`, `Groups.test.ts` |
+| Editor: Tiptap ohne eigenes CSS (`injectCSS: false`); keine Knoten-Ausgabe mit `style`-Attributen (Tabellen-`renderHTML` überschrieben, Spaltenbreiten im Editor über CSSOM); Formatierungsleiste und Ziehgriff positionieren über CSSOM. Einfügen von HTML übernimmt nur Knoten und Attribute, die `DocumentSchema` kennt; Links nur mit `http`, `https`, `mailto` oder relativ (wie `UrlPolicy`). Der `html`-Block wird im Editor als Quelltext angezeigt, nie als Markup (M3.5) | [admin/src/lib/editor/](../admin/src/lib/editor/) | `schema.test.ts` (Round-Trip mit `all-blocks.json`, Attribut-Allowlist, Einfügen fremder Attribute, `javascript:`-Links, keine `style`-Attribute); manuell: Produktions-Build unter der echten CSP in Chromium (Formatieren, Links, „/“-Menü, Ziehen, Block-Einstellungen, ACL-Dialog, Speichern) ohne CSP-Verstöße |
+| Editor: Speichern sendet immer alle Felder mit `If-Match`; ACL-Änderungen übernehmen die neue Version aus dem `ETag`. Bei 409 wird der eigene Stand als Autosave gesichert und ein Hinweis mit „Neu laden“ gezeigt; ein laufender Autosave wird vor dem Speichern abgewartet, damit er den verworfenen Stand nicht zurückbringt. Sichtbarkeit, Elternseite, Vererbung und ACL nur bei `permissions.manageAccess`, Veröffentlichen nur bei `permissions.publish`; das Backend prüft jede Anfrage (M3.5) | [draft.svelte.ts](../admin/src/lib/editor/draft.svelte.ts), [ContentEditor.svelte](../admin/src/routes/ContentEditor.svelte) | `draft.test.ts`, `ContentEditor.test.ts` |
 | Ausnahme nur im Dev-Modus: `/admin/*` erlaubt `style-src 'unsafe-inline'`, weil der Vite-Dev-Server CSS für Hot Reload einfügt. Hängt am `LaunchMode`, ist nicht konfigurierbar und erreicht so weder Tests noch Produktion | `SecurityHeadersFilter.DEV_ADMIN_CONTENT_SECURITY_POLICY` | `SecurityHeadersTest` (`/admin/` mit strikter CSP) |
 
 ### V4 API and Web Service
@@ -330,10 +333,12 @@ In M0 brechen nur FAIL-Regeln den Build (`-I`); ab M8 sollen auch Befunde der St
 
 ## Offene Punkte aus M3
 
-- **`html`-Block und Editoren:** Das Dokument wird mit der Rolle der speichernden Person geprüft. Ein Editor kann deshalb einen Inhalt mit `html`-Block (von einem Admin eingefügt) nicht speichern (422). Das ist gewollt; das Admin muss den Block für Nicht-Admins schreibgeschützt anzeigen (M3.5).
+- ~~**`html`-Block und Editoren**~~: umgesetzt in M3.5. Das Dokument wird weiterhin mit der Rolle der speichernden Person geprüft (422 für Nicht-Admins). Der Editor erkennt den Block vorher: Text schreibgeschützt, Speichern und Autosave gesperrt, mit Hinweis.
 - **Contributor und Papierkorb:** Contributor können eigene Entwürfe in den Papierkorb legen, sehen sie danach aber nicht mehr und können sie nicht wiederherstellen (ihr Schreibrecht endet außerhalb von `draft`/`pending`).
-- **Autosave:** Zwischenstände werden wie gespeicherte Dokumente gegen das Schema geprüft und nirgends gerendert. Die Vorschau (M3.5) muss sie ebenfalls nur über den Renderer ausgeben.
+- **Autosave:** Zwischenstände werden wie gespeicherte Dokumente gegen das Schema geprüft und nirgends gerendert. Die Vorschau (M3.6) muss sie ebenfalls nur über den Renderer ausgeben.
 - **Gleichzeitiges Anlegen mit gleichem Slug:** Die Eindeutigkeit wird vorab geprüft; ein Wettlauf zweier Anfragen endet am Unique-Index mit 500 statt 422. Gilt ebenso für Slugs von Termen, Benutzernamen, E-Mail-Adressen und Gruppennamen (M3.3).
-- **Re-Auth für Inhalts-ACL:** §13.3 nennt „Berechtigungen“ unter den Aktionen mit Re-Authentifizierung. Benutzer- und Gruppenverwaltung verlangen sie (M3.3), das Ersetzen der ACL eines Inhalts (`PUT /api/v1/contents/{id}/acl`) und Änderungen der Sichtbarkeit noch nicht. Zu entscheiden, ob das für Eigentümer im Editor-Alltag gelten soll.
+- ~~**Re-Auth für Inhalts-ACL**~~: entschieden in M3.5 (SPEC §13.3). Sichtbarkeit und ACL einzelner Inhalte ändern Admins und Eigentümer ohne erneute Bestätigung; Änderungen stehen im Auditlog (`content_access_changed`, `content_acl_changed`). Re-Auth bleibt für Rollen, Benutzer und Gruppen.
+- **Elternseite im Editor:** Die Auswahl zeigt die ersten 100 lesbaren Seiten nach Titel; bei mehr Seiten fehlt eine Suche (eine gewählte Elternseite außerhalb der Liste bleibt erhalten).
+- **Importierte Inhalte:** Der Editor zeigt `body_legacy_html` noch nicht und schickt dann keinen `body`; das importierte HTML bleibt unverändert. Übersetzung in Tiptap und Leeren beim Speichern (SPEC §7.3) folgen mit dem Importer (M7).
 - **E-Mail-Änderung durch Admins:** Die alte Adresse wird nicht benachrichtigt; offene Einladungs- und Reset-Links verfallen, eine neue Einladung muss der Admin erneut senden.
 - **Gelöschte Terme:** Das Löschen erhöht die Version betroffener Inhalte nicht. Wer einen Inhalt mit dem alten Stand speichert, bekommt 422 (unbekannter Term) statt 409.

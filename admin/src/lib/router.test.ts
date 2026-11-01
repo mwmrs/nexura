@@ -101,4 +101,22 @@ describe('Router', () => {
     expect(history.length).toBe(length);
     expect(location.search).toBe('?q=ab');
   });
+
+  it('asks the leave guard before leaving the page, not for query changes', () => {
+    history.replaceState(null, '', '/admin/posts/7');
+    const router = new Router(routes);
+    stop = router.start();
+    let allow = false;
+    router.leaveGuard = () => allow;
+
+    expect(click('/admin/posts').defaultPrevented).toBe(true);
+    expect(location.pathname).toBe('/admin/posts/7');
+    router.setQuery({ tab: 'seo' });
+    expect(location.search).toBe('?tab=seo');
+    router.navigate('/admin/posts/8', { force: true });
+    expect(location.pathname).toBe('/admin/posts/8');
+    allow = true;
+    click('/admin/posts');
+    expect(location.pathname).toBe('/admin/posts');
+  });
 });
