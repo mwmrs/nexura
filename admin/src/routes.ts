@@ -2,11 +2,17 @@ import type { Route } from './lib/router.svelte';
 
 const contents = () => import('./routes/ContentList.svelte');
 const terms = () => import('./routes/TermList.svelte');
+const editor = () => import('./routes/ContentEditor.svelte');
 
 export const routes: Route[] = [
   { path: '/', load: () => import('./routes/Overview.svelte') },
   { path: '/posts', load: contents, props: { type: 'post' } },
+  // "new" before ":id", which would take it otherwise.
+  { path: '/posts/new', load: editor, props: { type: 'post' } },
+  { path: '/posts/:id', load: editor, props: { type: 'post' } },
   { path: '/pages', load: contents, props: { type: 'page' } },
+  { path: '/pages/new', load: editor, props: { type: 'page' } },
+  { path: '/pages/:id', load: editor, props: { type: 'page' } },
   { path: '/categories', load: terms, props: { taxonomy: 'category' } },
   { path: '/tags', load: terms, props: { taxonomy: 'tag' } },
   { path: '/users', load: () => import('./routes/UserList.svelte') },

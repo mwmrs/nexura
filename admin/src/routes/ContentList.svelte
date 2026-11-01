@@ -9,7 +9,7 @@
   import type { MessageKey } from '../lib/i18n/de';
   import PrincipalPicker from '../lib/PrincipalPicker.svelte';
   import { Resource } from '../lib/resource.svelte';
-  import type { Router } from '../lib/router.svelte';
+  import { BASE, type Router } from '../lib/router.svelte';
   import { session } from '../lib/session.svelte';
   import Alert from '../lib/ui/Alert.svelte';
   import ConfirmDialog from '../lib/ui/ConfirmDialog.svelte';
@@ -55,6 +55,7 @@
   let pending = $state<{ action: Action; items: Summary[] } | null>(null);
   let confirmOpen = $state(false);
 
+  const base = $derived(BASE + (type === 'post' ? '/posts' : '/pages'));
   const items = $derived(list.value?.items ?? []);
   const chosen = $derived(items.filter((item) => selected.includes(item.id)));
   const isAdmin = $derived(session.me?.role === 'admin');
@@ -215,9 +216,14 @@
   </th>
 {/snippet}
 
-<h1 class="mb-4 text-2xl font-semibold">
-  {t(type === 'post' ? 'content.posts' : 'content.pages')}
-</h1>
+<div class="mb-4 flex flex-wrap items-center gap-3">
+  <h1 class="text-2xl font-semibold">
+    {t(type === 'post' ? 'content.posts' : 'content.pages')}
+  </h1>
+  <a href="{base}/new" class="rounded bg-primary px-3 py-1.5 text-white"
+    >{t(type === 'post' ? 'content.newPost' : 'content.newPage')}</a
+  >
+</div>
 
 <div class="mb-4 flex flex-wrap items-center gap-3">
   <SearchField value={filter.q} onsearch={(q) => router.setQuery({ q }, { replace: true })} />
@@ -340,7 +346,9 @@
                 onchange={(event) => toggle(item.id, event.currentTarget.checked)}
               />
             </td>
-            <td class="px-3 py-2 font-medium">{title(item)}</td>
+            <td class="px-3 py-2 font-medium">
+              <a href="{base}/{item.id}" class="text-primary hover:underline">{title(item)}</a>
+            </td>
             <td class="px-3 py-2">{t(`status.${item.status}`)}</td>
             <td class="px-3 py-2">{t(`visibility.${item.visibility}`)}</td>
             <td class="px-3 py-2">

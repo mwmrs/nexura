@@ -10,6 +10,8 @@ export default defineConfig(({ mode }) => ({
   build: {
     outDir: 'dist',
     assetsInlineLimit: 0,
+    // The editor chunk (Tiptap, ProseMirror) is large but only loaded on the editor page.
+    chunkSizeWarningLimit: 600,
   },
   server: {
     port: 5173,

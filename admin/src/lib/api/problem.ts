@@ -16,7 +16,8 @@ export interface Problem {
   errors: FieldError[];
 }
 
-export type Outcome<T> = { ok: true; data: T } | { ok: false; problem: Problem };
+export type Outcome<T> =
+  { ok: true; data: T; response: Response } | { ok: false; problem: Problem };
 
 /** Reads the problem from a failed response; openapi-fetch hands over the parsed body as `error`. */
 export function problemOf(response: Response, error: unknown): Problem {
@@ -40,6 +41,12 @@ export function ifMatch(version: number): string {
   return `"${version}"`;
 }
 
+/** The version from an `ETag` header (ApiParams), e.g. after an ACL change; null without one. */
+export function versionOf(response: Response): number | null {
+  const match = /^(?:W\/)?"(\d+)"$/.exec(response.headers.get('ETag') ?? '');
+  return match ? Number(match[1]) : null;
+}
+
 /** The re-authentication page that leads back to {@code path} afterwards. */
 export function reauthUrl(path: string): string {
   return '/account/reauth?next=' + encodeURIComponent(path);
@@ -54,7 +61,7 @@ export async function send<T>(
 ): Promise<Outcome<T>> {
   const { data, error, response } = await call;
   if (response.ok) {
-    return { ok: true, data: data as T };
+    return { ok: true, data: data as T, response };
   }
   const problem = problemOf(response, error);
   if (problem.type === REAUTH_REQUIRED) {

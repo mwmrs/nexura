@@ -54,6 +54,12 @@ export class Router {
   /** The query string including `?`; list filters live here, so reload and back keep them. */
   search = $state(location.search);
 
+  /**
+   * Asked before a link or {@link navigate} leaves the current page, e.g. by the editor with
+   * unsaved changes; false stays. Back and forward cannot be stopped (autosave covers them).
+   */
+  leaveGuard: (() => boolean) | null = null;
+
   constructor(readonly routes: Route[]) {}
 
   get current(): Match | null {
@@ -64,8 +70,15 @@ export class Router {
     return new URLSearchParams(this.search);
   }
 
-  /** `replace` overwrites the current history entry, e.g. while typing into a search field. */
-  navigate(to: string, { replace = false } = {}): void {
+  /**
+   * `replace` overwrites the current history entry, e.g. while typing into a search field;
+   * `force` skips the {@link leaveGuard}.
+   */
+  navigate(to: string, { replace = false, force = false } = {}): void {
+    const leaving = new URL(to, location.href).pathname !== this.pathname;
+    if (leaving && !force && this.leaveGuard !== null && !this.leaveGuard()) {
+      return;
+    }
     if (to !== location.pathname + location.search) {
       if (replace) {
         history.replaceState(null, '', to);
