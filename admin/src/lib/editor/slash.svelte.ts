@@ -1,7 +1,7 @@
 import { Extension, type Editor, type Range } from '@tiptap/core';
 import { PluginKey } from '@tiptap/pm/state';
 import Suggestion from '@tiptap/suggestion';
-import { blocksFor, type BlockCommand } from './blocks';
+import { blocksFor, type BlockCommand, type BlockHost } from './blocks';
 
 /** What the "/" menu shows; SlashMenu renders it. */
 export class SlashState {
@@ -60,7 +60,7 @@ export class SlashState {
 }
 
 /** "/" at the start of a word opens the block menu (SPEC §15). */
-export function slashCommands(state: SlashState, admin: boolean) {
+export function slashCommands(state: SlashState, admin: boolean, host: BlockHost) {
   return Extension.create({
     name: 'slashCommands',
     addProseMirrorPlugins() {
@@ -83,7 +83,7 @@ export function slashCommands(state: SlashState, admin: boolean) {
             props: BlockCommand;
           }) => {
             editor.chain().focus().deleteRange(range).run();
-            props.run(editor);
+            props.run(editor, host);
           },
           render: () => ({
             onStart: (props) => state.update(props),

@@ -1,7 +1,9 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Router } from '../lib/router.svelte';
+import { forgetMedia } from '../lib/media/media';
 import { page, problem, signIn, stubApi } from '../testing/api';
+import { ID, medium } from '../testing/media';
 import ContentEditor from './ContentEditor.svelte';
 
 const DOC = {
@@ -66,6 +68,12 @@ function api(
     if (url.pathname === '/api/v1/terms') {
       return page([]);
     }
+    if (url.pathname === '/api/v1/media') {
+      return page([medium()]);
+    }
+    if (url.pathname === `/api/v1/media/${ID}`) {
+      return Response.json(medium());
+    }
   });
 }
 
@@ -83,6 +91,47 @@ describe('ContentEditor', () => {
     cleanup();
     await new Promise((resolve) => setTimeout(resolve, 0));
     vi.unstubAllGlobals();
+    forgetMedia();
+  });
+
+  it('picks the featured image and saves it', async () => {
+    signIn('editor');
+    const requests = api((request) =>
+      request.method === 'PUT'
+        ? Response.json(detail({ featuredMediaId: ID, version: 5 }))
+        : Response.json(detail()),
+    );
+    show('/admin/posts/7', { id: '7' });
+
+    const section = await screen.findByRole('region', { name: 'Beitragsbild' });
+    expect(within(section).getByText('Kein Beitragsbild.')).toBeInTheDocument();
+    await fireEvent.click(within(section).getByRole('button', { name: 'Auswählen …' }));
+    const dialog = await screen.findByRole('dialog');
+    // Public content: uploads are public too.
+    expect(within(dialog).getByLabelText('Sichtbarkeit neuer Dateien')).toHaveValue('public');
+    await fireEvent.click(await within(dialog).findByRole('button', { name: /strand\.jpg/ }));
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Übernehmen' }));
+
+    expect(await within(section).findByRole('img', { name: 'Ein Strand' })).toHaveAttribute(
+      'src',
+      `/media/${ID}/w320.webp`,
+    );
+    await fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(await screen.findByText('Gespeichert.')).toBeInTheDocument();
+    const put = requests.find((r) => r.method === 'PUT')!;
+    expect(await put.json()).toMatchObject({ featuredMediaId: ID });
+  });
+
+  it('proposes protected uploads for content that is not public', async () => {
+    signIn('editor');
+    api(() => Response.json(detail({ visibility: 'members', featuredMediaId: ID })));
+    show('/admin/posts/7', { id: '7' });
+
+    const section = await screen.findByRole('region', { name: 'Beitragsbild' });
+    await within(section).findByRole('img', { name: 'Ein Strand' });
+    await fireEvent.click(within(section).getByRole('button', { name: 'Ändern …' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByLabelText('Sichtbarkeit neuer Dateien')).toHaveValue('protected');
   });
 
   it('loads the content and saves it with its version', async () => {
@@ -230,11 +279,16 @@ describe('ContentEditor', () => {
       () => problem(404),
     );
     const tab = { opener: {}, location: { href: '' }, close: vi.fn() };
-    vi.stubGlobal('open', vi.fn(() => tab));
+    vi.stubGlobal(
+      'open',
+      vi.fn(() => tab),
+    );
     show('/admin/posts/7', { id: '7' });
 
     await fireEvent.click(await screen.findByRole('button', { name: 'Vorschau' }));
-    expect(await screen.findByText('Die Vorschau konnte nicht geöffnet werden.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Die Vorschau konnte nicht geöffnet werden.'),
+    ).toBeInTheDocument();
     expect(tab.close).toHaveBeenCalledOnce();
     expect(tab.location.href).toBe('');
   });

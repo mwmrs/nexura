@@ -54,9 +54,26 @@ public class MediaImages {
                 .collect(Collectors.toMap(m -> m.id, this::view));
     }
 
+    /** Where the stored file is delivered (SPEC §11). */
+    public static String originalUrl(Media media) {
+        return base(media) + "original." + media.format.extension();
+    }
+
+    /** The narrowest variant for previews in the admin, the original if none is narrower; none for PDFs. */
+    public String thumbnailUrl(Media media) {
+        if (!media.format.isImage()) {
+            return null;
+        }
+        return !widths.isEmpty() && widths.getFirst() < media.width ? base(media) + "w" + widths.getFirst() + ".webp" : originalUrl(media);
+    }
+
+    private static String base(Media media) {
+        return "/media/" + media.publicId + "/";
+    }
+
     ImageView view(Media media) {
-        String base = "/media/" + media.publicId + "/";
-        String original = base + "original." + media.format.extension();
+        String base = base(media);
+        String original = originalUrl(media);
         String src = original;
         StringJoiner srcset = new StringJoiner(", ");
         for (int width : widths) {

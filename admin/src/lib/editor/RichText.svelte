@@ -5,8 +5,10 @@
   import { DropdownMenu } from 'bits-ui';
   import { mount, onMount, unmount } from 'svelte';
   import { t } from '../i18n';
+  import type { MediaVisibility } from '../media/media';
+  import MediaPicker from '../media/MediaPicker.svelte';
   import BlockSettings from './BlockSettings.svelte';
-  import { blocksFor, moveBlock, selectedBlock } from './blocks';
+  import { blocksFor, moveBlock, selectedBlock, type BlockHost } from './blocks';
   import { clean, EMPTY_DOC } from './document';
   import { DragHandle } from './dragHandle';
   import { extensions } from './schema';
@@ -22,6 +24,7 @@
     editable,
     admin,
     label,
+    uploadVisibility = 'public',
     onchange,
     onready,
   }: {
@@ -30,6 +33,8 @@
     editable: boolean;
     admin: boolean;
     label: string;
+    /** Visibility proposed for images uploaded from here (SPEC §11). */
+    uploadVisibility?: MediaVisibility;
     onchange: (doc: JSONContent) => void;
     /** The editor's form of `content` once it is loaded; it may differ in detail from the input. */
     onready: (doc: JSONContent) => void;
@@ -39,6 +44,15 @@
   // Shared with the formatting bar, which is mounted outside this component's markup.
   const view = $state<{ editor: Editor | null; tick: number }>({ editor: null, tick: 0 });
   const slash = new SlashState();
+  // The open media picker and what to do with its choice.
+  let picker = $state<{ multiple: boolean; onpick: (ids: string[]) => void } | null>(null);
+  let pickerOpen = $state(false);
+  const host: BlockHost = {
+    pickImages(multiple, onpick) {
+      picker = { multiple, onpick };
+      pickerOpen = true;
+    },
+  };
   const blocks = $derived(blocksFor(admin));
   const block = $derived.by(() => {
     void view.tick;
@@ -67,7 +81,7 @@
             !(state.selection instanceof NodeSelection) &&
             !e.isActive('codeBlock'),
         }),
-        slashCommands(slash, admin),
+        slashCommands(slash, admin, host),
         DragHandle.configure({ label: t('editor.dragHandle') }),
       ],
       content: content ?? EMPTY_DOC,
@@ -121,7 +135,7 @@
             {#each blocks as item (item.id)}
               <DropdownMenu.Item
                 class="cursor-pointer rounded px-3 py-1.5 data-highlighted:bg-gray-100"
-                onSelect={() => view.editor && item.run(view.editor)}
+                onSelect={() => view.editor && item.run(view.editor, host)}
                 >{t(item.label)}</DropdownMenu.Item
               >
             {/each}
@@ -156,12 +170,23 @@
 
   {#if block && view.editor}
     <div class="border-b border-gray-200 p-2">
-      <BlockSettings editor={view.editor} {block} {admin} {editable} />
+      <BlockSettings editor={view.editor} {block} {admin} {editable} {host} />
     </div>
   {/if}
 
   <div class="relative px-10 py-4" bind:this={element}></div>
 </div>
+
+{#if picker}
+  <MediaPicker
+    bind:open={pickerOpen}
+    title={t(picker.multiple ? 'media.pickImages' : 'media.pickImage')}
+    multiple={picker.multiple}
+    kind="image"
+    visibility={uploadVisibility}
+    onpick={(media) => picker?.onpick(media.map((item) => item.id))}
+  />
+{/if}
 
 {#if slash.open && slash.rect}
   <ul

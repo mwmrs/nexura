@@ -3,6 +3,12 @@ import type { Node as PmNode } from '@tiptap/pm/model';
 import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import type { MessageKey } from '../i18n/de';
 
+/** What blocks need from the page around the editor. */
+export interface BlockHost {
+  /** Opens the media picker for images; `onpick` gets the chosen IDs in order. */
+  pickImages(multiple: boolean, onpick: (ids: string[]) => void): void;
+}
+
 /** A block that the insert menu and the "/" menu offer. */
 export interface BlockCommand {
   id: string;
@@ -10,8 +16,11 @@ export interface BlockCommand {
   /** Extra search words for the "/" menu. */
   keywords: string;
   adminOnly?: boolean;
-  run: (editor: Editor) => void;
+  run: (editor: Editor, host: BlockHost) => void;
 }
+
+/** The server's limit for images in a gallery (DocumentSchema). */
+export const MAX_GALLERY = 50;
 
 const paragraph = (): JSONContent => ({ type: 'paragraph' });
 const column = (): JSONContent => ({ type: 'column', content: [paragraph()] });
@@ -21,11 +30,14 @@ const column = (): JSONContent => ({ type: 'column', content: [paragraph()] });
  * Blocks without text get selected, so that their settings open; others get the cursor.
  */
 export function insertBlock(editor: Editor, node: JSONContent): void {
-  const { $from } = editor.state.selection;
+  const { selection } = editor.state;
+  const { $from } = selection;
+  // A selected block (e.g. the image just inserted) is followed, not preceded.
   const depth = Math.max($from.depth, 1);
-  const start = $from.before(depth);
-  const end = $from.after(depth);
-  const replace = $from.parent.isTextblock && $from.parent.content.size === 0;
+  const selected = selection instanceof NodeSelection;
+  const start = selected ? selection.to : $from.before(depth);
+  const end = selected ? selection.to : $from.after(depth);
+  const replace = !selected && $from.parent.isTextblock && $from.parent.content.size === 0;
   const inserted = editor
     .chain()
     .focus()
@@ -86,6 +98,28 @@ export const BLOCKS: BlockCommand[] = [
     label: 'block.horizontalRule',
     keywords: 'linie trenner hr',
     run: (e) => e.chain().focus().setHorizontalRule().run(),
+  },
+  {
+    id: 'image',
+    label: 'block.image',
+    keywords: 'bild foto grafik medien',
+    run: (e, host) =>
+      host.pickImages(false, ([id]) => {
+        if (id) {
+          insertBlock(e, { type: 'image', attrs: { mediaId: id } });
+        }
+      }),
+  },
+  {
+    id: 'gallery',
+    label: 'block.gallery',
+    keywords: 'galerie bilder fotos medien',
+    run: (e, host) =>
+      host.pickImages(true, (ids) => {
+        if (ids.length > 0) {
+          insertBlock(e, { type: 'gallery', attrs: { mediaIds: ids.slice(0, MAX_GALLERY) } });
+        }
+      }),
   },
   {
     id: 'table',

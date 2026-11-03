@@ -244,6 +244,70 @@ class MediaApiTest {
     }
 
     @Test
+    void detailsCarryTheDeliveryUrls() throws IOException {
+        // 40 px wide: no variant is narrower, the preview is the original.
+        UUID narrow = upload("editor", P + "schmal", "rotated-p3.jpg", "public");
+        ExtractableResponse<Response> small = as("editor").get(MEDIA + "/" + narrow);
+        assertEquals("/media/" + narrow + "/original.jpg", small.jsonPath().getString("url"));
+        assertEquals("/media/" + narrow + "/original.jpg", small.jsonPath().getString("thumbnailUrl"));
+
+        ExtractableResponse<Response> wide = as("editor").upload(MEDIA, "breit.png",
+                de.mwmrs.nexura.core.media.Fixtures.uniquePng(800, 600));
+        assertEquals(201, wide.statusCode(), wide.asString());
+        String id = wide.jsonPath().getString("id");
+        assertEquals("/media/" + id + "/w320.webp", wide.jsonPath().getString("thumbnailUrl"));
+
+        ExtractableResponse<Response> pdf = as("editor").upload(MEDIA, "plan.pdf",
+                unique(de.mwmrs.nexura.core.media.Fixtures.pdf()));
+        assertTrue(pdf.jsonPath().getString("url").endsWith("/original.pdf"));
+        assertNull(pdf.jsonPath().get("thumbnailUrl"));
+    }
+
+    @Test
+    void usageListsVisibleContentAndOnlyCountsTheRest() throws IOException {
+        UUID image = upload("editor", P + "verwendung", "plain.webp", "public");
+        long live = fixtures.content(ContentType.POST, P + "oeffentlich", Visibility.PUBLIC, ids.get("editor"), null,
+                false, null);
+        long featured = fixtures.content(ContentType.PAGE, P + "titelseite", Visibility.PUBLIC, ids.get("author"),
+                null, false, null);
+        long hidden = fixtures.content(ContentType.POST, P + "intern", Visibility.RESTRICTED, ids.get("editor"),
+                null, false, null);
+        for (long content : List.of(live, featured, hidden)) {
+            fixtures.contentMedia(content, image);
+        }
+        fixtures.featuredMedia(featured, image);
+        String path = MEDIA + "/" + image + "/usage";
+
+        ExtractableResponse<Response> editor = as("editor").get(path);
+        assertEquals(200, editor.statusCode());
+        assertEquals(3, editor.jsonPath().getLong("total"));
+        assertEquals(0, editor.jsonPath().getLong("hidden"));
+
+        ExtractableResponse<Response> author = as("author").get(path);
+        assertEquals(2, author.jsonPath().getLong("total"));
+        assertEquals(1, author.jsonPath().getLong("hidden"));
+        assertFalse(author.jsonPath().getList("items.title").contains(P + "intern"));
+        Map<String, Object> page = author.jsonPath().getMap("items.find { it.id == " + featured + " }");
+        assertEquals("page", page.get("type"));
+        assertEquals("published", page.get("status"));
+        assertEquals(true, page.get("featured"));
+        assertEquals(false, author.jsonPath().getBoolean("items.find { it.id == " + live + " }.featured"));
+
+        // A featured image without a content_media row (saved before M4.3) counts as well, as for delete.
+        UUID titleOnly = upload("editor", P + "nur-titelbild", "cmyk.jpg", "public");
+        long old = fixtures.content(ContentType.POST, P + "alt", Visibility.PUBLIC, ids.get("editor"), null, false,
+                null);
+        fixtures.featuredMedia(old, titleOnly);
+        ExtractableResponse<Response> featuredOnly = as("editor").get(MEDIA + "/" + titleOnly + "/usage");
+        assertEquals(1, featuredOnly.jsonPath().getLong("total"));
+        assertTrue(featuredOnly.jsonPath().getBoolean("items[0].featured"));
+
+        UUID secret = upload("author", P + "geheim-verwendet", "alpha.png", "protected");
+        assertEquals(404, as("author2").get(MEDIA + "/" + secret + "/usage").statusCode());
+        assertEquals(403, as("member").get(path).statusCode());
+    }
+
+    @Test
     void uploadsAreRateLimitedPerUser() {
         byte[] junk = "kein bild".getBytes(StandardCharsets.UTF_8);
         for (int i = 0; i < 60; i++) {

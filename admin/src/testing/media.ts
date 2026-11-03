@@ -1,0 +1,33 @@
+import { File as NodeFile } from 'node:buffer';
+import type { Media } from '../lib/media/media';
+
+export const ID = '0b6f5c2e-1a3d-4c8e-9f00-000000000001';
+
+/** A medium as the API sends it. */
+export function medium(overrides: Partial<Media> = {}): Media {
+  const id = overrides.id ?? ID;
+  return {
+    id,
+    filename: 'strand.jpg',
+    mimeType: 'image/jpeg',
+    sizeBytes: 204_800,
+    url: `/media/${id}/original.jpg`,
+    thumbnailUrl: `/media/${id}/w320.webp`,
+    width: 1600,
+    height: 1200,
+    alt: 'Ein Strand',
+    visibility: 'public',
+    uploadedBy: 1,
+    uploaderName: 'Anna',
+    createdAt: '2026-11-01T10:00:00Z',
+    updatedAt: '2026-11-01T10:00:00Z',
+    version: 2,
+    permissions: { write: true, delete: true },
+    ...overrides,
+  };
+}
+
+/** A file the test environment's FormData accepts (jsdom's own File is not). */
+export function file(name: string): File {
+  return new NodeFile(['x'], name, { type: 'image/png' }) as unknown as File;
+}

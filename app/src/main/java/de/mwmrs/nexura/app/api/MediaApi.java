@@ -6,6 +6,7 @@ import de.mwmrs.nexura.core.admin.MediaKind;
 import de.mwmrs.nexura.core.admin.MediaList;
 import de.mwmrs.nexura.core.admin.MediaManager;
 import de.mwmrs.nexura.core.admin.MediaUpload;
+import de.mwmrs.nexura.core.admin.MediaUsage;
 import de.mwmrs.nexura.core.admin.UploadResult;
 import de.mwmrs.nexura.core.editing.InvalidInputException;
 import de.mwmrs.nexura.core.media.MediaVisibility;
@@ -29,8 +30,10 @@ import java.net.URI;
 import java.nio.file.Files;
 import java.util.UUID;
 import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.jboss.resteasy.reactive.RestForm;
 import org.jboss.resteasy.reactive.RestResponse;
 import org.jboss.resteasy.reactive.multipart.FileUpload;
@@ -72,6 +75,12 @@ public class MediaApi {
      */
     @RolesAllowed({"admin", "editor", "author"})
     @Consumes(MediaType.MULTIPART_FORM_DATA)
+    @APIResponse(responseCode = "201", description = "A new medium",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON,
+                    schema = @Schema(implementation = MediaDetail.class)))
+    @APIResponse(responseCode = "200", description = "The same file, already in the caller's library",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON,
+                    schema = @Schema(implementation = MediaDetail.class)))
     @POST
     public RestResponse<MediaDetail> upload(
             @RestForm("file") FileUpload file,
@@ -104,6 +113,13 @@ public class MediaApi {
     public RestResponse<MediaDetail> get(@PathParam("id") UUID id) {
         MediaDetail detail = media.get(caller.viewer(), id);
         return ApiParams.withTag(detail, detail.version());
+    }
+
+    /** The content that refers to the medium; content the caller may not see is only counted. */
+    @GET
+    @Path("{id}/usage")
+    public MediaUsage usage(@PathParam("id") UUID id) {
+        return media.usage(caller.viewer(), id);
     }
 
     /** Replaces alt text, caption and visibility; authors change only their own media. */
