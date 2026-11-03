@@ -3,6 +3,7 @@ package de.mwmrs.nexura.core.config;
 import io.smallrye.config.ConfigMapping;
 import io.smallrye.config.WithDefault;
 import java.time.Duration;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -28,6 +29,8 @@ public interface NexuraConfig {
     Mail mail();
 
     Bootstrap bootstrap();
+
+    Media media();
 
     /** Database location. Credentials come from secrets ({@code db_app_password}, {@code db_migrator_password}). */
     Db db();
@@ -159,6 +162,71 @@ public interface NexuraConfig {
 
         /** Sender address of all e-mails. */
         Optional<String> from();
+    }
+
+    /**
+     * Uploads and image processing (SPEC §11). Images are re-encoded by the libvips CLI in a child
+     * process with a memory limit; at most {@link #workers()} run at the same time.
+     */
+    interface Media {
+
+        /** Private bucket for originals and variants. */
+        @WithDefault("media")
+        String bucket();
+
+        S3 s3();
+
+        /** Largest accepted upload in bytes; must not exceed {@code quarkus.http.limits.max-body-size}. */
+        @WithDefault("10485760")
+        long maxUploadSize();
+
+        /** Largest JPEG, PNG or GIF in pixels (width × height), checked before decoding. */
+        @WithDefault("25000000")
+        long maxPixels();
+
+        /** Largest WebP in pixels; the WebP codec holds the whole image in memory. */
+        @WithDefault("12000000")
+        long maxWebpPixels();
+
+        /** Image processes running at the same time. */
+        @WithDefault("1")
+        int workers();
+
+        /** A vips call that takes longer is killed. */
+        @WithDefault("PT30S")
+        Duration timeout();
+
+        /** Address space of a vips process in MiB ({@code ulimit -v}). */
+        @WithDefault("512")
+        int memoryLimitMib();
+
+        /**
+         * Command prefix in front of {@code sh -c …}, empty in production. Dev mode and tests run
+         * vips in a container: {@code docker,exec,-i,<container>}.
+         */
+        Optional<List<String>> vipsLauncher();
+
+        /** Uploads per user within {@link #uploadWindow()}. */
+        @WithDefault("60")
+        int uploadLimit();
+
+        @WithDefault("PT10M")
+        Duration uploadWindow();
+    }
+
+    /** Object storage (Garage); {@code quarkus.s3.*} refers to these values. */
+    interface S3 {
+
+        @WithDefault("http://garage:3900")
+        String endpoint();
+
+        @WithDefault("garage")
+        String region();
+
+        /** From the secrets {@code s3_access_key} and {@code s3_secret_key}; required in production. */
+        Optional<String> accessKey();
+
+        Optional<String> secretKey();
     }
 
     /** First start: invite an admin if there is no active one (SPEC §13.1). */

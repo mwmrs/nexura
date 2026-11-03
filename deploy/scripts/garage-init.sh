@@ -3,11 +3,19 @@
 # bucket "media" (private) and an access key that may use only this bucket.
 # The single-node layout is applied by the server itself (--single-node).
 # Idempotent: existing bucket or key are kept.
+#
+#   scripts/garage-init.sh         production stack (compose.yaml, secrets/)
+#   scripts/garage-init.sh --dev   development stack (compose.dev.yaml, dev-secrets/)
 set -eu
 
 deploy_dir=$(cd "$(dirname "$0")/.." && pwd)
+compose_file="$deploy_dir/compose.yaml"
 secrets_dir="$deploy_dir/secrets"
-garage() { docker compose -f "$deploy_dir/compose.yaml" exec -T garage /garage "$@"; }
+if [ "${1:-}" = "--dev" ]; then
+    compose_file="$deploy_dir/compose.dev.yaml"
+    secrets_dir="$deploy_dir/dev-secrets"
+fi
+garage() { docker compose -f "$compose_file" exec -T garage /garage "$@"; }
 
 access_key=$(cat "$secrets_dir/s3_access_key")
 secret_key=$(cat "$secrets_dir/s3_secret_key")

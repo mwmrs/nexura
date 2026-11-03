@@ -3,7 +3,7 @@
 Selbst gehostetes, schlankes CMS für Artikel, Blogs und Seiten – Sicherheit an erster Stelle.
 Spezifikation: [SPEC.md](SPEC.md).
 
-**Stand:** Meilenstein M3 (REST API und Admin) fertig: M3.1 (Admin-Gerüst, Anmeldung), M3.2 (Inhalte-API mit ACL, Autosave und geplanter Veröffentlichung), M3.3 (APIs für Kategorien und Schlagwörter, Benutzer und Gruppen), M3.4 (Listen und Verwaltung im Admin), M3.5 (Editor mit allen Blöcken, Berechtigungsdialog, Autosave und Konflikterkennung) und M3.6 (Vorschau). Es folgt M4 (Medien).
+**Stand:** Meilenstein M3 (REST API und Admin) fertig: M3.1 (Admin-Gerüst, Anmeldung), M3.2 (Inhalte-API mit ACL, Autosave und geplanter Veröffentlichung), M3.3 (APIs für Kategorien und Schlagwörter, Benutzer und Gruppen), M3.4 (Listen und Verwaltung im Admin), M3.5 (Editor mit allen Blöcken, Berechtigungsdialog, Autosave und Konflikterkennung) und M3.6 (Vorschau). M4 (Medien) läuft: M4.1 (Vergleich der Bildbibliotheken, Entscheidung für die libvips-CLI) und M4.2 (Upload mit Prüfung und Neukodierung, privater Bucket, Medien-API) sind fertig. Es folgen M4.3 (Auslieferung, Bildvarianten, geschützte Medien) und M4.4 (Mediathek und Auswahl-Dialog im Admin).
 
 ## Module
 
@@ -21,8 +21,8 @@ Spezifikation: [SPEC.md](SPEC.md).
 
 ## Bauen und testen
 
-Voraussetzungen: Java 21, Maven 3.9, Docker (für Testcontainers). Node wird von Quinoa
-selbst installiert.
+Voraussetzungen: Java 21, Maven 3.9, Docker mit CLI (für Testcontainers und die Bildverarbeitung
+in Tests). Node wird von Quinoa selbst installiert.
 
 ```sh
 mvn verify            # Unit-, Integrations-, Architektur- und Admin-Tests

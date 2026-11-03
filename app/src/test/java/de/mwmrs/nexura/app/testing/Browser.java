@@ -78,6 +78,30 @@ public class Browser {
         return remember(spec.request(method, path).then().extract());
     }
 
+    /**
+     * A multipart upload to the API with the session's CSRF header; {@code fields} are name/value
+     * pairs of further form fields.
+     */
+    public ExtractableResponse<Response> upload(String path, String filename, byte[] data, String... fields) {
+        return upload(true, path, filename, data, fields);
+    }
+
+    public ExtractableResponse<Response> upload(boolean withCsrf, String path, String filename, byte[] data,
+            String... fields) {
+        if (apiToken == null) {
+            apiToken = get("/api/v1/auth/me").jsonPath().getString("csrfToken");
+        }
+        RequestSpecification spec = given().redirects().follow(false).header("X-Forwarded-For", ip).cookies(cookies)
+                .multiPart("file", filename, data, "application/octet-stream");
+        if (withCsrf) {
+            spec = spec.header("X-CSRF-Token", apiToken);
+        }
+        for (int i = 0; i < fields.length; i += 2) {
+            spec = spec.multiPart(fields[i], fields[i + 1]);
+        }
+        return remember(spec.post(path).then().extract());
+    }
+
     /** Password step of the login; the response is the redirect to the next step or target. */
     public ExtractableResponse<Response> login(String username, String password, String next) {
         get(next == null ? "/login" : "/login?next=" + next);

@@ -69,6 +69,16 @@
             <artifactId>qrcodegen</artifactId>
         </dependency>
         <dependency>
+            <!-- Media in the private Garage bucket (SPEC §11) -->
+            <groupId>io.quarkiverse.amazonservices</groupId>
+            <artifactId>quarkus-amazon-s3</artifactId>
+        </dependency>
+        <dependency>
+            <!-- Synchronous HTTP client of the AWS SDK on the JDK's URLConnection: no Netty or Apache client -->
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>url-connection-client</artifactId>
+        </dependency>
+        <dependency>
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-jdbc-postgresql</artifactId>
         </dependency>

@@ -98,6 +98,7 @@ Sicherheit ist eine Querschnittsanforderung, kein eigener Meilenstein. Jede Funk
 | CSS im Standard-Theme | Tailwind CSS 4 (Standalone-CLI im Maven-Build, kein Node für das Theme nötig) |
 | API-Client im Admin | Typen mit `openapi-typescript` aus der eingecheckten `openapi.yaml`, Aufrufe über `openapi-fetch` |
 | HTML-Sanitisierung | OWASP Java HTML Sanitizer |
+| Bildverarbeitung | libvips-CLI als Kindprozess (Alpine-Paket `vips-tools`, siehe 11 und 22.1) |
 | Build | Maven (Multi-Modul), Vite; Integration über Quinoa |
 | Tests | JUnit 5, Quarkus Test, Dev Services (Testcontainers), ArchUnit, Vitest im Admin |
 | Laufzeit | Docker Compose, Images für `linux/arm64` und `linux/amd64` |
@@ -207,6 +208,7 @@ Unique: (`type`, `parent_id`, `slug`) für Pages, (`type`, `slug`) für Posts.
 
 **`content_media`**
 `content_id`, `media_id`. Wird beim Speichern aus dem Dokument abgeleitet (Bilder, Galerien, Beitragsbild). Grundlage für Zugriffsprüfung geschützter Medien und den Verwendungsnachweis.
+*Präzisiert in M4.2:* `media` hat zusätzlich `version` (optimistisches Locking, `ETag`) und `updated_at`. `sha256` ist der Hash der hochgeladenen Bytes und **nicht** eindeutig (siehe 11); `width`/`height` fehlen bei PDFs. `uploaded_by` wird beim Löschen eines Benutzers auf den Nachfolger übertragen, ohne Nachfolger geleert.
 
 **`plg_comments_comment`** (Tabelle des Plugins `comments`, siehe Abschnitt 9)
 `id`, `content_id`, `parent_id`, `user_id` (nullable), `author_name`, `author_email`, `author_url`, `body` (Plaintext), `status` (`pending` | `approved` | `spam` | `trash`), `ip_hash`, `created_at`, `moderated_by`, `moderated_at`.
@@ -246,6 +248,8 @@ Beispiele: `site.title`, `site.tagline`, `site.timezone`, `site.locale`, `readin
 | `author` | eigene Inhalte erstellen, bearbeiten, löschen und veröffentlichen; Medien hochladen |
 | `contributor` | eigene Inhalte erstellen und bearbeiten, nur zur Prüfung einreichen (`pending`); löschen nur, solange nicht veröffentlicht |
 | `member` | kein Zugang zum Admin; liest `members`-Inhalte und `restricted`-Inhalte mit Leserecht; darf kommentieren; eigenes Konto verwalten |
+
+*Präzisiert in M4.2 (Medien):* Die Mediathek sehen alle ab `contributor`: öffentliche Medien und eigene geschützte; `admin` und `editor` sehen alle. Hochladen ab `author`. Alternativtext, Bildunterschrift und Sichtbarkeit ändern `admin` und `editor` bei allen Medien, `author` bei eigenen. Löschen nur `admin` und `editor`.
 
 ### 6.2 Sichtbarkeit und ACL
 
@@ -514,6 +518,12 @@ Widget-Partials erhalten `widget` (Typ, ID, validierte Einstellungen) und das Da
 - **Sichtbarkeit:** `public` oder `protected`. Medien, die im Editor eines `members`- oder `restricted`-Inhalts hochgeladen werden, sind standardmäßig `protected`. Geschützte Medien werden nur ausgeliefert, wenn der Betrachter mindestens einen verweisenden Inhalt (`content_media`) lesen darf oder Admin/Editor ist; Antworten mit `Cache-Control: private, no-store`.
 - **Bildvarianten** bei Bedarf: `/media/{publicId}/w{breite}.{format}`. Erlaubte Breiten aus einer festen Liste (z. B. 320, 640, 960, 1280, 1920). Erzeugte Varianten werden im Bucket abgelegt; öffentliche Varianten mit `Cache-Control: public, max-age=31536000, immutable`.
 - PDFs werden mit `Content-Disposition: attachment` und `Content-Security-Policy: sandbox` ausgeliefert.
+- *Präzisiert in M4.2:*
+  - **Bildverarbeitung** mit der libvips-CLI als Kindprozess (siehe 22.1): Ein- und Ausgabe über Pipes, `ulimit -v` (Standard 512 MiB), Abbruch nach 30 s, unsichere Loader gesperrt (`VIPS_BLOCK_UNTRUSTED`), höchstens `nexura.media.workers` Aufrufe gleichzeitig (Standard 1). Vor dem Dekodieren muss der Loader zur Signatur passen; Pixelgrenze 25 MP, für WebP 12 MP (der WebP-Codec hält das ganze Bild im Speicher). Neu kodiert wird im eigenen Format (JPEG und WebP Q90, PNG und GIF verlustfrei): Orientierung angewendet, nach sRGB umgerechnet, ohne Metadaten und Farbprofil. Von animierten GIFs bleibt nur das erste Bild. Höchstens 10 MiB je Upload.
+  - **Duplikate:** Gleicher SHA-256 der hochgeladenen Bytes und für den Hochladenden sichtbar (Rechte siehe 6.1) → das vorhandene Medium wird zurückgegeben (200), nichts wird erneut gespeichert. Sonst entsteht ein eigenes Medium; deshalb ist `sha256` nicht eindeutig. Gelöschte Medien zählen nicht.
+  - **Sichtbarkeit beim Upload:** Ohne Angabe `public`; den Standard `protected` für `members`- und `restricted`-Inhalte setzt der Editor (M4.4).
+  - **Löschen** ist weich (`deleted_at`), die Datei bleibt im Bucket. Abgelehnt mit 409 (`urn:nexura:problem:media-in-use`), solange `content_media` oder ein Beitragsbild auf das Medium verweist.
+  - **Rate-Limit:** 60 Uploads je Benutzer in 10 min, jeder Versuch zählt (429). Abgewiesene Dateien landen mit Grund im Auditlog (`media_rejected`).
 
 ---
 
@@ -759,6 +769,7 @@ Verschlüsseltes Backup und getestete Wiederherstellung, Multi-Arch-Images, opti
 - Direkt-Uploads per Presigned URL.
 - Editor-Erweiterungen durch Plugins (eigene Blöcke im Admin).
 - SVG-Uploads mit strenger Sanitisierung.
+- Audio und Video (z. B. MP3, MP4, WebM): Signaturprüfung, unverändert gespeichert, Auslieferung mit Range-Requests, eigener Block im Editor. In M4 bewusst nicht enthalten.
 - Selbstregistrierung mit Freigabe durch Admins.
 - Datenexport und Kontolöschung für Benutzer (DSGVO-Auskunft).
 
@@ -778,7 +789,7 @@ Verschlüsseltes Backup und getestete Wiederherstellung, Multi-Arch-Images, opti
 
 ## 22. Offene Punkte
 
-1. **Bildverarbeitung:** Welche Java-Bibliothek kodiert Bilder (inkl. WebP, später AVIF) zuverlässig und sicher auf ARM64? In M4 zwei bis drei Varianten kurz testen und das Ergebnis vorlegen, bevor eine festgelegt wird. Fallback: JPEG/PNG-Varianten.
+1. ~~**Bildverarbeitung:**~~ *Entschieden (M4):* **libvips-CLI als Kindprozess** im App-Image (Alpine-Paket `vips-tools`), Java bleibt bei 21. Verglichen wurden auf Alpine/musl für amd64 und arm64 ImageIO mit TwelveMonkeys (kein WebP-Encoder), zusätzlich webp-imageio (glibc-Bibliothek, braucht ausführbares `/tmp`) und vips-ffm (braucht Java 22+, dekodiert im JVM-Prozess). Den Ausschlag gibt die Isolation: Ein Fehler im Decoder durch eine manipulierte Datei beendet nur den Kindprozess, Speicher und Laufzeit sind vom Betriebssystem begrenzt. libvips kodiert WebP und kann später AVIF. Dev-Modus und Tests rufen dasselbe vips über `docker exec` in einem Container aus der Image-Stufe `runtime-base` auf.
 2. ~~**Permalink-Standard:**~~ *Entschieden (M1):* Voreinstellung `/{yyyy}/{mm}/{slug}`. Alle drei Muster aus 8.1 sind umgesetzt; der Importer kann das bestehende WordPress-Schema übernehmen. *Vorschlag, noch zu bestätigen:* Beim Muster `/{slug}` gewinnt bei gleichem Slug die Seite (so umgesetzt).
 3. ~~**UI-Bibliothek im Admin:**~~ *Entschieden (M3):* Svelte 5 mit Vite statt Angular, dazu Tailwind CSS 4 und Bits UI. Svelte legt Komponenten-CSS beim Build als Dateien ab und animiert über die Web Animations API; Bits UI positioniert über CSSOM. Damit gilt die strikte CSP ohne Nonce, und `index.html` bleibt statisch (geprüft mit einem Produktions-Build unter der echten CSP). SvelteKit wird nicht verwendet, weil sein statischer Build ein Inline-Bootstrap-Skript erzeugt.
 4. ~~**E-Mail-Versand:**~~ *Entschieden (M2):* Quarkus Mailer über SMTP (`NEXURA_MAIL_*`, Passwort als Secret `smtp_password`); in Produktion Pflicht. In der Entwicklung fängt Mailpit alle Mails ab, in Tests der Mock-Mailer. Mails sind reiner Text.

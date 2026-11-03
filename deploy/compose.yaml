@@ -48,7 +48,7 @@ services:
       QUARKUS_MAILER_TLS: ${NEXURA_MAIL_TLS:-false}
       QUARKUS_MAILER_USERNAME: ${NEXURA_MAIL_USERNAME:-}
       NEXURA_BOOTSTRAP_ADMIN_EMAIL: ${NEXURA_BOOTSTRAP_ADMIN_EMAIL:-}
-      JAVA_TOOL_OPTIONS: ${NEXURA_JAVA_OPTS:--XX:MaxRAMPercentage=75} -Djava.io.tmpdir=/tmp -Dvertx.cacheDirBase=/tmp/vertx
+      JAVA_TOOL_OPTIONS: ${NEXURA_JAVA_OPTS:--XX:MaxRAMPercentage=40} -Djava.io.tmpdir=/tmp -Dvertx.cacheDirBase=/tmp/vertx
     secrets:
       - db_app_password
       - db_migrator_password
@@ -71,7 +71,8 @@ services:
       timeout: 5s
       start_period: 60s
       retries: 3
-    mem_limit: ${NEXURA_MEM_LIMIT:-768m}
+    # Heap (40 %) plus room for the vips child processes (SPEC §11) and the /tmp tmpfs
+    mem_limit: ${NEXURA_MEM_LIMIT:-1g}
 
   postgres:
     <<: *hardening

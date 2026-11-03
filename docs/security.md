@@ -20,7 +20,7 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 | V2 Validation and Business Logic | L2 | 🟡 | M1 (Dokument- und Einstellungs-Schema), M3 (Inhalte-API ✅, Taxonomien, Benutzer, Gruppen ✅, weitere Ressourcen) |
 | V3 Web Frontend Security | L2 | 🟡 | M0, M1 (öffentliche Seite), M5, M6 (Kommentar-Plugin) |
 | V4 API and Web Service | L2 | 🟡 | M0, M3 |
-| V5 File Handling | L2 | ⏳ | M4 |
+| V5 File Handling | L2 | 🟡 | M4 (Upload-Prüfung und Neukodierung ✅, Auslieferung M4.3) |
 | V6 Authentication | L3 | 🟡 | M2 ✅ (Passwort, TOTP, Recovery-Codes, Reset, Einladung), M7 (importierte Hashes), später Passkeys |
 | V7 Session Management | L3 | ✅ | M2 |
 | V8 Authorization | L3 | 🟡 | M0 (Deny by default), M1 (Lesen ✅), M2 (angemeldete Benutzer ✅), M3 (Schreiben, Löschen ✅; Benutzer, Gruppen, Taxonomien ✅) |
@@ -31,7 +31,7 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 | V13 Configuration | L2 | 🟡 | M0, M8 |
 | V14 Data Protection | L2 | 🟡 | M0, M2 (IP-Hashes ✅), M5, M6 (Kommentar-Plugin) |
 | V15 Secure Coding and Architecture | L2 | 🟡 | M0 |
-| V16 Security Logging and Error Handling | L2 | 🟡 | M0, M2 (Auditlog für Authentifizierung ✅), M3 (Rechteänderungen an Inhalten ✅, Benutzer- und Gruppenänderungen ✅, E-Mail-Änderung ✅; Einstellungsänderungen) |
+| V16 Security Logging and Error Handling | L2 | 🟡 | M0, M2 (Auditlog für Authentifizierung ✅), M3 (Rechteänderungen an Inhalten ✅, Benutzer- und Gruppenänderungen ✅, E-Mail-Änderung ✅; Einstellungsänderungen), M4 (abgewiesene Uploads, gelöschte Medien ✅) |
 | V17 WebRTC | – | ➖ | nicht verwendet |
 
 ## Umgesetzte Maßnahmen (M0)
@@ -288,6 +288,33 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 | API-Antworten nie zwischengespeichert (`Cache-Control: private, no-store`) | [ApiCacheControl](../app/src/main/java/de/mwmrs/nexura/app/api/ApiCacheControl.java) | `AuthApiTest.meDescribesTheUserWithoutCaching`, `ContentApiTest.createReadAndUpdateWithOptimisticLocking` |
 | Fehler als Problem Details (RFC 9457) ohne interne Details, auch für Validierung (422 mit Feldliste) | [ProblemExceptionMapper](../app/src/main/java/de/mwmrs/nexura/app/web/ProblemExceptionMapper.java) | `ContentApiTest.invalidInputIsRejectedWithFieldErrors`, `ErrorResponseTest` |
 
+## Umgesetzte Maßnahmen (M4)
+
+### V5 File Handling
+
+| Maßnahme | Umsetzung | Test |
+|---|---|---|
+| Dateityp nur aus der Dateisignatur (JPEG, PNG, GIF, WebP, PDF am Dateianfang); Dateiname und Content-Type des Clients werden ignoriert. SVG, HTML, TIFF und alles andere wird abgewiesen (422, Feld `file`) (M4.2) | [FileSignature](../core/src/main/java/de/mwmrs/nexura/core/media/FileSignature.java) | `FileSignatureTest`, `MediaApiTest.manipulatedFilesAreRejectedAndRecorded` |
+| Bilder werden mit der libvips-CLI in einem eigenen Prozess neu kodiert: EXIF-Orientierung angewendet, Farbprofil (auch CMYK) nach sRGB umgerechnet, ohne jede Metadaten (EXIF, GPS, XMP, ICC); angehängte Daten (Polyglots) fallen weg. Von animierten GIFs bleibt das erste Bild. PDFs werden unverändert gespeichert (M4.2, SPEC §22.1) | [ImageProcessor](../core/src/main/java/de/mwmrs/nexura/core/media/ImageProcessor.java) | `ImageProcessorTest.appliesOrientationAndRemovesMetadata`, `convertsCmykToSrgb`, `keepsAlphaAndOnlyTheFirstFrame`, `dropsAppendedPayloads`, `MediaApiTest.uploadReencodesTheImageIntoThePrivateBucket` |
+| Vor dem Dekodieren: Der libvips-Loader muss zur Signatur passen, die Pixelzahl ist begrenzt (25 MP, WebP 12 MP; Dekompressionsbomben). Abgeschnittene oder beschädigte Dateien werden abgewiesen (`fail_on=truncated`) (M4.2) | `ImageProcessor` | `ImageProcessorTest.rejectsDecompressionBombsBeforeDecoding`, `rejectsDamagedFiles`, `limitsWebpSeparately` |
+| Isolation der Bildverarbeitung: Kindprozess mit `ulimit -v` (512 MiB), `timeout -s KILL` (30 s), `VIPS_BLOCK_UNTRUSTED=1` (kein SVG-, JPEG-2000- oder anderer unsicherer Loader), ohne Auslagerung auf die Platte, `oom_score_adj=1000`; Ein- und Ausgabe nur über Pipes, Ausgabe begrenzt. Ein Absturz oder Speichermangel beendet vips, nicht die App. Höchstens `nexura.media.workers` Aufrufe gleichzeitig (Standard 1), sonst 503 (M4.2) | [Vips](../core/src/main/java/de/mwmrs/nexura/core/media/Vips.java), `ImageProcessor` | `ImageProcessorTest.killsSlowAndMemoryHungryWork`, `neverReturnsMoreThanTheOutputLimit`, `processesImagesAtTheDefaultLimits` (im Container wie in Produktion: UID 10001, read-only, 64 MB `/tmp`) |
+| Größe: Body-Limit 11 MB (413 vor der API), Uploads höchstens 10 MiB (422); in Produktion muss das Body-Limit über dem Upload-Limit liegen (Startprüfung) (M4.2) | `application.properties`, [WebConfigGuard](../app/src/main/java/de/mwmrs/nexura/app/web/WebConfigGuard.java) | `MediaApiTest.sizeLimits`, `WebConfigGuardTest.uploadsMustFitIntoTheBodyLimit` |
+| Dateien nur im privaten Bucket unter `media/{uuid}/original.{ext}`; der Speicherschlüssel wird nie aus Benutzereingaben gebildet, der Dateiname dient nur der Anzeige (ohne Pfad, Steuer- und Bidi-Zeichen). Scheitert der Datensatz, wird das Objekt wieder entfernt (M4.2) | [MediaStorage](../core/src/main/java/de/mwmrs/nexura/core/media/MediaStorage.java), [MediaManager](../core/src/main/java/de/mwmrs/nexura/core/admin/MediaManager.java) | `MediaFilenameTest`, `MediaApiTest.uploadReencodesTheImageIntoThePrivateBucket`, `pdfsAreStoredUnchanged` |
+| Rate-Limit für Uploads: 60 je Benutzer in 10 min, jeder Versuch zählt (429) (M4.2) | [UploadThrottle](../core/src/main/java/de/mwmrs/nexura/core/media/UploadThrottle.java) | `MediaApiTest.uploadsAreRateLimitedPerUser` |
+
+### V8 Authorization
+
+| Maßnahme | Umsetzung | Test |
+|---|---|---|
+| Mediathek ab `contributor`; sichtbar sind öffentliche Medien und eigene geschützte, Admins und Editoren sehen alle. Die Regel steht in der Abfrage; ein unsichtbares Medium antwortet wie ein fehlendes (404). Hochladen ab `author`, Ändern durch Admins, Editoren und den hochladenden Author, Löschen nur Admins und Editoren. Ein Duplikat (gleicher SHA-256) wird nur zurückgegeben, wenn es für den Hochladenden sichtbar ist (M4.2) | [MediaApi](../app/src/main/java/de/mwmrs/nexura/app/api/MediaApi.java), `MediaManager` | `MediaApiTest.rolesAndCsrf`, `protectedMediaOfOthersAreInvisibleToAuthors`, `duplicatesReturnTheVisibleMedium` |
+| Löschen nur weich und nur ohne Verweis aus Inhalten (`content_media`, Beitragsbild): sonst 409 `urn:nexura:problem:media-in-use`; Änderungen mit `If-Match` (M4.2) | `MediaManager.delete` | `MediaApiTest.deleteIsSoftAndRefusedWhileInUse` |
+
+### V16 Security Logging and Error Handling
+
+| Maßnahme | Umsetzung | Test |
+|---|---|---|
+| Auditlog: abgewiesene Uploads mit Grund (`media_rejected`), gelöschte Medien (`media_deleted`) (M4.2) | `MediaManager`, `SecurityEvents` | `MediaApiTest.manipulatedFilesAreRejectedAndRecorded`, `deleteIsSoftAndRefusedWhileInUse` |
+
 ## DAST (OWASP ZAP Baseline)
 
 Lauf gegen den Compose-Stack im CI-Job `stack`. Die Jobs `stack`, `image` und `sonar` laufen nur auf `main` und bei manuellem Start, nicht für Pull Requests. Stand M0: **0 FAIL, 2 WARN** (lokal geprüft am 2026-10-26).
@@ -348,3 +375,11 @@ In M0 brechen nur FAIL-Regeln den Build (`-I`); ab M8 sollen auch Befunde der St
 - **Importierte Inhalte:** Der Editor zeigt `body_legacy_html` noch nicht und schickt dann keinen `body`; das importierte HTML bleibt unverändert. Übersetzung in Tiptap und Leeren beim Speichern (SPEC §7.3) folgen mit dem Importer (M7).
 - **E-Mail-Änderung durch Admins:** Die alte Adresse wird nicht benachrichtigt; offene Einladungs- und Reset-Links verfallen, eine neue Einladung muss der Admin erneut senden.
 - **Gelöschte Terme:** Das Löschen erhöht die Version betroffener Inhalte nicht. Wer einen Inhalt mit dem alten Stand speichert, bekommt 422 (unbekannter Term) statt 409.
+
+## Offene Punkte aus M4
+
+- **Auslieferung (M4.3):** `/media/{publicId}/…`, Bildvarianten, Zugriff auf geschützte Medien über `content_media`, `Content-Disposition: attachment` und `Content-Security-Policy: sandbox` für PDFs folgen in M4.3. Bis dahin sind Dateien nur im Bucket.
+- **Gelöschte Medien:** bleiben als Objekt im Bucket; ein endgültiges Entfernen gibt es noch nicht. Schlägt nach einem gescheiterten Datensatz das Entfernen des Objekts fehl, bleibt es verwaist (Warnung im Log).
+- **Produktionspfad ohne Launcher:** Tests und Dev-Modus rufen vips über `docker exec` in einem Container aus derselben Image-Stufe auf. Direkt im App-Container (ohne Launcher) wurden dieselben Befehle unter den Grenzen der Produktion manuell geprüft (Speicherspitzen 101–249 MiB an den Pixelgrenzen, keine Dateien in `/tmp`); ein automatischer Upload gegen den gebauten Stack (CI-Job `stack`) fehlt noch.
+- **Upload-Zähler im Speicher:** Ein Neustart setzt das Rate-Limit zurück (wie bei der IP-Drosselung).
+- **Speicher im Container:** `ulimit -v` gilt je Prozess; die Pipeline besteht aus zwei vips-Prozessen. `mem_limit` 1g und `MaxRAMPercentage=40` lassen dafür Raum; bei mehr Workern `NEXURA_MEM_LIMIT` erhöhen.

@@ -132,24 +132,54 @@ die Cloudflare-API (Aktion `cloudflare`) umsetzen.
 
 ## Ressourcen
 
-`NEXURA_JAVA_OPTS` (Standard `-XX:MaxRAMPercentage=75`) und `NEXURA_MEM_LIMIT`
-(Standard `768m`) begrenzen den Speicher der App.
+`NEXURA_JAVA_OPTS` (Standard `-XX:MaxRAMPercentage=40`) und `NEXURA_MEM_LIMIT`
+(Standard `1g`) begrenzen den Speicher der App. Im selben Container läuft die Bildverarbeitung:
+Je Upload startet die App zwei kurzlebige vips-Prozesse mit höchstens 512 MiB Adressraum
+(`nexura.media.memory-limit-mib`). Gemessen an den Pixelgrenzen (25 MP, WebP 12 MP) brauchen sie
+zusammen 100–250 MiB. Der Heap muss deshalb deutlich unter dem Container-Limit bleiben. Wird
+der Speicher trotzdem knapp, beendet der Kernel zuerst vips (`oom_score_adj`), nicht die JVM.
+
+## Medien
+
+Dateien liegen im privaten Garage-Bucket `media` und werden nur über die App ausgeliefert
+(ab M4.3). Hochgeladene Bilder kodiert die libvips-CLI im App-Container neu (SPEC §11).
+
+| Einstellung | Standard | Bedeutung |
+|---|---|---|
+| `NEXURA_MEDIA_MAX_UPLOAD_SIZE` | `10485760` | größter Upload in Bytes; `quarkus.http.limits.max-body-size` (11M) muss mindestens 64 KiB darüber liegen |
+| `NEXURA_MEDIA_MAX_PIXELS` / `NEXURA_MEDIA_MAX_WEBP_PIXELS` | `25000000` / `12000000` | Pixelgrenze vor dem Dekodieren |
+| `NEXURA_MEDIA_WORKERS` | `1` | gleichzeitige Bildverarbeitungen; je Worker Speicher einplanen |
+| `NEXURA_MEDIA_TIMEOUT` | `PT30S` | Abbruch einer Bildverarbeitung |
+| `NEXURA_MEDIA_MEMORY_LIMIT_MIB` | `512` | Adressraum je vips-Prozess |
+| `NEXURA_MEDIA_UPLOAD_LIMIT` / `NEXURA_MEDIA_UPLOAD_WINDOW` | `60` / `PT10M` | Uploads je Benutzer und Zeitfenster |
+| `NEXURA_MEDIA_S3_ENDPOINT` | `http://garage:3900` | S3-Endpunkt (Garage, Path-Style) |
+
+Die S3-Schlüssel kommen aus den Secrets `s3_access_key` und `s3_secret_key`; ohne sie startet
+die App nicht.
 
 ## Lokale Entwicklung
 
 ```sh
-./dev.sh            # startet PostgreSQL und Mailpit, dann Quarkus im Dev-Modus
-./dev.sh --reset    # löscht vorher die Dev-Datenbank (Beispieldaten werden neu eingespielt)
-./dev.sh --stop     # hält PostgreSQL und Mailpit an
+./dev.sh            # startet PostgreSQL, Mailpit, Garage und vips, dann Quarkus im Dev-Modus
+./dev.sh --reset    # löscht vorher Dev-Datenbank und Medien (Beispieldaten werden neu eingespielt)
+./dev.sh --stop     # hält die Container an
 ```
 
 Ein laufender kompletter Stack (`deploy/compose.yaml`) belegt ebenfalls Port 8080 und wird
 von `dev.sh` angehalten. Von Hand geht es so:
 
 ```sh
-docker compose -f deploy/compose.dev.yaml up -d     # PostgreSQL auf 127.0.0.1:5432, Mailpit
-mvn quarkus:dev -pl app -am                          # inkl. Vite-Dev-Server über Quinoa
+docker compose -f deploy/compose.dev.yaml up -d --build   # PostgreSQL auf 127.0.0.1:5432, Mailpit, Garage, vips
+deploy/scripts/garage-init.sh --dev                        # einmalig: Bucket media und Schlüssel
+mvn quarkus:dev -pl app -am                                # inkl. Vite-Dev-Server über Quinoa
 ```
+
+**Medien in der Entwicklung:** Garage lauscht auf `127.0.0.1:3900` (Bucket `media`, Schlüssel
+aus `deploy/dev-secrets/`). Die Bildverarbeitung läuft im Container `nexura-dev-vips`, der aus
+der Image-Stufe `runtime-base` gebaut wird. Er hat dasselbe vips wie die Produktion, kein Netz
+und ein read-only Dateisystem. Quarkus ruft ihn über `docker exec` auf
+(`nexura.media.vips-launcher`). Die Tests machen es genauso (`VipsTestResource`,
+`GarageTestResource`), Docker und die Docker-CLI müssen also installiert sein.
 
 Im Dev-Modus schreibt Quarkus das OpenAPI-Dokument nach `app/target/openapi/`, nicht nach
 `api/`; die eingecheckten Dateien entstehen nur bei `mvn verify`.

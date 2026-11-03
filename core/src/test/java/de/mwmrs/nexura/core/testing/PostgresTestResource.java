@@ -1,8 +1,6 @@
 package de.mwmrs.nexura.core.testing;
 
 import io.quarkus.test.common.QuarkusTestResourceLifecycleManager;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.util.HexFormat;
 import java.util.Map;
@@ -39,7 +37,7 @@ public class PostgresTestResource implements QuarkusTestResourceLifecycleManager
                 .withCopyToContainer(Transferable.of(migratorPassword), SECRETS + "db_migrator_password")
                 .withCopyToContainer(Transferable.of(appPassword), SECRETS + "db_app_password")
                 .withCopyFileToContainer(
-                        MountableFile.forHostPath(dbInitScript(), 0755),
+                        MountableFile.forHostPath(Repository.file("deploy/scripts/db-init/01-roles.sh"), 0755),
                         "/docker-entrypoint-initdb.d/01-roles.sh");
         container.start();
 
@@ -58,18 +56,6 @@ public class PostgresTestResource implements QuarkusTestResourceLifecycleManager
         if (container != null) {
             container.stop();
         }
-    }
-
-    private static Path dbInitScript() {
-        Path dir = Path.of("").toAbsolutePath();
-        while (dir != null) {
-            Path script = dir.resolve("deploy/scripts/db-init/01-roles.sh");
-            if (Files.isRegularFile(script)) {
-                return script;
-            }
-            dir = dir.getParent();
-        }
-        throw new IllegalStateException("deploy/scripts/db-init/01-roles.sh not found");
     }
 
     private static String randomPassword() {

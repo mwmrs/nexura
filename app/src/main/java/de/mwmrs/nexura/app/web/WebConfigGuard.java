@@ -4,37 +4,45 @@ import de.mwmrs.nexura.core.auth.KeyRing;
 import de.mwmrs.nexura.core.config.NexuraConfig;
 import io.quarkus.runtime.LaunchMode;
 import io.quarkus.runtime.StartupEvent;
+import io.quarkus.runtime.configuration.MemorySize;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Singleton;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 /**
- * Refuses to start the web app in production without the settings that login, e-mails and
- * sessions depend on. Complements {@code ProductionConfigGuard} in core, which the importer shares.
+ * Refuses to start the web app in production without the settings that login, e-mails, sessions
+ * and media depend on. Complements {@code ProductionConfigGuard} in core, which the importer shares.
  */
 @Singleton
 public class WebConfigGuard {
 
-    private final NexuraConfig config;
+    /** Room for the multipart envelope and the text fields of an upload. */
+    static final long MULTIPART_ENVELOPE = 64 * 1024;
 
-    WebConfigGuard(NexuraConfig config) {
+    private final NexuraConfig config;
+    private final long maxBodySize;
+
+    WebConfigGuard(NexuraConfig config,
+            @ConfigProperty(name = "quarkus.http.limits.max-body-size") MemorySize maxBodySize) {
         this.config = config;
+        this.maxBodySize = maxBodySize.asLongValue();
     }
 
     void onStart(@Observes StartupEvent event) {
         if (LaunchMode.current() != LaunchMode.NORMAL) {
             return;
         }
-        List<String> violations = check(config);
+        List<String> violations = check(config, maxBodySize);
         if (!violations.isEmpty()) {
             throw new IllegalStateException("Unsafe configuration for production: " + String.join("; ", violations));
         }
     }
 
-    static List<String> check(NexuraConfig config) {
+    static List<String> check(NexuraConfig config, long maxBodySize) {
         List<String> violations = new ArrayList<>();
         Optional<String> baseUrl = config.site().baseUrl();
         if (baseUrl.isEmpty() || !isHttpsOrigin(baseUrl.get())) {
@@ -47,6 +55,14 @@ public class WebConfigGuard {
         if (!KeyRing.isValid(keys.totp()) || !KeyRing.isValid(keys.ipHash()) || !KeyRing.isValid(keys.csrf())) {
             violations.add("the secrets totp_encryption_key, ip_hash_key and csrf_key must contain at least "
                     + "32 random bytes as hex");
+        }
+        NexuraConfig.S3 s3 = config.media().s3();
+        if (s3.accessKey().isEmpty() || s3.secretKey().isEmpty()) {
+            violations.add("the secrets s3_access_key and s3_secret_key must be set");
+        }
+        if (config.media().maxUploadSize() + MULTIPART_ENVELOPE > maxBodySize) {
+            violations.add("quarkus.http.limits.max-body-size must exceed nexura.media.max-upload-size by at least "
+                    + MULTIPART_ENVELOPE + " bytes");
         }
         return violations;
     }

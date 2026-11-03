@@ -1,0 +1,408 @@
+package de.mwmrs.nexura.core.admin;
+
+import de.mwmrs.nexura.core.access.Role;
+import de.mwmrs.nexura.core.access.Viewer;
+import de.mwmrs.nexura.core.auth.Client;
+import de.mwmrs.nexura.core.auth.IpHasher;
+import de.mwmrs.nexura.core.auth.SecurityEvents;
+import de.mwmrs.nexura.core.auth.SecurityEvents.Type;
+import de.mwmrs.nexura.core.config.NexuraConfig;
+import de.mwmrs.nexura.core.content.AccessControl.Condition;
+import de.mwmrs.nexura.core.editing.InvalidInputException;
+import de.mwmrs.nexura.core.editing.StaleVersionException;
+import de.mwmrs.nexura.core.editing.Violation;
+import de.mwmrs.nexura.core.media.FileSignature;
+import de.mwmrs.nexura.core.media.ImageProcessor;
+import de.mwmrs.nexura.core.media.Media;
+import de.mwmrs.nexura.core.media.MediaFormat;
+import de.mwmrs.nexura.core.media.MediaStorage;
+import de.mwmrs.nexura.core.media.MediaVisibility;
+import de.mwmrs.nexura.core.media.UnusableFileException;
+import de.mwmrs.nexura.core.media.UnusableFileException.Reason;
+import de.mwmrs.nexura.core.media.UploadThrottle;
+import de.mwmrs.nexura.core.user.AppUser;
+import io.quarkus.narayana.jta.QuarkusTransaction;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.OptimisticLockException;
+import jakarta.transaction.Transactional;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Clock;
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import org.jboss.logging.Logger;
+
+/**
+ * The media library for the admin (SPEC §11, §14). Everyone from contributor up sees public media
+ * and their own protected ones, admins and editors see all; authors and above upload; admins and
+ * editors change every medium, authors their own; only admins and editors delete (SPEC §6.1).
+ *
+ * <p>An upload is checked by its signature, images are re-encoded outside any transaction, the
+ * file goes to the bucket and only then is the row written. An upload identical to a medium the
+ * uploader may see returns that medium instead of storing the file twice.
+ */
+@ApplicationScoped
+public class MediaManager {
+
+    private static final Logger LOG = Logger.getLogger(MediaManager.class);
+
+    static final int MAX_FILENAME = 255;
+    static final int MAX_ALT = 1000;
+    static final int MAX_CAPTION = 2000;
+
+    private final EntityManager entityManager;
+    private final ImageProcessor images;
+    private final MediaStorage storage;
+    private final UploadThrottle throttle;
+    private final SecurityEvents events;
+    private final IpHasher ipHasher;
+    private final NexuraConfig.Media config;
+    private final Clock clock;
+
+    MediaManager(EntityManager entityManager, ImageProcessor images, MediaStorage storage, UploadThrottle throttle,
+            SecurityEvents events, IpHasher ipHasher, NexuraConfig config, Clock clock) {
+        this.entityManager = entityManager;
+        this.images = images;
+        this.storage = storage;
+        this.throttle = throttle;
+        this.events = events;
+        this.ipHasher = ipHasher;
+        this.config = config.media();
+        this.clock = clock;
+    }
+
+    /** Media newest first, optionally of one kind and visibility and matching a search in name, alt text and caption. */
+    public MediaList list(Viewer viewer, MediaKind kind, MediaVisibility visibility, String search, int page,
+            int size) {
+        requireStaff(viewer);
+        Lists.checkPage(page, size);
+        Condition visible = visible(viewer);
+        StringBuilder where = new StringBuilder(visible.hql());
+        Map<String, Object> parameters = new HashMap<>(visible.parameters());
+        if (kind != null) {
+            where.append(kind == MediaKind.PDF ? " and m.format = :pdf" : " and m.format <> :pdf");
+            parameters.put("pdf", MediaFormat.PDF);
+        }
+        if (visibility != null) {
+            where.append(" and m.visibility = :visibility");
+            parameters.put("visibility", visibility);
+        }
+        String like = Lists.likePattern(search);
+        if (like != null) {
+            where.append(" and (lower(m.originalFilename) like :search escape '\\'"
+                    + " or lower(coalesce(m.altText, '')) like :search escape '\\'"
+                    + " or lower(coalesce(m.caption, '')) like :search escape '\\')");
+            parameters.put("search", like);
+        }
+        Condition filter = new Condition(where.toString(), parameters);
+        long total = filter.bind(entityManager.createQuery("select count(m) from Media m where " + filter.hql(),
+                Long.class)).getSingleResult();
+        List<Media> rows = filter.bind(entityManager.createQuery("from Media m where " + filter.hql()
+                        + " order by m.createdAt desc, m.id desc", Media.class))
+                .setFirstResult((page - 1) * size)
+                .setMaxResults(size)
+                .getResultList();
+        Map<Long, String> names = uploaderNames(rows);
+        List<MediaDetail> items = rows.stream().map(m -> detail(viewer, m, names.get(m.uploadedBy))).toList();
+        return new MediaList(items, total, page, size);
+    }
+
+    public MediaDetail get(Viewer viewer, UUID id) {
+        requireStaff(viewer);
+        return detail(viewer, load(viewer, id));
+    }
+
+    /**
+     * Checks, re-encodes and stores an upload. Rejected files are recorded as security events;
+     * every attempt counts towards the user's upload limit.
+     */
+    public UploadResult upload(Viewer viewer, Client client, MediaUpload upload) {
+        requireUpload(viewer);
+        if (!throttle.tryAcquire(viewer.userId())) {
+            throw new UploadLimitException();
+        }
+        List<Violation> violations = new ArrayList<>();
+        String alt = text(upload.alt(), "alt", MAX_ALT, violations);
+        String caption = text(upload.caption(), "caption", MAX_CAPTION, violations);
+        Lists.throwIfAny(violations);
+        MediaVisibility visibility = upload.visibility() == null ? MediaVisibility.PUBLIC : upload.visibility();
+        byte[] data = upload.data();
+        if (data == null || data.length == 0) {
+            throw new InvalidInputException("file", "is required");
+        }
+        if (data.length > config.maxUploadSize()) {
+            throw reject(viewer, client, Reason.TOO_LARGE);
+        }
+        String sha256 = sha256(data);
+        Optional<Media> duplicate = duplicate(viewer, sha256);
+        if (duplicate.isPresent()) {
+            return new UploadResult(detail(viewer, duplicate.get()), false);
+        }
+
+        MediaFormat format = FileSignature.detect(data).orElseThrow(() -> reject(viewer, client,
+                Reason.UNSUPPORTED_TYPE));
+        byte[] stored = data;
+        Integer width = null;
+        Integer height = null;
+        if (format.isImage()) {
+            try {
+                ImageProcessor.Result image = images.process(format, data);
+                stored = image.data();
+                width = image.width();
+                height = image.height();
+            } catch (UnusableFileException e) {
+                throw reject(viewer, client, e.reason());
+            }
+        }
+
+        Media media = new Media();
+        media.publicId = UUID.randomUUID();
+        media.storageKey = MediaStorage.originalKey(media.publicId, format);
+        media.originalFilename = filename(upload.filename(), format);
+        media.format = format;
+        media.sizeBytes = stored.length;
+        media.sha256 = sha256;
+        media.width = width;
+        media.height = height;
+        media.altText = alt;
+        media.caption = caption;
+        media.visibility = visibility;
+        media.uploadedBy = viewer.userId();
+        storage.put(media.storageKey, stored, format);
+        try {
+            return QuarkusTransaction.requiringNew().call(() -> {
+                // Two identical uploads at the same time: the second one finds the first.
+                entityManager.createNativeQuery("SELECT pg_advisory_xact_lock(hashtextextended(?1, 0))")
+                        .setParameter(1, sha256)
+                        .getSingleResult();
+                Optional<Media> raced = duplicate(viewer, sha256);
+                if (raced.isPresent()) {
+                    removeQuietly(media.storageKey);
+                    return new UploadResult(detail(viewer, raced.get()), false);
+                }
+                entityManager.persist(media);
+                entityManager.flush();
+                entityManager.refresh(media);
+                return new UploadResult(detail(viewer, media), true);
+            });
+        } catch (RuntimeException e) {
+            removeQuietly(media.storageKey);
+            throw e;
+        }
+    }
+
+    /** Replaces alt text, caption and visibility. */
+    @Transactional
+    public MediaDetail update(Viewer viewer, UUID id, long expectedVersion, MediaInput input) {
+        requireStaff(viewer);
+        Media media = load(viewer, id);
+        if (!mayWrite(viewer, media)) {
+            throw new ActionForbiddenException("change media");
+        }
+        requireVersion(media.version, expectedVersion);
+        List<Violation> violations = new ArrayList<>();
+        String alt = text(input.alt(), "alt", MAX_ALT, violations);
+        String caption = text(input.caption(), "caption", MAX_CAPTION, violations);
+        if (input.visibility() == null) {
+            violations.add(new Violation("visibility", "is required"));
+        }
+        Lists.throwIfAny(violations);
+        media.altText = alt;
+        media.caption = caption;
+        media.visibility = input.visibility();
+        flush();
+        return detail(viewer, media);
+    }
+
+    /**
+     * Deletes softly; the file stays in the bucket. Refused while content refers to the medium
+     * (SPEC §5.4).
+     */
+    @Transactional
+    public void delete(Viewer viewer, Client client, UUID id, long expectedVersion) {
+        requireStaff(viewer);
+        Media media = load(viewer, id);
+        if (!mayDelete(viewer)) {
+            throw new ActionForbiddenException("delete media");
+        }
+        requireVersion(media.version, expectedVersion);
+        long references = ((Number) entityManager.createNativeQuery("SELECT (SELECT count(*) FROM content_media"
+                        + " WHERE media_id = ?1) + (SELECT count(*) FROM content WHERE featured_media_id = ?1)")
+                .setParameter(1, media.id)
+                .getSingleResult()).longValue();
+        if (references > 0) {
+            throw new MediaInUseException();
+        }
+        media.deletedAt = OffsetDateTime.now(clock);
+        flush();
+        events.record(Type.MEDIA_DELETED, viewer.userId(), ipHasher.hash(client.ip()),
+                Map.of("media_id", media.id, "visibility", media.visibility.code()));
+    }
+
+    // Internals
+
+    /** Media the viewer may see in the library; never deleted ones. */
+    private static Condition visible(Viewer viewer) {
+        if (viewer.role() == Role.ADMIN || viewer.role() == Role.EDITOR) {
+            return new Condition("m.deletedAt is null", Map.of());
+        }
+        return new Condition("m.deletedAt is null and (m.visibility = :mPublic or m.uploadedBy = :mViewer)",
+                Map.of("mPublic", MediaVisibility.PUBLIC, "mViewer", viewer.userId()));
+    }
+
+    /** Unknown, deleted and invisible media answer alike. */
+    private Media load(Viewer viewer, UUID id) {
+        Condition visible = visible(viewer);
+        return visible.bind(entityManager.createQuery("from Media m where m.publicId = :id and " + visible.hql(),
+                        Media.class))
+                .setParameter("id", id)
+                .getResultStream()
+                .findFirst()
+                .orElseThrow(() -> new UnknownRecordException("media"));
+    }
+
+    private Optional<Media> duplicate(Viewer viewer, String sha256) {
+        Condition visible = visible(viewer);
+        return visible.bind(entityManager.createQuery("from Media m where m.sha256 = :sha256 and " + visible.hql()
+                        + " order by m.id", Media.class))
+                .setParameter("sha256", sha256)
+                .setMaxResults(1)
+                .getResultStream()
+                .findFirst();
+    }
+
+    /** Records the rejected upload and answers with the rule it breaks, as a 422 for {@code file}. */
+    private InvalidInputException reject(Viewer viewer, Client client, Reason reason) {
+        events.record(Type.MEDIA_REJECTED, viewer.userId(), ipHasher.hash(client.ip()),
+                Map.of("reason", reason.name().toLowerCase(Locale.ROOT)));
+        return new InvalidInputException("file", switch (reason) {
+            case UNSUPPORTED_TYPE -> "must be a JPEG, PNG, GIF, WebP or PDF file";
+            case TOO_LARGE -> "must not be larger than " + megabytes(config.maxUploadSize()) + " MB";
+            case TOO_MANY_PIXELS -> "must not have more than " + megapixels(config.maxPixels())
+                    + " megapixels (WebP: " + megapixels(config.maxWebpPixels()) + ")";
+            case DAMAGED -> "is damaged or does not match its file type";
+        });
+    }
+
+    private static String megabytes(long bytes) {
+        return formatMillions(bytes / (1024.0 * 1024.0));
+    }
+
+    private static String megapixels(long pixels) {
+        return formatMillions(pixels / 1_000_000.0);
+    }
+
+    private static String formatMillions(double value) {
+        return value == Math.rint(value) ? Long.toString((long) value) : String.format(Locale.ROOT, "%.1f", value);
+    }
+
+    private void removeQuietly(String key) {
+        try {
+            storage.delete(key);
+        } catch (RuntimeException e) {
+            LOG.warnf(e, "Could not remove the orphaned object %s", key);
+        }
+    }
+
+    private static boolean mayWrite(Viewer viewer, Media media) {
+        return viewer.role() == Role.ADMIN || viewer.role() == Role.EDITOR
+                || (viewer.role() == Role.AUTHOR && viewer.userId().equals(media.uploadedBy));
+    }
+
+    private static boolean mayDelete(Viewer viewer) {
+        return viewer.role() == Role.ADMIN || viewer.role() == Role.EDITOR;
+    }
+
+    private static void requireStaff(Viewer viewer) {
+        if (!viewer.isAuthenticated() || !viewer.role().isStaff()) {
+            throw new ActionForbiddenException("read media");
+        }
+    }
+
+    private static void requireUpload(Viewer viewer) {
+        if (!viewer.isAuthenticated()
+                || (viewer.role() != Role.ADMIN && viewer.role() != Role.EDITOR && viewer.role() != Role.AUTHOR)) {
+            throw new ActionForbiddenException("upload media");
+        }
+    }
+
+    private static void requireVersion(long version, long expected) {
+        if (version != expected) {
+            throw new StaleVersionException();
+        }
+    }
+
+    private void flush() {
+        try {
+            entityManager.flush();
+        } catch (OptimisticLockException e) {
+            throw new StaleVersionException();
+        }
+    }
+
+    private static String text(String value, String field, int max, List<Violation> violations) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        String text = value.strip();
+        if (text.length() > max) {
+            violations.add(new Violation(field, "must have at most " + max + " characters"));
+        }
+        return text;
+    }
+
+    /** The name without any path and control characters, for display only. */
+    static String filename(String value, MediaFormat format) {
+        String name = value == null ? "" : value;
+        name = name.substring(Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\')) + 1);
+        name = name.codePoints()
+                .filter(c -> !Character.isISOControl(c) && Character.getType(c) != Character.FORMAT)
+                .collect(StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append)
+                .toString()
+                .strip();
+        if (name.isEmpty() || name.equals(".") || name.equals("..")) {
+            name = "datei." + format.extension();
+        }
+        return name.length() > MAX_FILENAME ? name.substring(0, MAX_FILENAME) : name;
+    }
+
+    private static String sha256(byte[] data) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(data));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private Map<Long, String> uploaderNames(List<Media> media) {
+        List<Long> ids = media.stream().map(m -> m.uploadedBy).filter(id -> id != null).distinct().toList();
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        return entityManager.createQuery("from AppUser u where u.id in :ids", AppUser.class)
+                .setParameter("ids", ids)
+                .getResultStream()
+                .collect(Collectors.toMap(u -> u.id, u -> u.displayName == null ? u.username : u.displayName));
+    }
+
+    private MediaDetail detail(Viewer viewer, Media media) {
+        String name = media.uploadedBy == null ? null : uploaderNames(List.of(media)).get(media.uploadedBy);
+        return detail(viewer, media, name);
+    }
+
+    private static MediaDetail detail(Viewer viewer, Media media, String uploaderName) {
+        return new MediaDetail(media.publicId, media.originalFilename, media.format, media.sizeBytes, media.width,
+                media.height, media.altText, media.caption, media.visibility, media.uploadedBy, uploaderName,
+                media.createdAt, media.updatedAt, media.version,
+                new MediaPermissions(mayWrite(viewer, media), mayDelete(viewer)));
+    }
+}

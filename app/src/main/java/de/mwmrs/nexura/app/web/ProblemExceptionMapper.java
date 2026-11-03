@@ -1,11 +1,14 @@
 package de.mwmrs.nexura.app.web;
 
 import de.mwmrs.nexura.core.admin.ActionForbiddenException;
+import de.mwmrs.nexura.core.admin.MediaInUseException;
 import de.mwmrs.nexura.core.admin.UnknownRecordException;
+import de.mwmrs.nexura.core.admin.UploadLimitException;
 import de.mwmrs.nexura.core.editing.ContentForbiddenException;
 import de.mwmrs.nexura.core.editing.ContentNotFoundException;
 import de.mwmrs.nexura.core.editing.InvalidInputException;
 import de.mwmrs.nexura.core.editing.StaleVersionException;
+import de.mwmrs.nexura.core.media.MediaBusyException;
 import de.mwmrs.nexura.core.render.InvalidDocumentException;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
@@ -55,6 +58,26 @@ public class ProblemExceptionMapper {
     @ServerExceptionMapper
     public Response mapConflict(StaleVersionException e) {
         return problem(409, "Conflict");
+    }
+
+    /** Content still refers to the medium (SPEC §5.4). */
+    @ServerExceptionMapper
+    public Response mapMediaInUse(MediaInUseException e) {
+        return Response.status(409).type(Problem.MEDIA_TYPE).entity(Problem.mediaInUse()).build();
+    }
+
+    @ServerExceptionMapper
+    public Response mapUploadLimit(UploadLimitException e) {
+        return problem(429, "Too Many Requests");
+    }
+
+    @ServerExceptionMapper
+    public Response mapMediaBusy(MediaBusyException e) {
+        return Response.status(503)
+                .header("Retry-After", "10")
+                .type(Problem.MEDIA_TYPE)
+                .entity(Problem.of(503, "Service Unavailable"))
+                .build();
     }
 
     @ServerExceptionMapper

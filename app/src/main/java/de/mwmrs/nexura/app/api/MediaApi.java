@@ -1,0 +1,127 @@
+package de.mwmrs.nexura.app.api;
+
+import de.mwmrs.nexura.core.admin.MediaDetail;
+import de.mwmrs.nexura.core.admin.MediaInput;
+import de.mwmrs.nexura.core.admin.MediaKind;
+import de.mwmrs.nexura.core.admin.MediaList;
+import de.mwmrs.nexura.core.admin.MediaManager;
+import de.mwmrs.nexura.core.admin.MediaUpload;
+import de.mwmrs.nexura.core.admin.UploadResult;
+import de.mwmrs.nexura.core.editing.InvalidInputException;
+import de.mwmrs.nexura.core.media.MediaVisibility;
+import jakarta.annotation.security.RolesAllowed;
+import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.DELETE;
+import jakarta.ws.rs.DefaultValue;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.HeaderParam;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.PUT;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.QueryParam;
+import jakarta.ws.rs.core.HttpHeaders;
+import jakarta.ws.rs.core.MediaType;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.net.URI;
+import java.nio.file.Files;
+import java.util.UUID;
+import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
+import org.jboss.resteasy.reactive.RestForm;
+import org.jboss.resteasy.reactive.RestResponse;
+import org.jboss.resteasy.reactive.multipart.FileUpload;
+
+/**
+ * The media library (SPEC §11, §14). Everyone in the admin reads it, authors and above upload,
+ * admins and editors delete (SPEC §6.1). Changes need the current version as {@code If-Match}.
+ * The files themselves are delivered under {@code /media/…}, not here.
+ */
+@Path("/api/v1/media")
+@RolesAllowed({"admin", "editor", "author", "contributor"})
+@Produces(MediaType.APPLICATION_JSON)
+public class MediaApi {
+
+    private final MediaManager media;
+    private final Caller caller;
+
+    MediaApi(MediaManager media, Caller caller) {
+        this.media = media;
+        this.caller = caller;
+    }
+
+    @GET
+    public MediaList list(
+            @QueryParam("kind") @Parameter(schema = @Schema(type = SchemaType.STRING,
+                    enumeration = {"image", "pdf"})) String kind,
+            @QueryParam("visibility") @Parameter(schema = @Schema(type = SchemaType.STRING,
+                    enumeration = {"public", "protected"})) String visibility,
+            @QueryParam("q") String search,
+            @QueryParam("page") @DefaultValue("1") int page,
+            @QueryParam("size") @DefaultValue("50") int size) {
+        return media.list(caller.viewer(), ApiParams.parse(MediaKind.class, kind, "kind"),
+                ApiParams.parse(MediaVisibility.class, visibility, "visibility"), search, page, size);
+    }
+
+    /**
+     * Uploads a JPEG, PNG, GIF, WebP or PDF; images are re-encoded. 201 for a new medium, 200 with
+     * the existing one if the same file is already in the library for the caller.
+     */
+    @RolesAllowed({"admin", "editor", "author"})
+    @Consumes(MediaType.MULTIPART_FORM_DATA)
+    @POST
+    public RestResponse<MediaDetail> upload(
+            @RestForm("file") FileUpload file,
+            @RestForm("alt") String alt,
+            @RestForm("caption") String caption,
+            @RestForm("visibility") @Schema(enumeration = {"public", "protected"}) String visibility) {
+        if (file == null) {
+            throw new InvalidInputException("file", "is required");
+        }
+        byte[] data;
+        try {
+            data = Files.readAllBytes(file.uploadedFile());
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        UploadResult result = media.upload(caller.viewer(), caller.client(), new MediaUpload(data, file.fileName(),
+                alt, caption, ApiParams.parse(MediaVisibility.class, visibility, "visibility")));
+        MediaDetail detail = result.media();
+        if (!result.created()) {
+            return ApiParams.withTag(detail, detail.version());
+        }
+        return RestResponse.ResponseBuilder.<MediaDetail>created(URI.create("/api/v1/media/" + detail.id()))
+                .entity(detail)
+                .tag(ApiParams.tag(detail.version()))
+                .build();
+    }
+
+    @GET
+    @Path("{id}")
+    public RestResponse<MediaDetail> get(@PathParam("id") UUID id) {
+        MediaDetail detail = media.get(caller.viewer(), id);
+        return ApiParams.withTag(detail, detail.version());
+    }
+
+    /** Replaces alt text, caption and visibility; authors change only their own media. */
+    @RolesAllowed({"admin", "editor", "author"})
+    @Consumes(MediaType.APPLICATION_JSON)
+    @PUT
+    @Path("{id}")
+    public RestResponse<MediaDetail> update(@PathParam("id") UUID id,
+            @HeaderParam(HttpHeaders.IF_MATCH) String ifMatch, MediaInput input) {
+        MediaDetail detail = media.update(caller.viewer(), id, ApiParams.version(ifMatch), ApiParams.required(input));
+        return ApiParams.withTag(detail, detail.version());
+    }
+
+    /** Deletes softly; refused with 409 while content refers to the medium. */
+    @RolesAllowed({"admin", "editor"})
+    @DELETE
+    @Path("{id}")
+    public void delete(@PathParam("id") UUID id, @HeaderParam(HttpHeaders.IF_MATCH) String ifMatch) {
+        media.delete(caller.viewer(), caller.client(), id, ApiParams.version(ifMatch));
+    }
+}

@@ -52,6 +52,14 @@
                 <scope>import</scope>
             </dependency>
             <dependency>
+                <!-- Quarkiverse Amazon Services (S3 client for Garage, SPEC §3), same platform release -->
+                <groupId>${quarkus.platform.group-id}</groupId>
+                <artifactId>quarkus-amazon-services-bom</artifactId>
+                <version>${quarkus.platform.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
                 <groupId>de.mwmrs.nexura</groupId>
                 <artifactId>nexura-plugin-api</artifactId>
                 <version>${project.version}</version>

@@ -1,10 +1,10 @@
 #!/bin/sh
-# Starts Nexura locally for development: PostgreSQL and Mailpit from deploy/compose.dev.yaml,
-# then Quarkus dev mode including the Angular dev server.
+# Starts Nexura locally for development: PostgreSQL, Mailpit, Garage and the vips container
+# from deploy/compose.dev.yaml, then Quarkus dev mode including the Vite dev server.
 #
 #   ./dev.sh          start (the dev database keeps its data)
-#   ./dev.sh --reset  delete the dev database first, so the seed data is loaded again
-#   ./dev.sh --stop   stop PostgreSQL and Mailpit
+#   ./dev.sh --reset  delete the dev database and media first, so the seed data is loaded again
+#   ./dev.sh --stop   stop the containers
 set -eu
 
 root=$(cd "$(dirname "$0")" && pwd)
@@ -13,7 +13,7 @@ compose="docker compose -f $root/deploy/compose.dev.yaml"
 case "${1:-}" in
     "") ;;
     --reset)
-        echo "Deleting the dev database ..."
+        echo "Deleting the dev database and media ..."
         $compose down -v
         ;;
     --stop)
@@ -38,12 +38,13 @@ if [ -n "$running" ]; then
     docker stop $running >/dev/null
 fi
 
-$compose up -d --wait
+$compose up -d --wait --build
+"$root/deploy/scripts/garage-init.sh" --dev >/dev/null
 
 cat <<'EOF'
 
   Site:     http://localhost:8080          Login: http://localhost:8080/login
-  Mailpit:  http://localhost:8025
+  Mailpit:  http://localhost:8025          S3 (Garage): http://localhost:3900, bucket media
   Users:    mitglied, team, beitrag, autorin, redaktion, admin
   Password: nexura-dev-passwort           (staff accounts set up 2FA on first login)
 

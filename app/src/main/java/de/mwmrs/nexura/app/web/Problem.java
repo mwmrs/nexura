@@ -15,6 +15,9 @@ public record Problem(String type, String title, int status,
     /** Type of the 403 for a sensitive action whose last re-authentication is too old (SPEC §13.3). */
     public static final String REAUTH_REQUIRED = "urn:nexura:problem:reauth-required";
 
+    /** Type of the 409 for deleting a medium that content still refers to (SPEC §5.4). */
+    public static final String MEDIA_IN_USE = "urn:nexura:problem:media-in-use";
+
     public record FieldError(String field, String message) {
     }
 
@@ -24,6 +27,10 @@ public record Problem(String type, String title, int status,
 
     public static Problem reauthRequired() {
         return new Problem(REAUTH_REQUIRED, "Re-authentication required", 403, null);
+    }
+
+    public static Problem mediaInUse() {
+        return new Problem(MEDIA_IN_USE, "Medium in use", 409, null);
     }
 
     public static Problem invalid(List<FieldError> errors) {
