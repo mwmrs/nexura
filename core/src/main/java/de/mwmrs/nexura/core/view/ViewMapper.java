@@ -8,6 +8,7 @@ import de.mwmrs.nexura.core.content.ContentPage;
 import de.mwmrs.nexura.core.content.Visibility;
 import de.mwmrs.nexura.core.html.UrlPolicy;
 import de.mwmrs.nexura.core.link.Permalinks;
+import de.mwmrs.nexura.core.media.MediaImages;
 import de.mwmrs.nexura.core.menu.MenuEntry;
 import de.mwmrs.nexura.core.render.BlockRenderer;
 import de.mwmrs.nexura.core.setting.SiteSettings;
@@ -37,14 +38,16 @@ public class ViewMapper {
     private final TermService termService;
     private final BlockRenderer blockRenderer;
     private final AccessControl accessControl;
+    private final MediaImages mediaImages;
 
     ViewMapper(Permalinks permalinks, UserService userService, TermService termService, BlockRenderer blockRenderer,
-            AccessControl accessControl) {
+            AccessControl accessControl, MediaImages mediaImages) {
         this.permalinks = permalinks;
         this.userService = userService;
         this.termService = termService;
         this.blockRenderer = blockRenderer;
         this.accessControl = accessControl;
+        this.mediaImages = mediaImages;
     }
 
     public static SiteView site(SiteSettings site) {
@@ -90,6 +93,8 @@ public class ViewMapper {
                 url,
                 excerpt(content),
                 blockRenderer.renderBody(content.body, content.bodyLegacyHtml),
+                content.featuredMediaId == null ? null
+                        : mediaImages.byId(List.of(content.featuredMediaId)).get(content.featuredMediaId),
                 userService.findById(content.authorId).map(ViewMapper::author).orElse(null),
                 iso(content.publishedAt),
                 label(content.publishedAt, site),

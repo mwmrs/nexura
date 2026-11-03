@@ -7,6 +7,7 @@ import de.mwmrs.nexura.core.content.Visibility;
 import jakarta.validation.constraints.NotNull;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * A content item for the editor. {@code version} is also sent as {@code ETag}.
@@ -31,6 +32,7 @@ public record ContentDetail(
         String layout,
         @NotNull Boolean commentsEnabled,
         @NotNull Seo seo,
+        UUID featuredMediaId,
         OffsetDateTime publishedAt,
         @NotNull OffsetDateTime createdAt,
         @NotNull OffsetDateTime updatedAt,

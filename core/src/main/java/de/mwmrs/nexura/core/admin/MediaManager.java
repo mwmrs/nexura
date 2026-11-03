@@ -15,6 +15,7 @@ import de.mwmrs.nexura.core.media.FileSignature;
 import de.mwmrs.nexura.core.media.ImageProcessor;
 import de.mwmrs.nexura.core.media.Media;
 import de.mwmrs.nexura.core.media.MediaFormat;
+import de.mwmrs.nexura.core.media.MediaRules;
 import de.mwmrs.nexura.core.media.MediaStorage;
 import de.mwmrs.nexura.core.media.MediaVisibility;
 import de.mwmrs.nexura.core.media.UnusableFileException;
@@ -252,11 +253,7 @@ public class MediaManager {
 
     /** Media the viewer may see in the library; never deleted ones. */
     private static Condition visible(Viewer viewer) {
-        if (viewer.role() == Role.ADMIN || viewer.role() == Role.EDITOR) {
-            return new Condition("m.deletedAt is null", Map.of());
-        }
-        return new Condition("m.deletedAt is null and (m.visibility = :mPublic or m.uploadedBy = :mViewer)",
-                Map.of("mPublic", MediaVisibility.PUBLIC, "mViewer", viewer.userId()));
+        return MediaRules.libraryVisible(viewer);
     }
 
     /** Unknown, deleted and invisible media answer alike. */

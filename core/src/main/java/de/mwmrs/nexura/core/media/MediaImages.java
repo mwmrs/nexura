@@ -1,0 +1,75 @@
+package de.mwmrs.nexura.core.media;
+
+import de.mwmrs.nexura.core.config.NexuraConfig;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.persistence.EntityManager;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.StringJoiner;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+/**
+ * Images for rendering (SPEC §11): looks up the media of a document in one query and builds
+ * their URLs and {@code srcset}. Access is not checked here: whoever sees the content sees its
+ * images, and {@link MediaDelivery} decides when the browser fetches them. Deleted media and PDFs
+ * are left out.
+ */
+@ApplicationScoped
+public class MediaImages {
+
+    /** The {@code src} for browsers without {@code srcset} support: no wider than this. */
+    static final int FALLBACK_WIDTH = 1280;
+
+    private final EntityManager entityManager;
+    private final List<Integer> widths;
+
+    MediaImages(EntityManager entityManager, NexuraConfig config) {
+        this.entityManager = entityManager;
+        this.widths = config.media().widths().stream().sorted().toList();
+    }
+
+    public Map<UUID, ImageView> byPublicId(Collection<UUID> ids) {
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        return entityManager.createQuery("from Media m where m.publicId in :ids and m.deletedAt is null"
+                        + " and m.format <> :pdf", Media.class)
+                .setParameter("ids", ids)
+                .setParameter("pdf", MediaFormat.PDF)
+                .getResultStream()
+                .collect(Collectors.toMap(m -> m.publicId, this::view));
+    }
+
+    public Map<Long, ImageView> byId(Collection<Long> ids) {
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        return entityManager.createQuery("from Media m where m.id in :ids and m.deletedAt is null"
+                        + " and m.format <> :pdf", Media.class)
+                .setParameter("ids", ids)
+                .setParameter("pdf", MediaFormat.PDF)
+                .getResultStream()
+                .collect(Collectors.toMap(m -> m.id, this::view));
+    }
+
+    ImageView view(Media media) {
+        String base = "/media/" + media.publicId + "/";
+        String original = base + "original." + media.format.extension();
+        String src = original;
+        StringJoiner srcset = new StringJoiner(", ");
+        for (int width : widths) {
+            if (width < media.width) {
+                String url = base + "w" + width + ".webp";
+                srcset.add(url + " " + width + "w");
+                if (width <= FALLBACK_WIDTH) {
+                    src = url;
+                }
+            }
+        }
+        srcset.add(original + " " + media.width + "w");
+        return new ImageView(src, srcset.toString(), media.width, media.height,
+                media.altText == null ? "" : media.altText);
+    }
+}

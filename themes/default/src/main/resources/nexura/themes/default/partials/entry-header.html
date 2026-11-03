@@ -9,4 +9,8 @@
     {#if content.author} · <a href="{content.author.url}">{content.author.name}</a>{/if}
   </p>
   {/if}
+  {#if content.featuredImage}
+  {! Above the fold, so loaded at once; the hero layout shows it in the wide column. !}
+  <figure class="entry-image"><img src="{content.featuredImage.src}" srcset="{content.featuredImage.srcset}" sizes="{#if wide??}(min-width: 74rem) 72rem{#else}(min-width: 44rem) 42rem{/if}, 100vw" width="{content.featuredImage.width}" height="{content.featuredImage.height}" alt="{content.featuredImage.alt}" fetchpriority="high"></figure>
+  {/if}
 </header>

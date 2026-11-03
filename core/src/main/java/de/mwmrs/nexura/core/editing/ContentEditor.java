@@ -19,6 +19,9 @@ import de.mwmrs.nexura.core.content.ContentStatus;
 import de.mwmrs.nexura.core.content.ContentType;
 import de.mwmrs.nexura.core.content.Visibility;
 import de.mwmrs.nexura.core.html.UrlPolicy;
+import de.mwmrs.nexura.core.media.ContentMedia;
+import de.mwmrs.nexura.core.media.Media;
+import de.mwmrs.nexura.core.media.MediaRules;
 import de.mwmrs.nexura.core.render.DocumentSchema;
 import de.mwmrs.nexura.core.site.ReservedPaths;
 import de.mwmrs.nexura.core.term.ContentTerm;
@@ -43,6 +46,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -168,12 +172,14 @@ public class ContentEditor {
         List<Violation> violations = new ArrayList<>();
         apply(viewer, content, input, violations);
         List<Long> termIds = termIds(input.termIds(), violations);
+        List<Long> mediaIds = media(viewer, content, input.featuredMediaId(), Set.of(), violations);
         throwIfAny(violations);
         requirePublishRight(viewer, content.status);
 
         content.updatedBy = viewer.userId();
         entityManager.persist(content);
         replaceTerms(content.id, termIds);
+        replaceMedia(content.id, mediaIds);
         flush();
         entityManager.refresh(content);
         return detail(viewer, content);
@@ -193,6 +199,7 @@ public class ContentEditor {
         Content draft = editableCopy(content);
         apply(viewer, draft, input, violations);
         List<Long> termIds = termIds(input.termIds(), violations);
+        List<Long> mediaIds = media(viewer, draft, input.featuredMediaId(), mediaReferences(content), violations);
         throwIfAny(violations);
         Visibility visibility = content.visibility;
         boolean aclInherit = content.aclInherit;
@@ -207,6 +214,7 @@ public class ContentEditor {
         copyEditable(draft, content);
         content.updatedBy = viewer.userId();
         replaceTerms(content.id, termIds);
+        replaceMedia(content.id, mediaIds);
         discardAutosave(content.id, viewer.userId());
         flush();
         if (accessChanged) {
@@ -477,6 +485,7 @@ public class ContentEditor {
         to.layout = from.layout;
         to.commentsEnabled = from.commentsEnabled;
         to.seo = from.seo;
+        to.featuredMediaId = from.featuredMediaId;
         to.publishedAt = from.publishedAt;
     }
 
@@ -708,6 +717,78 @@ public class ContentEditor {
         termIds.forEach(termId -> entityManager.persist(ContentTerm.of(contentId, termId)));
     }
 
+    /**
+     * Resolves the media of the body and the featured image and sets the latter. A medium the
+     * content does not refer to yet must be visible to the viewer in the library, so that nobody
+     * unlocks someone else's protected medium through their own content (SPEC §11). Unknown,
+     * deleted and invisible media are reported alike.
+     */
+    private List<Long> media(Viewer viewer, Content content, UUID featured, Set<Long> existing,
+            List<Violation> violations) {
+        content.featuredMediaId = null;
+        Set<UUID> bodyIds = content.body == null ? Set.of() : DocumentSchema.mediaIds(content.body);
+        Set<UUID> all = new LinkedHashSet<>(bodyIds);
+        if (featured != null) {
+            all.add(featured);
+        }
+        if (all.isEmpty()) {
+            return List.of();
+        }
+        Map<UUID, Media> found = entityManager.createQuery("from Media m where m.deletedAt is null"
+                        + " and m.publicId in :ids", Media.class)
+                .setParameter("ids", all)
+                .getResultStream()
+                .collect(Collectors.toMap(m -> m.publicId, m -> m));
+        Condition visible = MediaRules.libraryVisible(viewer);
+        Set<Long> visibleIds = new HashSet<>(visible.bind(entityManager.createQuery(
+                        "select m.id from Media m where m.publicId in :ids and " + visible.hql(), Long.class))
+                .setParameter("ids", all)
+                .getResultList());
+        List<Long> usable = new ArrayList<>();
+        boolean unknownInBody = false;
+        for (UUID id : all) {
+            Media media = found.get(id);
+            if (media != null && (existing.contains(media.id) || visibleIds.contains(media.id))) {
+                usable.add(media.id);
+            } else if (bodyIds.contains(id)) {
+                unknownInBody = true;
+            }
+        }
+        if (unknownInBody) {
+            violations.add(new Violation("body", "refers to an unknown medium"));
+        }
+        if (featured != null) {
+            Media media = found.get(featured);
+            if (media == null || !usable.contains(media.id)) {
+                violations.add(new Violation("featuredMediaId", "refers to an unknown medium"));
+            } else if (!media.format.isImage()) {
+                violations.add(new Violation("featuredMediaId", "must be an image"));
+            } else {
+                content.featuredMediaId = media.id;
+            }
+        }
+        return usable;
+    }
+
+    /** The media the stored content refers to. */
+    private Set<Long> mediaReferences(Content content) {
+        Set<Long> ids = new HashSet<>(entityManager.createQuery(
+                        "select cm.mediaId from ContentMedia cm where cm.contentId = :id", Long.class)
+                .setParameter("id", content.id)
+                .getResultList());
+        if (content.featuredMediaId != null) {
+            ids.add(content.featuredMediaId);
+        }
+        return ids;
+    }
+
+    private void replaceMedia(long contentId, List<Long> mediaIds) {
+        entityManager.createQuery("delete from ContentMedia cm where cm.contentId = :id")
+                .setParameter("id", contentId)
+                .executeUpdate();
+        mediaIds.forEach(mediaId -> entityManager.persist(ContentMedia.of(contentId, mediaId)));
+    }
+
     private void discardAutosave(long contentId, long userId) {
         entityManager.createQuery("delete from ContentAutosave a where a.contentId = :content and a.userId = :user")
                 .setParameter("content", contentId)
@@ -817,11 +898,15 @@ public class ContentEditor {
                 .setParameter("id", content.id)
                 .getResultList();
         String authorName = users.findById(content.authorId).map(ContentEditor::displayName).orElse(null);
+        UUID featured = content.featuredMediaId == null ? null : entityManager.createQuery(
+                        "select m.publicId from Media m where m.id = :id", UUID.class)
+                .setParameter("id", content.featuredMediaId)
+                .getSingleResult();
         return new ContentDetail(content.id, content.type, content.status, content.visibility, content.aclInherit,
                 content.title, content.slug, content.excerpt, content.body, content.bodyLegacyHtml != null,
                 content.authorId, authorName, content.parentId, content.menuOrder, content.layout,
-                content.commentsEnabled, seo(content.seo), content.publishedAt, content.createdAt, content.updatedAt,
-                termIds, content.version, permissions(viewer, List.of(content)).get(content.id));
+                content.commentsEnabled, seo(content.seo), featured, content.publishedAt, content.createdAt,
+                content.updatedAt, termIds, content.version, permissions(viewer, List.of(content)).get(content.id));
     }
 
     private static Seo seo(JsonNode seo) {

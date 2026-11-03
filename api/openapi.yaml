@@ -142,6 +142,8 @@ components:
           type: boolean
         seo:
           $ref: "#/components/schemas/Seo"
+        featuredMediaId:
+          $ref: "#/components/schemas/UUID"
         publishedAt:
           $ref: "#/components/schemas/OffsetDateTime"
         createdAt:
@@ -192,6 +194,8 @@ components:
           type: boolean
         seo:
           $ref: "#/components/schemas/Seo"
+        featuredMediaId:
+          $ref: "#/components/schemas/UUID"
         publishedAt:
           $ref: "#/components/schemas/OffsetDateTime"
         termIds:

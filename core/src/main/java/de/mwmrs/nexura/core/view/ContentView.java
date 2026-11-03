@@ -1,12 +1,14 @@
 package de.mwmrs.nexura.core.view;
 
+import de.mwmrs.nexura.core.media.ImageView;
 import io.quarkus.qute.RawString;
 import io.quarkus.qute.TemplateData;
 import java.util.List;
 
 /**
  * A post or page in its single view (SPEC §10.5). {@code body} is the rendered, sanitized HTML;
- * {@code isPublic} is false for {@code members} and {@code restricted} content.
+ * {@code featuredImage} is null without one; {@code isPublic} is false for {@code members} and
+ * {@code restricted} content.
  */
 @TemplateData
 public record ContentView(
@@ -16,6 +18,7 @@ public record ContentView(
         String url,
         String excerpt,
         RawString body,
+        ImageView featuredImage,
         AuthorView author,
         String publishedIso,
         String publishedLabel,

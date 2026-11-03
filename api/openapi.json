@@ -156,6 +156,9 @@
           "seo" : {
             "$ref" : "#/components/schemas/Seo"
           },
+          "featuredMediaId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
           "publishedAt" : {
             "$ref" : "#/components/schemas/OffsetDateTime"
           },
@@ -225,6 +228,9 @@
           },
           "seo" : {
             "$ref" : "#/components/schemas/Seo"
+          },
+          "featuredMediaId" : {
+            "$ref" : "#/components/schemas/UUID"
           },
           "publishedAt" : {
             "$ref" : "#/components/schemas/OffsetDateTime"

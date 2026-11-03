@@ -27,6 +27,9 @@ public class ImageProcessor {
      */
     private static final String ENCODE = "vips icc_transform \"stdin[$1]\" \".png[compression=1]\" srgb --embedded"
             + " | vips autorot stdin \"$2\"";
+    /** Scales to the width ($2) and keeps the aspect ratio (the height is no bound); never enlarges. */
+    private static final String VARIANT = "exec vips thumbnail_source \"[descriptor=0]\" \"$1\" \"$2\""
+            + " --height 10000000 --size down";
     private static final long MAX_HEADER = 256 * 1024;
 
     /** The re-encoded image and its dimensions after rotation. */
@@ -71,6 +74,24 @@ public class ImageProcessor {
                 throw new IllegalStateException("vips wrote " + result.loader + " instead of " + format);
             }
             return new Result(encoded.stdout(), Math.toIntExact(result.width), Math.toIntExact(result.height));
+        } finally {
+            workers.release();
+        }
+    }
+
+    /**
+     * A WebP of the given width, never wider than the original. The input is a stored original,
+     * which was re-encoded on upload, but it runs through the same sandbox.
+     */
+    public byte[] variant(byte[] original, int width) {
+        acquire();
+        try {
+            Vips.Result result = vips.run(VARIANT, original, Math.max(4 * config.maxUploadSize(), 1 << 20),
+                    ".webp[keep=none,Q=" + config.variantQuality() + "]", Integer.toString(width));
+            if (!result.ok() || result.stdout().length == 0) {
+                throw new IllegalStateException("vips could not create the variant w" + width);
+            }
+            return result.stdout();
         } finally {
             workers.release();
         }

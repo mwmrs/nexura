@@ -212,6 +212,17 @@ public interface NexuraConfig {
 
         @WithDefault("PT10M")
         Duration uploadWindow();
+
+        /**
+         * Widths of the WebP variants ({@code /media/{id}/w{width}.webp}); only those narrower than
+         * the original exist.
+         */
+        @WithDefault("320,640,960,1280,1920")
+        List<Integer> widths();
+
+        /** WebP quality of the variants. */
+        @WithDefault("80")
+        int variantQuality();
     }
 
     /** Object storage (Garage); {@code quarkus.s3.*} refers to these values. */
