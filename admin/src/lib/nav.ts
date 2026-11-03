@@ -16,6 +16,7 @@ export const NAV: NavItem[] = [
   { label: 'nav.overview', path: '/', roles: STAFF },
   { label: 'nav.posts', path: '/posts', roles: STAFF },
   { label: 'nav.pages', path: '/pages', roles: STAFF },
+  { label: 'nav.media', path: '/media', roles: STAFF },
   { label: 'nav.categories', path: '/categories', roles: STAFF },
   { label: 'nav.tags', path: '/tags', roles: STAFF },
   { label: 'nav.users', path: '/users', roles: ['admin'] },

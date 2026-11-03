@@ -399,8 +399,8 @@ public class ContentEditor {
 
     // Internals
 
-    /** Live and readable, or writable: what the viewer may see in the admin. */
-    private Condition visible(Viewer viewer) {
+    /** Live and readable, or writable: what the viewer may see in the admin. The alias is {@code c}. */
+    public Condition visible(Viewer viewer) {
         Condition live = new Condition("(c.status = :live and c.publishedAt <= :now)",
                 Map.of("live", ContentStatus.PUBLISHED, "now", now()));
         return live.and(accessControl.readable(viewer, "c")).or(accessControl.writable(viewer, "c"));

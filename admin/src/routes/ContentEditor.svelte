@@ -14,6 +14,7 @@
   import Alert from '../lib/ui/Alert.svelte';
   import Field from '../lib/ui/Field.svelte';
   import AclDialog from './editor/AclDialog.svelte';
+  import FeaturedImage from './editor/FeaturedImage.svelte';
   import TermSection from './editor/TermSection.svelte';
   import NotFound from './NotFound.svelte';
 
@@ -65,6 +66,11 @@
   );
   const editable = $derived(!draft.readOnly);
   const canManage = $derived(editable && permissions.manageAccess === true);
+  // Images uploaded for content that is not public are protected (SPEC §11). An inheriting page
+  // may get a restricted source at any time, so it gets the safe default.
+  const uploadVisibility = $derived(
+    form.visibility === 'public' && !form.aclInherit ? 'public' : 'protected',
+  );
   const scheduled = $derived(
     form.status === 'published' &&
       form.publishedAt !== '' &&
@@ -249,6 +255,7 @@
             editable={editable && !draft.htmlBlocked}
             admin={role === 'admin'}
             label={t('editor.text')}
+            {uploadVisibility}
             onchange={(doc) => (draft.form.body = doc)}
             onready={(doc) => draft.adopt(doc)}
           />
@@ -435,6 +442,13 @@
           </Field>
         </section>
       {/if}
+
+      <FeaturedImage
+        bind:value={draft.form.featuredMediaId}
+        disabled={!editable}
+        visibility={uploadVisibility}
+        error={errors.featuredMediaId}
+      />
 
       {#if type === 'post'}
         <section class="rounded border border-gray-200 bg-white p-4">

@@ -26,7 +26,7 @@ export interface Form {
   layout: string;
   commentsEnabled: boolean;
   seo: { title: string; description: string; canonical: string; noindex: boolean };
-  /** Public ID of the featured image; the picker follows in M4.4. */
+  /** Public ID of the featured image. */
   featuredMediaId: string | null;
   /** Value of a datetime-local input; empty for none. */
   publishedAt: string;

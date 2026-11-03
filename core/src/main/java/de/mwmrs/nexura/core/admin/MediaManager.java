@@ -8,6 +8,8 @@ import de.mwmrs.nexura.core.auth.SecurityEvents;
 import de.mwmrs.nexura.core.auth.SecurityEvents.Type;
 import de.mwmrs.nexura.core.config.NexuraConfig;
 import de.mwmrs.nexura.core.content.AccessControl.Condition;
+import de.mwmrs.nexura.core.content.Content;
+import de.mwmrs.nexura.core.editing.ContentEditor;
 import de.mwmrs.nexura.core.editing.InvalidInputException;
 import de.mwmrs.nexura.core.editing.StaleVersionException;
 import de.mwmrs.nexura.core.editing.Violation;
@@ -15,6 +17,7 @@ import de.mwmrs.nexura.core.media.FileSignature;
 import de.mwmrs.nexura.core.media.ImageProcessor;
 import de.mwmrs.nexura.core.media.Media;
 import de.mwmrs.nexura.core.media.MediaFormat;
+import de.mwmrs.nexura.core.media.MediaImages;
 import de.mwmrs.nexura.core.media.MediaRules;
 import de.mwmrs.nexura.core.media.MediaStorage;
 import de.mwmrs.nexura.core.media.MediaVisibility;
@@ -59,21 +62,27 @@ public class MediaManager {
     static final int MAX_FILENAME = 255;
     static final int MAX_ALT = 1000;
     static final int MAX_CAPTION = 2000;
+    static final int MAX_USAGE = 50;
 
     private final EntityManager entityManager;
     private final ImageProcessor images;
     private final MediaStorage storage;
+    private final MediaImages urls;
+    private final ContentEditor contents;
     private final UploadThrottle throttle;
     private final SecurityEvents events;
     private final IpHasher ipHasher;
     private final NexuraConfig.Media config;
     private final Clock clock;
 
-    MediaManager(EntityManager entityManager, ImageProcessor images, MediaStorage storage, UploadThrottle throttle,
-            SecurityEvents events, IpHasher ipHasher, NexuraConfig config, Clock clock) {
+    MediaManager(EntityManager entityManager, ImageProcessor images, MediaStorage storage, MediaImages urls,
+            ContentEditor contents, UploadThrottle throttle, SecurityEvents events, IpHasher ipHasher,
+            NexuraConfig config, Clock clock) {
         this.entityManager = entityManager;
         this.images = images;
         this.storage = storage;
+        this.urls = urls;
+        this.contents = contents;
         this.throttle = throttle;
         this.events = events;
         this.ipHasher = ipHasher;
@@ -120,6 +129,32 @@ public class MediaManager {
     public MediaDetail get(Viewer viewer, UUID id) {
         requireStaff(viewer);
         return detail(viewer, load(viewer, id));
+    }
+
+    /**
+     * Where the medium is used. The content is filtered in the query by the same rule as the
+     * content list; references from other content only count towards {@code hidden}.
+     */
+    public MediaUsage usage(Viewer viewer, UUID id) {
+        requireStaff(viewer);
+        Media media = load(viewer, id);
+        Condition visible = contents.visible(viewer);
+        String references = "exists (select 1 from ContentMedia cm where cm.contentId = c.id and cm.mediaId = :media)";
+        long all = entityManager.createQuery("select count(c) from Content c where " + references, Long.class)
+                .setParameter("media", media.id)
+                .getSingleResult();
+        long total = visible.bind(entityManager.createQuery("select count(c) from Content c where " + references
+                        + " and " + visible.hql(), Long.class))
+                .setParameter("media", media.id)
+                .getSingleResult();
+        List<MediaUse> items = visible.bind(entityManager.createQuery("from Content c where " + references
+                        + " and " + visible.hql() + " order by c.updatedAt desc, c.id desc", Content.class))
+                .setParameter("media", media.id)
+                .setMaxResults(MAX_USAGE)
+                .getResultStream()
+                .map(c -> new MediaUse(c.id, c.type, c.status, c.title, media.id.equals(c.featuredMediaId)))
+                .toList();
+        return new MediaUsage(items, total, all - total);
     }
 
     /**
@@ -396,8 +431,9 @@ public class MediaManager {
         return detail(viewer, media, name);
     }
 
-    private static MediaDetail detail(Viewer viewer, Media media, String uploaderName) {
-        return new MediaDetail(media.publicId, media.originalFilename, media.format, media.sizeBytes, media.width,
+    private MediaDetail detail(Viewer viewer, Media media, String uploaderName) {
+        return new MediaDetail(media.publicId, media.originalFilename, media.format, media.sizeBytes,
+                MediaImages.originalUrl(media), urls.thumbnailUrl(media), media.width,
                 media.height, media.altText, media.caption, media.visibility, media.uploadedBy, uploaderName,
                 media.createdAt, media.updatedAt, media.version,
                 new MediaPermissions(mayWrite(viewer, media), mayDelete(viewer)));

@@ -9,12 +9,15 @@ import java.util.UUID;
 /**
  * An image or PDF for the admin. {@code id} is the public ID that blocks refer to; {@code version}
  * is also sent as {@code ETag}. Width and height are those after rotation; PDFs have none.
+ * {@code url} delivers the file, {@code thumbnailUrl} a small preview (images only).
  */
 public record MediaDetail(
         @NotNull UUID id,
         @NotNull String filename,
         @NotNull MediaFormat mimeType,
         @NotNull Long sizeBytes,
+        @NotNull String url,
+        String thumbnailUrl,
         Integer width,
         Integer height,
         String alt,

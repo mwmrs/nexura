@@ -15,6 +15,7 @@ export const routes: Route[] = [
   { path: '/pages/:id', load: editor, props: { type: 'page' } },
   { path: '/categories', load: terms, props: { taxonomy: 'category' } },
   { path: '/tags', load: terms, props: { taxonomy: 'tag' } },
+  { path: '/media', load: () => import('./routes/MediaLibrary.svelte') },
   { path: '/users', load: () => import('./routes/UserList.svelte') },
   { path: '/users/:id', load: () => import('./routes/UserDetail.svelte') },
   { path: '/groups', load: () => import('./routes/GroupList.svelte') },

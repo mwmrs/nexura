@@ -437,6 +437,7 @@ components:
       - filename
       - mimeType
       - sizeBytes
+      - url
       - visibility
       - createdAt
       - updatedAt
@@ -452,6 +453,10 @@ components:
         sizeBytes:
           type: integer
           format: int64
+        url:
+          type: string
+        thumbnailUrl:
+          type: string
         width:
           type: integer
           format: int32
@@ -522,6 +527,43 @@ components:
         write:
           type: boolean
         delete:
+          type: boolean
+    MediaUsage:
+      type: object
+      required:
+      - items
+      - total
+      - hidden
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MediaUse"
+        total:
+          type: integer
+          format: int64
+        hidden:
+          type: integer
+          format: int64
+    MediaUse:
+      type: object
+      required:
+      - id
+      - type
+      - status
+      - title
+      - featured
+      properties:
+        id:
+          type: integer
+          format: int64
+        type:
+          $ref: "#/components/schemas/ContentType"
+        status:
+          $ref: "#/components/schemas/ContentStatus"
+        title:
+          type: string
+        featured:
           type: boolean
     MediaVisibility:
       type: string
@@ -1588,6 +1630,34 @@ paths:
       - SecurityScheme:
         - admin
         - editor
+  /api/v1/media/{id}/usage:
+    get:
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MediaUsage"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      summary: Usage
+      tags:
+      - Media Api
+      security:
+      - SecurityScheme:
+        - admin
+        - editor
+        - author
+        - contributor
   /api/v1/principals:
     get:
       parameters:

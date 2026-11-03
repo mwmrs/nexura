@@ -17,6 +17,12 @@ describe('navFor', () => {
     expect(navFor('editor').map((item) => item.path)).not.toContain('/groups');
     expect(navFor('contributor').map((item) => item.path)).toContain('/posts');
   });
+
+  it('shows the media library to every staff role', () => {
+    for (const role of ['admin', 'editor', 'author', 'contributor'] as const) {
+      expect(navFor(role).map((item) => item.path)).toContain('/media');
+    }
+  });
 });
 
 describe('isActive', () => {

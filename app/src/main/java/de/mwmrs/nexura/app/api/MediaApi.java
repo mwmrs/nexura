@@ -6,6 +6,7 @@ import de.mwmrs.nexura.core.admin.MediaKind;
 import de.mwmrs.nexura.core.admin.MediaList;
 import de.mwmrs.nexura.core.admin.MediaManager;
 import de.mwmrs.nexura.core.admin.MediaUpload;
+import de.mwmrs.nexura.core.admin.MediaUsage;
 import de.mwmrs.nexura.core.admin.UploadResult;
 import de.mwmrs.nexura.core.editing.InvalidInputException;
 import de.mwmrs.nexura.core.media.MediaVisibility;
@@ -104,6 +105,13 @@ public class MediaApi {
     public RestResponse<MediaDetail> get(@PathParam("id") UUID id) {
         MediaDetail detail = media.get(caller.viewer(), id);
         return ApiParams.withTag(detail, detail.version());
+    }
+
+    /** The content that refers to the medium; content the caller may not see is only counted. */
+    @GET
+    @Path("{id}/usage")
+    public MediaUsage usage(@PathParam("id") UUID id) {
+        return media.usage(caller.viewer(), id);
     }
 
     /** Replaces alt text, caption and visibility; authors change only their own media. */

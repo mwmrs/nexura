@@ -3,6 +3,8 @@ import type { MessageKey } from '../i18n/de';
 
 /** Problem type of a sensitive action whose last re-authentication is too old (SPEC §13.3). */
 export const REAUTH_REQUIRED = 'urn:nexura:problem:reauth-required';
+/** Problem type of a medium that content still refers to (SPEC §11). */
+export const MEDIA_IN_USE = 'urn:nexura:problem:media-in-use';
 
 export interface FieldError {
   field: string;
@@ -77,11 +79,17 @@ export function problemMessage(problem: Problem): string {
     404: 'error.notFound',
     409: 'error.conflict',
     412: 'error.conflict',
+    413: 'error.tooLarge',
     422: 'error.invalid',
     428: 'error.conflict',
+    429: 'error.tooMany',
+    503: 'error.busy',
   };
   if (problem.type === REAUTH_REQUIRED) {
     return t('error.reauth');
+  }
+  if (problem.type === MEDIA_IN_USE) {
+    return t('media.inUse');
   }
   return t(keys[problem.status] ?? 'error.failed');
 }
@@ -132,6 +140,19 @@ const RULES: [RegExp, (match: RegExpMatchArray) => string][] = [
   [/^the page still has child pages$/, () => 'Die Seite hat noch Unterseiten.'],
   [/^refers to an unknown medium$/, () => 'verweist auf ein unbekanntes Medium.'],
   [/^must be an image$/, () => 'muss ein Bild sein.'],
+  [
+    /^must be a JPEG, PNG, GIF, WebP or PDF file$/,
+    () => 'Erlaubt sind nur JPEG, PNG, GIF, WebP und PDF.',
+  ],
+  [/^must not be larger than ([\d.]+) MB$/, (m) => `Die Datei ist größer als ${m[1]} MB.`],
+  [
+    /^must not have more than ([\d.]+) megapixels \(WebP: ([\d.]+)\)$/,
+    (m) => `Das Bild hat mehr als ${m[1]} Megapixel (WebP: ${m[2]}).`,
+  ],
+  [
+    /^is damaged or does not match its file type$/,
+    () => 'Die Datei ist beschädigt oder passt nicht zu ihrem Dateityp.',
+  ],
 ];
 
 /** A German text for a field error; unknown rules keep the server's text. */

@@ -6,6 +6,9 @@ import Subscript from '@tiptap/extension-subscript';
 import Superscript from '@tiptap/extension-superscript';
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
 import StarterKit from '@tiptap/starter-kit';
+import type { Node as PmNode } from '@tiptap/pm/model';
+import { t } from '../i18n';
+import { lookup } from '../media/media';
 import { isAllowedUrl } from './urls';
 
 // The document schema of SPEC §7.1. The server validates every saved document against an
@@ -86,10 +89,105 @@ function text(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
+function mediaIds(name: 'image' | 'gallery', attrs: Record<string, unknown>): string[] {
+  if (name === 'image') {
+    return text(attrs.mediaId) ? [text(attrs.mediaId)] : [];
+  }
+  return Array.isArray(attrs.mediaIds)
+    ? attrs.mediaIds.filter((id): id is string => typeof id === 'string')
+    : [];
+}
+
+/**
+ * Shows an image or gallery block with previews from the library. The images arrive later, so
+ * the view is only redrawn when the media, caption or layout change; alt texts are updated in place.
+ */
+function mediaView(name: 'image' | 'gallery') {
+  return ({ node }: { node: PmNode }) => {
+    const dom = document.createElement('div');
+    dom.dataset.type = name;
+    dom.className = `nx-ed-atom nx-ed-media nx-ed-${name}`;
+    let shown = '';
+    let images: { img: HTMLImageElement; alt: string }[] = [];
+
+    function setAlts(attrs: Record<string, unknown>) {
+      for (const image of images) {
+        image.img.alt = text(attrs.alt) || image.alt;
+      }
+    }
+
+    function draw(attrs: Record<string, unknown>) {
+      const ids = mediaIds(name, attrs);
+      const caption = name === 'image' ? text(attrs.caption) : '';
+      const key = JSON.stringify([ids, caption, attrs.columns ?? null, attrs.align ?? null]);
+      if (key === shown) {
+        setAlts(attrs);
+        return;
+      }
+      shown = key;
+      images = [];
+      for (const [attr, value] of [
+        ['align', attrs.align],
+        ['columns', attrs.columns],
+      ] as const) {
+        if (value === null || value === undefined) {
+          delete dom.dataset[attr];
+        } else {
+          dom.dataset[attr] = String(value);
+        }
+      }
+      const items = ids.map((id) => {
+        const item = document.createElement('span');
+        item.className = 'nx-ed-media-item';
+        void lookup(id).then((media) => {
+          if (shown !== key) {
+            return;
+          }
+          if (media?.thumbnailUrl) {
+            const img = document.createElement('img');
+            img.src = media.thumbnailUrl;
+            img.width = media.width ?? 0;
+            img.height = media.height ?? 0;
+            images.push({ img, alt: media.alt ?? '' });
+            setAlts(attrs);
+            item.replaceChildren(img);
+          } else {
+            item.textContent = t('block.imageMissing');
+          }
+        });
+        return item;
+      });
+      const children: HTMLElement[] = [...items];
+      if (caption) {
+        const figcaption = document.createElement('span');
+        figcaption.className = 'nx-ed-caption';
+        figcaption.textContent = caption;
+        children.push(figcaption);
+      }
+      dom.replaceChildren(...children);
+    }
+
+    draw(node.attrs);
+    return {
+      dom,
+      update(updated: PmNode) {
+        if (updated.type !== node.type) {
+          return false;
+        }
+        draw(updated.attrs);
+        return true;
+      },
+    };
+  };
+}
+
 export const Image = Node.create({
   ...atom('image', (attrs) => `Bild ${text(attrs.alt) || text(attrs.mediaId)}`),
   addAttributes() {
     return { mediaId: data('media-id'), alt: data('alt'), caption: data('caption'), align };
+  },
+  addNodeView() {
+    return mediaView('image');
   },
 });
 
@@ -100,6 +198,9 @@ export const Gallery = Node.create({
   }),
   addAttributes() {
     return { mediaIds: data('media-ids', [], true), columns: data('columns', null, true), align };
+  },
+  addNodeView() {
+    return mediaView('gallery');
   },
 });
 

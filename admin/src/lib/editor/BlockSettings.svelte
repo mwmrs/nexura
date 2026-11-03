@@ -2,7 +2,8 @@
   import type { Editor } from '@tiptap/core';
   import { t } from '../i18n';
   import type { MessageKey } from '../i18n/de';
-  import { setAttrs, type SelectedBlock } from './blocks';
+  import MediaThumb from '../media/MediaThumb.svelte';
+  import { MAX_GALLERY, setAttrs, type BlockHost, type SelectedBlock } from './blocks';
   import { ALIGNS, BUTTON_VARIANTS, CALLOUT_VARIANTS } from './schema';
   import { isAllowedUrl, isEmbedUrl } from './urls';
 
@@ -13,7 +14,14 @@
     block,
     admin,
     editable,
-  }: { editor: Editor; block: SelectedBlock; admin: boolean; editable: boolean } = $props();
+    host,
+  }: {
+    editor: Editor;
+    block: SelectedBlock;
+    admin: boolean;
+    editable: boolean;
+    host: BlockHost;
+  } = $props();
 
   const attrs = $derived(block.node.attrs as Record<string, unknown>);
   const type = $derived(block.node.type.name);
@@ -61,6 +69,21 @@
     editor.view.dispatch(tr);
   }
 
+  const mediaIds = $derived(
+    Array.isArray(attrs.mediaIds) ? attrs.mediaIds.filter((v) => typeof v === 'string') : [],
+  );
+
+  function moveImage(index: number, direction: -1 | 1) {
+    const ids = [...mediaIds];
+    [ids[index], ids[index + direction]] = [ids[index + direction]!, ids[index]!];
+    set('mediaIds', ids);
+  }
+
+  function addImages(added: string[]) {
+    const ids = [...mediaIds, ...added.filter((other) => !mediaIds.includes(other))];
+    set('mediaIds', ids.slice(0, MAX_GALLERY));
+  }
+
   const id = $props.id();
 </script>
 
@@ -93,8 +116,16 @@
         />
       </label>
     {:else if type === 'image' || type === 'gallery'}
-      <p class="w-full text-sm text-gray-600">{t('block.mediaLater')}</p>
       {#if type === 'image'}
+        {#if text('mediaId')}
+          <MediaThumb id={text('mediaId')} />
+        {/if}
+        <button
+          type="button"
+          class="rounded border border-gray-300 px-2 py-1 text-sm"
+          onclick={() => host.pickImages(false, ([chosen]) => chosen && set('mediaId', chosen))}
+          >{t('block.replaceImage')}</button
+        >
         <label class="flex flex-col text-sm">
           {t('block.alt')}
           <input
@@ -112,6 +143,49 @@
           />
         </label>
       {:else}
+        <div class="w-full">
+          <p class="mb-1 text-sm">{t('block.galleryImages')}</p>
+          <ol class="flex flex-wrap gap-3">
+            {#each mediaIds as mediaId, i (i)}
+              <li class="flex flex-col items-center gap-1">
+                <MediaThumb id={mediaId} />
+                <span class="flex gap-1 text-sm">
+                  <button
+                    type="button"
+                    class="rounded px-1 hover:bg-gray-100 disabled:opacity-40"
+                    aria-label={t('block.imageUp', { n: String(i + 1) })}
+                    disabled={i === 0}
+                    onclick={() => moveImage(i, -1)}>←</button
+                  >
+                  <button
+                    type="button"
+                    class="rounded px-1 hover:bg-gray-100 disabled:opacity-40"
+                    aria-label={t('block.imageDown', { n: String(i + 1) })}
+                    disabled={i === mediaIds.length - 1}
+                    onclick={() => moveImage(i, 1)}>→</button
+                  >
+                  <button
+                    type="button"
+                    class="rounded px-1 text-red-700 hover:bg-red-50 disabled:opacity-40"
+                    aria-label={t('block.imageRemove', { n: String(i + 1) })}
+                    disabled={mediaIds.length <= 1}
+                    onclick={() =>
+                      set(
+                        'mediaIds',
+                        mediaIds.filter((_, j) => j !== i),
+                      )}>×</button
+                  >
+                </span>
+              </li>
+            {/each}
+          </ol>
+        </div>
+        <button
+          type="button"
+          class="rounded border border-gray-300 px-2 py-1 text-sm disabled:opacity-40"
+          disabled={mediaIds.length >= MAX_GALLERY}
+          onclick={() => host.pickImages(true, addImages)}>{t('block.addImages')}</button
+        >
         <label class="flex flex-col text-sm">
           {t('block.galleryColumns')}
           <select
