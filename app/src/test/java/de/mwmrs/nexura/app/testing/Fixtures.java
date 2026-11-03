@@ -17,6 +17,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
 import java.time.OffsetDateTime;
+import java.util.UUID;
 
 /** Creates test data in its own transaction. Names must be unique across test classes. */
 @ApplicationScoped
@@ -112,5 +113,32 @@ public class Fixtures {
                 .setParameter(1, publishedAt)
                 .setParameter(2, contentId)
                 .executeUpdate();
+    }
+
+    /** Lets content refer to a medium, as saving a document with it will (M4.3). */
+    @Transactional
+    public void contentMedia(long contentId, UUID mediaId) {
+        entityManager.createNativeQuery("INSERT INTO content_media (content_id, media_id)"
+                        + " SELECT ?1, id FROM media WHERE public_id = ?2")
+                .setParameter(1, contentId)
+                .setParameter(2, mediaId)
+                .executeUpdate();
+    }
+
+    @Transactional
+    public void featuredMedia(long contentId, UUID mediaId) {
+        entityManager.createNativeQuery("UPDATE content SET featured_media_id = (SELECT id FROM media"
+                        + " WHERE public_id = ?2) WHERE id = ?1")
+                .setParameter(1, contentId)
+                .setParameter(2, mediaId)
+                .executeUpdate();
+    }
+
+    /** Storage key of a medium, also of a deleted one. */
+    @Transactional
+    public String storageKey(UUID mediaId) {
+        return (String) entityManager.createNativeQuery("SELECT storage_key FROM media WHERE public_id = ?1")
+                .setParameter(1, mediaId)
+                .getSingleResult();
     }
 }

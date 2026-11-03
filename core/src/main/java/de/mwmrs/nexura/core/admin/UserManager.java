@@ -276,8 +276,8 @@ public class UserManager {
 
     /**
      * Deletes the account. Content of the user moves to {@code reassignTo}, an active user from
-     * contributor up, which is required when there is any; the user's ACL entries are removed. The
-     * audit log keeps the user ID.
+     * contributor up, which is required when there is any; their uploads move along, or keep no
+     * uploader without one. The user's ACL entries are removed. The audit log keeps the user ID.
      */
     @Transactional
     public void delete(CurrentSession actor, long id, long expectedVersion, Long reassignTo, Client client) {
@@ -303,6 +303,14 @@ public class UserManager {
         if (owned > 0) {
             entityManager.createQuery("update Content c set c.authorId = :to, c.version = c.version + 1"
                             + " where c.authorId = :id")
+                    .setParameter("to", reassignTo)
+                    .setParameter("id", id)
+                    .executeUpdate();
+        }
+        if (reassignTo != null) {
+            // Without an heir the database clears media.uploaded_by.
+            entityManager.createQuery("update Media m set m.uploadedBy = :to, m.version = m.version + 1"
+                            + " where m.uploadedBy = :id")
                     .setParameter("to", reassignTo)
                     .setParameter("id", id)
                     .executeUpdate();

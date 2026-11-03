@@ -15,28 +15,41 @@ import org.junit.jupiter.params.provider.ValueSource;
 class WebConfigGuardTest {
 
     private static final String KEY = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
+    private static final long MAX_BODY = 11 * 1024 * 1024;
 
     @Test
     void completeConfigurationIsAccepted() {
-        assertTrue(WebConfigGuard.check(config(Map.of())).isEmpty());
+        assertTrue(WebConfigGuard.check(config(Map.of()), MAX_BODY).isEmpty());
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"http://example.org", "https://example.org/blog", "https://example.org?x=1",
             "https://user@example.org", "example.org", ""})
     void rejectsBaseUrlThatIsNotAnHttpsOrigin(String baseUrl) {
-        assertEquals(1, WebConfigGuard.check(config(Map.of("nexura.site.base-url", baseUrl))).size());
+        assertEquals(1, WebConfigGuard.check(config(Map.of("nexura.site.base-url", baseUrl)), MAX_BODY).size());
     }
 
     @Test
     void requiresSmtp() {
-        assertEquals(1, WebConfigGuard.check(config(Map.of("nexura.mail.host", ""))).size());
+        assertEquals(1, WebConfigGuard.check(config(Map.of("nexura.mail.host", "")), MAX_BODY).size());
     }
 
     @Test
     void requiresLongEnoughKeys() {
-        assertEquals(1, WebConfigGuard.check(config(Map.of("nexura.keys.csrf", "00ff"))).size());
-        assertEquals(1, WebConfigGuard.check(config(Map.of("nexura.keys.totp", "not hex"))).size());
+        assertEquals(1, WebConfigGuard.check(config(Map.of("nexura.keys.csrf", "00ff")), MAX_BODY).size());
+        assertEquals(1, WebConfigGuard.check(config(Map.of("nexura.keys.totp", "not hex")), MAX_BODY).size());
+    }
+
+    @Test
+    void requiresS3Keys() {
+        assertEquals(1, WebConfigGuard.check(config(Map.of("nexura.media.s3.secret-key", "")), MAX_BODY).size());
+    }
+
+    @Test
+    void uploadsMustFitIntoTheBodyLimit() {
+        assertTrue(WebConfigGuard.check(config(Map.of()), 10 * 1024 * 1024).getFirst().contains("max-body-size"));
+        assertEquals(1, WebConfigGuard.check(config(Map.of("nexura.media.max-upload-size", "20000000")), MAX_BODY)
+                .size());
     }
 
     private static NexuraConfig config(Map<String, String> overrides) {
@@ -46,7 +59,9 @@ class WebConfigGuardTest {
                 "nexura.mail.from", "site@example.org",
                 "nexura.keys.totp", KEY,
                 "nexura.keys.ip-hash", KEY,
-                "nexura.keys.csrf", KEY));
+                "nexura.keys.csrf", KEY,
+                "nexura.media.s3.access-key", "GK0011",
+                "nexura.media.s3.secret-key", "secret"));
         properties.putAll(overrides);
         return new SmallRyeConfigBuilder()
                 .withMapping(NexuraConfig.class)

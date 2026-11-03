@@ -1,8 +1,10 @@
-# Local development: PostgreSQL on 127.0.0.1:5432 and Mailpit (SMTP 127.0.0.1:1025,
-# web UI http://localhost:8025), which catches all e-mails.
+# Local development: PostgreSQL on 127.0.0.1:5432, Mailpit (SMTP 127.0.0.1:1025,
+# web UI http://localhost:8025), which catches all e-mails, Garage (S3 on
+# 127.0.0.1:3900) and a container with the libvips CLI of the app image, which
+# the app calls through `docker exec` (container name nexura-dev-vips).
 # Start with `docker compose -f deploy/compose.dev.yaml up -d`, then run
 # `mvn quarkus:dev -pl app -am` (profile %dev uses the passwords from dev-secrets/).
-# Garage follows with the media milestone (M4).
+# `../dev.sh` does all of this and also creates the bucket (scripts/garage-init.sh --dev).
 
 name: nexura-dev
 
@@ -52,8 +54,57 @@ services:
       - "127.0.0.1:1025:1025"
       - "127.0.0.1:8025:8025"
 
+  garage:
+    image: dxflrs/garage:v2.5.0@sha256:677e5b758e4425a325b811c425c026bf35a4bf42f7ddbaa773de3f4fd779a5a5
+    command: ["/garage", "server", "--single-node"]
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    environment:
+      GARAGE_ALLOW_WORLD_READABLE_SECRETS: "true"
+      RUST_LOG: garage=warn
+    secrets:
+      - garage_rpc_secret
+      - garage_admin_token
+    volumes:
+      - ./garage.toml.example:/etc/garage.toml:ro
+      - garage-meta:/var/lib/garage/meta
+      - garage-data:/var/lib/garage/data
+    ports:
+      - "127.0.0.1:3900:3900"
+    healthcheck:
+      test: ["CMD", "/garage", "health", "--quiet"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Image processing of the app (SPEC §11): the runtime-base stage of the app image,
+  # restricted like the app container. Quarkus dev mode runs vips here via docker exec.
+  vips:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: runtime-base
+    image: nexura-dev-vips:local
+    container_name: nexura-dev-vips
+    command: ["sleep", "2147483647"]
+    user: "10001:10001"
+    read_only: true
+    network_mode: none
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    init: true
+
 volumes:
   postgres-data: {}
+  garage-meta: {}
+  garage-data: {}
 
 secrets:
   postgres_password:
@@ -62,3 +113,7 @@ secrets:
     file: ./dev-secrets/db_migrator_password
   db_app_password:
     file: ./dev-secrets/db_app_password
+  garage_rpc_secret:
+    file: ./dev-secrets/garage_rpc_secret
+  garage_admin_token:
+    file: ./dev-secrets/garage_admin_token

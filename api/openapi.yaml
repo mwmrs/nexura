@@ -426,6 +426,104 @@ components:
           type: string
         csrfToken:
           type: string
+    MediaDetail:
+      type: object
+      required:
+      - id
+      - filename
+      - mimeType
+      - sizeBytes
+      - visibility
+      - createdAt
+      - updatedAt
+      - version
+      - permissions
+      properties:
+        id:
+          $ref: "#/components/schemas/UUID"
+        filename:
+          type: string
+        mimeType:
+          $ref: "#/components/schemas/MediaFormat"
+        sizeBytes:
+          type: integer
+          format: int64
+        width:
+          type: integer
+          format: int32
+        height:
+          type: integer
+          format: int32
+        alt:
+          type: string
+        caption:
+          type: string
+        visibility:
+          $ref: "#/components/schemas/MediaVisibility"
+        uploadedBy:
+          type: integer
+          format: int64
+        uploaderName:
+          type: string
+        createdAt:
+          $ref: "#/components/schemas/OffsetDateTime"
+        updatedAt:
+          $ref: "#/components/schemas/OffsetDateTime"
+        version:
+          type: integer
+          format: int64
+        permissions:
+          $ref: "#/components/schemas/MediaPermissions"
+    MediaFormat:
+      type: string
+      enum:
+      - image/jpeg
+      - image/png
+      - image/gif
+      - image/webp
+      - application/pdf
+    MediaInput:
+      type: object
+      properties:
+        alt:
+          type: string
+        caption:
+          type: string
+        visibility:
+          $ref: "#/components/schemas/MediaVisibility"
+    MediaList:
+      type: object
+      required:
+      - items
+      - total
+      - page
+      - size
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MediaDetail"
+        total:
+          type: integer
+          format: int64
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+    MediaPermissions:
+      type: object
+      properties:
+        write:
+          type: boolean
+        delete:
+          type: boolean
+    MediaVisibility:
+      type: string
+      enum:
+      - public
+      - protected
     OffsetDateTime:
       type: string
       format: date-time
@@ -563,6 +661,10 @@ components:
         size:
           type: integer
           format: int32
+    UUID:
+      type: string
+      format: uuid
+      pattern: "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}"
     UserDetail:
       type: object
       required:
@@ -1299,6 +1401,189 @@ paths:
       security:
       - SecurityScheme:
         - admin
+  /api/v1/media:
+    post:
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+                alt:
+                  type: string
+                caption:
+                  type: string
+                visibility:
+                  type: string
+                  enum:
+                  - public
+                  - protected
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MediaDetail"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      summary: Upload
+      tags:
+      - Media Api
+      security:
+      - SecurityScheme:
+        - admin
+        - editor
+        - author
+    get:
+      parameters:
+      - schema:
+          type: string
+          enum:
+          - image
+          - pdf
+        name: kind
+        in: query
+      - name: page
+        in: query
+        schema:
+          type: integer
+          format: int32
+          default: 1
+      - name: q
+        in: query
+        schema:
+          type: string
+      - name: size
+        in: query
+        schema:
+          type: integer
+          format: int32
+          default: 50
+      - schema:
+          type: string
+          enum:
+          - public
+          - protected
+        name: visibility
+        in: query
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MediaList"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      summary: List
+      tags:
+      - Media Api
+      security:
+      - SecurityScheme:
+        - admin
+        - editor
+        - author
+        - contributor
+  /api/v1/media/{id}:
+    put:
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MediaInput"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MediaDetail"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+        "400":
+          description: Bad Request
+      summary: Update
+      tags:
+      - Media Api
+      security:
+      - SecurityScheme:
+        - admin
+        - editor
+        - author
+    get:
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MediaDetail"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      summary: Get
+      tags:
+      - Media Api
+      security:
+      - SecurityScheme:
+        - admin
+        - editor
+        - author
+        - contributor
+    delete:
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      summary: Delete
+      tags:
+      - Media Api
+      security:
+      - SecurityScheme:
+        - admin
+        - editor
   /api/v1/principals:
     get:
       parameters:
