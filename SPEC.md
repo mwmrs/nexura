@@ -524,6 +524,7 @@ Widget-Partials erhalten `widget` (Typ, ID, validierte Einstellungen) und das Da
   - **Sichtbarkeit beim Upload:** Ohne Angabe `public`; den Standard `protected` für `members`- und `restricted`-Inhalte setzt der Editor (M4.4).
   - **Löschen** ist weich (`deleted_at`), die Datei bleibt im Bucket. Abgelehnt mit 409 (`urn:nexura:problem:media-in-use`), solange `content_media` oder ein Beitragsbild auf das Medium verweist.
   - **Rate-Limit:** 60 Uploads je Benutzer in 10 min, jeder Versuch zählt (429). Abgewiesene Dateien landen mit Grund im Auditlog (`media_rejected`).
+  - **Mehrere Dateien** lädt das Admin nacheinander hoch (M4.4): Jede wartende Anfrage hält ihre Datei im `/tmp` des Containers, und Bilder werden ohnehin einzeln verarbeitet.
 
 ---
 
