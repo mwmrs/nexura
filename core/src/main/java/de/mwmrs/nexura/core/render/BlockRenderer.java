@@ -2,15 +2,20 @@ package de.mwmrs.nexura.core.render;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import de.mwmrs.nexura.core.html.UrlPolicy;
+import de.mwmrs.nexura.core.media.ImageView;
+import de.mwmrs.nexura.core.media.MediaImages;
 import io.quarkus.qute.Engine;
 import io.quarkus.qute.RawString;
 import io.quarkus.qute.Template;
 import jakarta.enterprise.context.ApplicationScoped;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import org.jboss.logging.Logger;
 
 /**
@@ -32,9 +37,11 @@ public class BlockRenderer {
     private static final Set<String> VARIANTS_BUTTON = Set.of("primary", "secondary");
 
     private final Engine engine;
+    private final MediaImages mediaImages;
 
-    BlockRenderer(Engine engine) {
+    BlockRenderer(Engine engine, MediaImages mediaImages) {
         this.engine = engine;
+        this.mediaImages = mediaImages;
     }
 
     /** Renders the body of a content item: the document, or else sanitized legacy HTML (SPEC §7.3). */
@@ -49,18 +56,19 @@ public class BlockRenderer {
         if (document == null || !"doc".equals(document.path("type").asText())) {
             return new RawString("");
         }
-        return new RawString(children(document, 0));
+        Map<UUID, ImageView> images = mediaImages.byPublicId(DocumentSchema.mediaIds(document));
+        return new RawString(children(document, 0, images));
     }
 
-    private String children(JsonNode node, int depth) {
+    private String children(JsonNode node, int depth, Map<UUID, ImageView> images) {
         StringBuilder out = new StringBuilder();
         for (JsonNode child : node.path("content")) {
-            out.append(block(child, depth + 1));
+            out.append(block(child, depth + 1, images));
         }
         return out.toString();
     }
 
-    private String block(JsonNode node, int depth) {
+    private String block(JsonNode node, int depth, Map<UUID, ImageView> images) {
         String type = node.path("type").asText();
         if (depth > DocumentSchema.MAX_DEPTH || !DocumentSchema.NODES.containsKey(type)
                 || DocumentSchema.INLINE.contains(type) || type.equals("doc")) {
@@ -90,17 +98,33 @@ public class BlockRenderer {
                 if (start > 1) {
                     values.put("start", start);
                 }
-                content = children(node, depth);
+                content = children(node, depth, images);
             }
             case "image" -> {
-                text(attrs, "alt", values);
+                ImageView image = image(attrs.path("mediaId"), images);
+                if (image == null) {
+                    LOG.warnf("Skipping image of a missing medium");
+                    return "";
+                }
+                values.put("image", image.withAlt(attrs.path("alt").asText(null)));
                 text(attrs, "caption", values);
-                text(attrs, "mediaId", values);
                 content = "";
             }
             case "gallery" -> {
+                List<ImageView> gallery = new ArrayList<>();
+                attrs.path("mediaIds").forEach(id -> {
+                    ImageView image = image(id, images);
+                    if (image != null) {
+                        gallery.add(image);
+                    }
+                });
+                if (gallery.isEmpty()) {
+                    LOG.warnf("Skipping gallery without existing media");
+                    return "";
+                }
+                values.put("images", List.copyOf(gallery));
+                values.put("count", gallery.size());
                 values.put("columns", Math.clamp(attrs.path("columns").asInt(3), 2, 4));
-                values.put("count", attrs.path("mediaIds").size());
                 classes.append(" nx-gallery-columns-").append(values.get("columns"));
                 content = "";
             }
@@ -118,7 +142,7 @@ public class BlockRenderer {
                 String variant = oneOf(attrs.path("variant").asText(), VARIANTS_CALLOUT, "info");
                 values.put("variant", variant);
                 classes.append(" nx-callout-").append(variant);
-                content = children(node, depth);
+                content = children(node, depth, images);
             }
             case "button" -> {
                 Optional<String> url = UrlPolicy.check(attrs.path("url").asText(null));
@@ -141,17 +165,19 @@ public class BlockRenderer {
             case "tableCell", "tableHeader" -> {
                 span(attrs, "colspan", values);
                 span(attrs, "rowspan", values);
-                content = children(node, depth);
+                content = children(node, depth, images);
             }
             case "columns" -> {
                 values.put("count", node.path("content").size());
                 classes.append(" nx-columns-").append(node.path("content").size());
-                content = children(node, depth);
+                content = children(node, depth, images);
             }
-            default -> content = children(node, depth);
+            default -> content = children(node, depth, images);
         }
         if (ALIGNABLE.contains(type)) {
-            classes.append(' ').append(Align.parse(attrs.path("align").asText()).orElse(Align.CONTENT).cssClass());
+            Align align = Align.parse(attrs.path("align").asText()).orElse(Align.CONTENT);
+            values.put("align", align.name().toLowerCase(Locale.ROOT));
+            classes.append(' ').append(align.cssClass());
         }
         Template template = engine.getTemplate("blocks/" + type);
         if (template == null) {
@@ -160,6 +186,18 @@ public class BlockRenderer {
         }
         return template.data("block", new BlockView(type, classes.toString(), new RawString(content), values))
                 .render();
+    }
+
+    /** The image for a media UUID in the document; null if it is no UUID or the medium is gone. */
+    private static ImageView image(JsonNode id, Map<UUID, ImageView> images) {
+        if (id == null || !id.isTextual()) {
+            return null;
+        }
+        try {
+            return images.get(UUID.fromString(id.asText()));
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     private static void text(JsonNode attrs, String name, Map<String, Object> values) {

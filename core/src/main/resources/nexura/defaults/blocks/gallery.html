@@ -1,2 +1,6 @@
-{! Media delivery follows in M4. !}
-<div class="{block.classes}" role="group" aria-label="Galerie mit {block.attrs.count} Bildern"></div>
+{! Two columns on small screens, the chosen number from 48rem; sizes as in image.html. !}
+<div class="{block.classes}" role="group" aria-label="Galerie mit {#if block.attrs.count == 1}einem Bild{#else}{block.attrs.count} Bildern{/if}">
+  {#for image in block.attrs.images}
+  <figure class="nx-gallery-item"><img src="{image.src}" srcset="{image.srcset}" sizes="(min-width: 48rem) calc({#if block.attrs.align == 'full'}100vw{#else if block.attrs.align == 'wide'}min(72rem, 100vw){#else}42rem{/if} / {block.attrs.columns}), 50vw" width="{image.width}" height="{image.height}" alt="{image.alt}" loading="lazy" decoding="async"></figure>
+  {/for}
+</div>

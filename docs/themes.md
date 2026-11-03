@@ -73,7 +73,7 @@ Zugriffskontrolle bereits für den Betrachter gefiltert.
 | `regions` | `regions.<bereich>` ist wahr, wenn der Bereich für diesen Betrachter Widgets enthält |
 | `layout` | aktive Layout-Variante oder leer |
 | `template` | Name des gewählten Templates (z. B. für eine Klasse am `<body>`) |
-| `content` | Beitrag oder Seite: `type`, `title`, `slug`, `url`, `excerpt`, `body` (fertiges HTML), `author` (`name`, `url`), `publishedIso`, `publishedLabel`, `categories`, `tags`, `layout`, `seo` (`title`, `description`, `canonical`, `noindex`), `isPublic` |
+| `content` | Beitrag oder Seite: `type`, `title`, `slug`, `url`, `excerpt`, `body` (fertiges HTML), `featuredImage` (Beitragsbild als Bild-Objekt, sonst leer), `author` (`name`, `url`), `publishedIso`, `publishedLabel`, `categories`, `tags`, `layout`, `seo` (`title`, `description`, `canonical`, `noindex`), `isPublic` |
 | `posts` | Beitragsliste: `items` (je `title`, `url`, `excerpt`, `publishedIso`, `publishedLabel`, `author`, `categories`) und `pagination` (`page`, `pageCount`, `total`, `previousUrl`, `nextUrl`) |
 | `previous`, `next` | Nachbarbeiträge in der Einzelansicht (oder leer) |
 | `term` | Kategorie oder Schlagwort im Archiv: `taxonomy`, `name`, `slug`, `url`, `description` |
@@ -157,6 +157,15 @@ Jeder Blocktyp des Editors wird über `blocks/<typ>.html` gerendert (z. B. `bloc
 Das Partial erhält `block` mit `type`, `classes` (stabile Klassen wie `nx-block nx-block-callout nx-callout-warning`
 oder `nx-align-wide`), `content` (fertiges HTML der Kinder) und `attrs` (geprüfte Attribute).
 Optionale Attribute fragt man mit `{#if block.attrs.caption??}` ab.
+
+Bilder (`image`, `gallery` und `content.featuredImage`) kommen als Bild-Objekt mit `src`, `srcset`,
+`width`, `height` und `alt`. `srcset` enthält die WebP-Varianten (320, 640, 960, 1280 und 1920 px,
+nur schmaler als das Original) und das Original; `src` ist die größte Variante bis 1280 px.
+`blocks/image.html` erhält es als `block.attrs.image`, `blocks/gallery.html` als Liste
+`block.attrs.images` mit `count` und `columns`; ausrichtbare Blöcke haben `block.attrs.align`
+(`content`, `wide`, `full`). Das Attribut `sizes` legt das Partial fest, weil nur das Theme
+die Spaltenbreiten kennt. Ein gelöschtes Medium fehlt in der Ausgabe; eine Galerie ohne Bilder
+entfällt.
 
 ## Sicherheitsregeln für Themes
 

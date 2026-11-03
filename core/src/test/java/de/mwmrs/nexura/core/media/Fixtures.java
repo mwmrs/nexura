@@ -1,15 +1,21 @@
 package de.mwmrs.nexura.core.media;
 
+import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.zip.CRC32;
 import java.util.zip.Deflater;
+import javax.imageio.ImageIO;
 
 /** Test files: small images from {@code src/test/resources/media} and crafted ones. */
 public final class Fixtures {
+
+    private static final AtomicInteger SEED = new AtomicInteger();
 
     private Fixtures() {
     }
@@ -21,6 +27,30 @@ public final class Fixtures {
             }
             return in.readAllBytes();
         }
+    }
+
+    /** An opaque PNG of the given size that differs from every other one, so that no upload is a duplicate. */
+    public static byte[] uniquePng(int width, int height) {
+        int seed = SEED.incrementAndGet();
+        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                image.setRGB(x, y, ((x * 7 + seed) & 0xff) << 16 | ((y * 5) & 0xff) << 8 | (seed * 31 & 0xff));
+            }
+        }
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try {
+            ImageIO.write(image, "png", out);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return out.toByteArray();
+    }
+
+    /** {@link #pdf()} with a comment that makes it differ from every other one (no duplicate). */
+    public static byte[] uniquePdf() {
+        return (new String(pdf(), StandardCharsets.US_ASCII) + "% " + SEED.incrementAndGet() + "\n")
+                .getBytes(StandardCharsets.US_ASCII);
     }
 
     /** A minimal one-page PDF. */

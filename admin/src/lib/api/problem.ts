@@ -130,6 +130,8 @@ const RULES: [RegExp, (match: RegExpMatchArray) => string][] = [
   [/^must refer to existing users$/, () => 'enthält unbekannte Benutzer.'],
   [/^must be an existing category$/, () => 'muss eine vorhandene Kategorie sein.'],
   [/^the page still has child pages$/, () => 'Die Seite hat noch Unterseiten.'],
+  [/^refers to an unknown medium$/, () => 'verweist auf ein unbekanntes Medium.'],
+  [/^must be an image$/, () => 'muss ein Bild sein.'],
 ];
 
 /** A German text for a field error; unknown rules keep the server's text. */

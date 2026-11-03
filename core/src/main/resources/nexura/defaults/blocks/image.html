@@ -1,5 +1,5 @@
-{! Media delivery with srcset follows in M4; until then only the description is shown. !}
+{! sizes follows the block widths of the default theme: content 42rem, wide 72rem, full the viewport. !}
 <figure class="{block.classes}">
-  <div class="nx-media-placeholder" role="img" aria-label="{block.attrs.alt ?: ''}"></div>
+  <img src="{block.attrs.image.src}" srcset="{block.attrs.image.srcset}" sizes="{#if block.attrs.align == 'full'}100vw{#else if block.attrs.align == 'wide'}(min-width: 74rem) 72rem, 100vw{#else}(min-width: 44rem) 42rem, 100vw{/if}" width="{block.attrs.image.width}" height="{block.attrs.image.height}" alt="{block.attrs.image.alt}" loading="lazy" decoding="async">
   {#if block.attrs.caption??}<figcaption>{block.attrs.caption}</figcaption>{/if}
 </figure>

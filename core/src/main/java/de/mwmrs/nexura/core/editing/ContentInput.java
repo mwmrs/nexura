@@ -7,6 +7,7 @@ import de.mwmrs.nexura.core.content.Visibility;
 import jakarta.validation.constraints.NotNull;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * The editable fields of a content item, for creating and for updating (an update replaces the
@@ -17,11 +18,13 @@ import java.util.List;
  * update; on create the slug is derived from the title, the status is {@code draft}, the visibility
  * {@code public}, and sub-pages inherit access from their parent. {@code publishedAt} keeps the
  * current time of published or scheduled content and becomes now when content is published
- * without one. {@code excerpt}, {@code layout}, {@code seo}, {@code termIds} and {@code parentId}
+ * without one. {@code excerpt}, {@code layout}, {@code seo}, {@code featuredMediaId}, {@code termIds} and
+ * {@code parentId}
  * are cleared when omitted. Changing the parent page requires {@code aclInherit}, so that moving a
  * page never silently ends inheritance.
  *
  * @param body ProseMirror document, validated against the block schema (SPEC §7.2)
+ * @param featuredMediaId the featured image, a medium of type image
  * @param publishedAt publication time; a future time schedules the content
  */
 public record ContentInput(
@@ -38,6 +41,7 @@ public record ContentInput(
         String layout,
         Boolean commentsEnabled,
         Seo seo,
+        UUID featuredMediaId,
         OffsetDateTime publishedAt,
         List<Long> termIds) {
 }

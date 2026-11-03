@@ -26,6 +26,8 @@ export interface Form {
   layout: string;
   commentsEnabled: boolean;
   seo: { title: string; description: string; canonical: string; noindex: boolean };
+  /** Public ID of the featured image; the picker follows in M4.4. */
+  featuredMediaId: string | null;
   /** Value of a datetime-local input; empty for none. */
   publishedAt: string;
   termIds: number[];
@@ -48,6 +50,7 @@ export function emptyForm(): Form {
     layout: '',
     commentsEnabled: true,
     seo: { title: '', description: '', canonical: '', noindex: false },
+    featuredMediaId: null,
     publishedAt: '',
     termIds: [],
   };
@@ -72,6 +75,7 @@ function formOf(detail: Detail): Form {
       canonical: detail.seo.canonical ?? '',
       noindex: detail.seo.noindex ?? false,
     },
+    featuredMediaId: detail.featuredMediaId ?? null,
     publishedAt: localInput(detail.publishedAt),
     termIds: [...detail.termIds],
   };
@@ -215,6 +219,7 @@ export class ContentDraft {
         canonical: optional(form.seo.canonical),
         noindex: form.seo.noindex,
       },
+      featuredMediaId: form.featuredMediaId ?? undefined,
       // The input has minutes only; an unchanged time keeps its seconds.
       publishedAt:
         this.detail?.publishedAt && form.publishedAt === localInput(this.detail.publishedAt)

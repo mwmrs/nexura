@@ -152,6 +152,7 @@ Dateien liegen im privaten Garage-Bucket `media` und werden nur über die App au
 | `NEXURA_MEDIA_TIMEOUT` | `PT30S` | Abbruch einer Bildverarbeitung |
 | `NEXURA_MEDIA_MEMORY_LIMIT_MIB` | `512` | Adressraum je vips-Prozess |
 | `NEXURA_MEDIA_UPLOAD_LIMIT` / `NEXURA_MEDIA_UPLOAD_WINDOW` | `60` / `PT10M` | Uploads je Benutzer und Zeitfenster |
+| `NEXURA_MEDIA_WIDTHS` / `NEXURA_MEDIA_VARIANT_QUALITY` | `320,640,960,1280,1920` / `80` | Breiten und WebP-Qualität der Bildvarianten; sie liegen nach der ersten Anfrage im Bucket (eine Änderung der Qualität gilt nur für neue Varianten) |
 | `NEXURA_MEDIA_S3_ENDPOINT` | `http://garage:3900` | S3-Endpunkt (Garage, Path-Style) |
 
 Die S3-Schlüssel kommen aus den Secrets `s3_access_key` und `s3_secret_key`; ohne sie startet

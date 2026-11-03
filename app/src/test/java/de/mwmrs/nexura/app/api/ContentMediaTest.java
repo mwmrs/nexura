@@ -1,0 +1,175 @@
+package de.mwmrs.nexura.app.api;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import de.mwmrs.nexura.app.testing.Accounts;
+import de.mwmrs.nexura.app.testing.Browser;
+import de.mwmrs.nexura.core.access.Role;
+import de.mwmrs.nexura.core.testing.GarageTestResource;
+import de.mwmrs.nexura.core.testing.PostgresTestResource;
+import de.mwmrs.nexura.core.testing.VipsTestResource;
+import io.quarkus.test.common.WithTestResource;
+import io.quarkus.test.junit.QuarkusTest;
+import io.restassured.response.ExtractableResponse;
+import io.restassured.response.Response;
+import jakarta.inject.Inject;
+import jakarta.persistence.EntityManager;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Saving content derives {@code content_media} from the body and the featured image; new
+ * references must be media the saving user sees in the library (SPEC §5.2, §11).
+ */
+@QuarkusTest
+@WithTestResource(PostgresTestResource.class)
+@WithTestResource(GarageTestResource.class)
+@WithTestResource(VipsTestResource.class)
+class ContentMediaTest {
+
+    private static final String P = "cmed-";
+    private static final String CONTENTS = "/api/v1/contents";
+
+    @Inject
+    Accounts accounts;
+
+    @Inject
+    EntityManager entityManager;
+
+    private static Map<String, Browser> browsers;
+
+    @BeforeEach
+    void signIn() {
+        if (browsers != null) {
+            return;
+        }
+        Map<String, Browser> signedIn = new HashMap<>();
+        for (var entry : Map.of("editor", Role.EDITOR, "author", Role.AUTHOR, "author2", Role.AUTHOR).entrySet()) {
+            long id = accounts.create(P + entry.getKey(), entry.getValue(), true);
+            signedIn.put(entry.getKey(), accounts.signedIn(P + entry.getKey(), id));
+        }
+        browsers = signedIn;
+    }
+
+    @Test
+    void savingRecordsTheMediaOfBodyAndFeaturedImage() {
+        UUID image = upload("author", "public");
+        UUID gallery = upload("author", "protected");
+        UUID featured = upload("author", "public");
+        ExtractableResponse<Response> created = as("author").api("POST", CONTENTS, Map.of("type", "post",
+                "title", P + "mit Bildern", "body", body(image, gallery), "featuredMediaId", featured), null);
+        assertEquals(201, created.statusCode(), created.asString());
+        long id = created.jsonPath().getLong("id");
+        assertEquals(featured.toString(), created.jsonPath().getString("featuredMediaId"));
+        assertEquals(List.of(image, gallery, featured), references(id));
+
+        // The featured image is cleared when omitted, like the other optional fields.
+        ExtractableResponse<Response> updated = as("author").api("PUT", CONTENTS + "/" + id,
+                Map.of("type", "post", "title", P + "mit Bildern", "body", body(image, null)), created.header("ETag"));
+        assertEquals(200, updated.statusCode(), updated.asString());
+        assertNull(updated.jsonPath().get("featuredMediaId"));
+        assertEquals(List.of(image), references(id));
+    }
+
+    @Test
+    void someoneElsesProtectedMediumCannotBeAddedButStaysWhenAlreadyThere() {
+        UUID foreign = upload("author2", "protected");
+        ExtractableResponse<Response> refused = as("author").api("POST", CONTENTS, Map.of("type", "post",
+                "title", P + "fremd", "body", body(foreign, null)), null);
+        assertEquals(422, refused.statusCode());
+        assertEquals("body", refused.jsonPath().getString("errors[0].field"));
+        assertEquals("refers to an unknown medium", refused.jsonPath().getString("errors[0].message"));
+        ExtractableResponse<Response> featured = as("author").api("POST", CONTENTS, Map.of("type", "post",
+                "title", P + "fremd", "featuredMediaId", foreign), null);
+        assertEquals(422, featured.statusCode());
+        assertEquals("featuredMediaId", featured.jsonPath().getString("errors[0].field"));
+        assertEquals(422, as("author").api("POST", CONTENTS, Map.of("type", "post", "title", P + "unbekannt",
+                "body", body(UUID.randomUUID(), null)), null).statusCode());
+
+        // An editor adds it to the author's post; the author can still save the post.
+        ExtractableResponse<Response> own = as("author").api("POST", CONTENTS, Map.of("type", "post",
+                "title", P + "eigen"), null);
+        long id = own.jsonPath().getLong("id");
+        ExtractableResponse<Response> byEditor = as("editor").api("PUT", CONTENTS + "/" + id, Map.of("type", "post",
+                "title", P + "eigen", "body", body(foreign, null), "featuredMediaId", foreign), own.header("ETag"));
+        assertEquals(200, byEditor.statusCode(), byEditor.asString());
+        ExtractableResponse<Response> byAuthor = as("author").api("PUT", CONTENTS + "/" + id, Map.of("type", "post",
+                "title", P + "eigen, geändert", "body", body(foreign, null), "featuredMediaId", foreign),
+                byEditor.header("ETag"));
+        assertEquals(200, byAuthor.statusCode(), byAuthor.asString());
+        assertEquals(List.of(foreign), references(id));
+    }
+
+    @Test
+    void thePageShowsTheFeaturedImageAndTheBodyWithSrcset() {
+        UUID image = upload("author", "public");
+        UUID featured = upload("author", "public");
+        ExtractableResponse<Response> created = as("author").api("POST", CONTENTS, Map.of("type", "page",
+                "title", P + "Bilderseite", "slug", P + "bilderseite", "status", "published",
+                "body", body(image, null), "featuredMediaId", featured), null);
+        assertEquals(201, created.statusCode(), created.asString());
+        String html = new Browser().get("/" + P + "bilderseite").asString();
+        assertTrue(html.contains("<figure class=\"entry-image\"><img src=\"/media/" + featured + "/original.png\""),
+                html);
+        assertTrue(html.contains("fetchpriority=\"high\""), html);
+        assertTrue(html.contains("srcset=\"/media/" + image + "/original.png 64w\""), html);
+        assertTrue(html.contains("alt=\"Ein Bild\""), html);
+    }
+
+    @Test
+    void theFeaturedImageMustBeAnImage() {
+        UUID pdf = UUID.fromString(as("author").upload("/api/v1/media", "a.pdf",
+                de.mwmrs.nexura.core.media.Fixtures.uniquePdf()).jsonPath().getString("id"));
+        ExtractableResponse<Response> refused = as("author").api("POST", CONTENTS, Map.of("type", "post",
+                "title", P + "pdf", "featuredMediaId", pdf), null);
+        assertEquals(422, refused.statusCode());
+        assertEquals("must be an image", refused.jsonPath().getString("errors[0].message"));
+    }
+
+    @Test
+    void usedMediaCannotBeDeleted() {
+        UUID image = upload("author", "public");
+        assertEquals(201, as("author").api("POST", CONTENTS, Map.of("type", "post", "title", P + "in Gebrauch",
+                "body", body(image, null)), null).statusCode());
+        ExtractableResponse<Response> refused = as("editor").api("DELETE", "/api/v1/media/" + image, null, "\"0\"");
+        assertEquals(409, refused.statusCode());
+        assertTrue(refused.asString().contains("media-in-use"));
+    }
+
+    // Helpers
+
+    private static Map<String, Object> body(UUID image, UUID gallery) {
+        List<Object> blocks = new ArrayList<>();
+        blocks.add(Map.of("type", "image", "attrs", Map.of("mediaId", image.toString(), "alt", "Ein Bild")));
+        if (gallery != null) {
+            blocks.add(Map.of("type", "gallery", "attrs", Map.of("mediaIds", List.of(gallery.toString(),
+                    image.toString()), "columns", 2)));
+        }
+        return Map.of("type", "doc", "content", blocks);
+    }
+
+    private List<UUID> references(long contentId) {
+        return entityManager.createQuery("select m.publicId from ContentMedia cm, Media m where m.id = cm.mediaId"
+                        + " and cm.contentId = :id order by cm.mediaId", UUID.class)
+                .setParameter("id", contentId)
+                .getResultList();
+    }
+
+    private UUID upload(String user, String visibility) {
+        ExtractableResponse<Response> created = as(user).upload("/api/v1/media", "bild.png",
+                de.mwmrs.nexura.core.media.Fixtures.uniquePng(64, 48), "visibility", visibility);
+        assertEquals(201, created.statusCode(), created.asString());
+        return UUID.fromString(created.jsonPath().getString("id"));
+    }
+
+    private static Browser as(String user) {
+        return browsers.get(user);
+    }
+}

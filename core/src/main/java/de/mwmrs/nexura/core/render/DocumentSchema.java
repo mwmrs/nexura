@@ -6,9 +6,11 @@ import de.mwmrs.nexura.core.html.UrlPolicy;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
@@ -43,7 +45,7 @@ public final class DocumentSchema {
     record NodeSpec(Children children, Map<String, Attr> attrs) {
     }
 
-    private static final Pattern UUID = Pattern.compile("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$");
+    private static final Pattern UUID_FORMAT = Pattern.compile("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$");
     private static final Pattern LANGUAGE = Pattern.compile("^[a-z0-9+#.-]{1,30}$");
 
     private static final Attr ALIGN = optional("content, wide or full",
@@ -114,6 +116,33 @@ public final class DocumentSchema {
         List<String> errors = check(document, authorRole);
         if (!errors.isEmpty()) {
             throw new InvalidDocumentException(errors);
+        }
+    }
+
+    /**
+     * The media an image or gallery of the document refers to, in document order and without
+     * duplicates. Values that are no UUID are skipped (validation reports them).
+     */
+    public static Set<UUID> mediaIds(JsonNode document) {
+        Set<UUID> ids = new LinkedHashSet<>();
+        collectMedia(document, ids, 0);
+        return ids;
+    }
+
+    private static void collectMedia(JsonNode node, Set<UUID> ids, int depth) {
+        if (node == null || depth > MAX_DEPTH) {
+            return;
+        }
+        switch (node.path("type").asText()) {
+            case "image" -> addUuid(node.path("attrs").get("mediaId"), ids);
+            case "gallery" -> node.path("attrs").path("mediaIds").forEach(id -> addUuid(id, ids));
+            default -> node.path("content").forEach(child -> collectMedia(child, ids, depth + 1));
+        }
+    }
+
+    private static void addUuid(JsonNode value, Set<UUID> ids) {
+        if (value != null && isUuid(value)) {
+            ids.add(UUID.fromString(value.asText()));
         }
     }
 
@@ -316,7 +345,7 @@ public final class DocumentSchema {
     }
 
     private static boolean isUuid(JsonNode node) {
-        return node.isTextual() && UUID.matcher(node.asText()).matches();
+        return node.isTextual() && UUID_FORMAT.matcher(node.asText()).matches();
     }
 
     private static boolean isUuidList(JsonNode node) {

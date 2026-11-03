@@ -216,6 +216,16 @@ a {
   @apply mt-10;
 }
 
+.entry-image {
+  @apply mt-6 mb-0;
+}
+
+.entry-image img {
+  @apply rounded-lg;
+  width: 100%;
+  height: auto;
+}
+
 .entry-hero {
   @apply mb-10 px-4 py-16 sm:py-24;
   background: var(--color-surface);
@@ -639,11 +649,33 @@ a {
   @apply my-0;
 }
 
-.nx-media-placeholder,
+.nx-block-image img,
+.nx-gallery-item img {
+  @apply my-0 rounded-lg;
+  width: 100%;
+  height: auto;
+}
+
+.nx-content > .nx-align-full.nx-block-image img {
+  border-radius: 0;
+}
+
 .nx-block-gallery {
-  @apply rounded-lg;
-  aspect-ratio: 16 / 9;
-  background: var(--color-surface);
+  @apply grid grid-cols-2 gap-3;
+}
+
+.nx-gallery-item {
+  @apply m-0;
+}
+
+.nx-gallery-item img {
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+
+@media (min-width: 48rem) {
+  .nx-gallery-columns-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .nx-gallery-columns-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
 .nx-embed {

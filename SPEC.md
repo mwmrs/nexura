@@ -208,6 +208,7 @@ Unique: (`type`, `parent_id`, `slug`) für Pages, (`type`, `slug`) für Posts.
 
 **`content_media`**
 `content_id`, `media_id`. Wird beim Speichern aus dem Dokument abgeleitet (Bilder, Galerien, Beitragsbild). Grundlage für Zugriffsprüfung geschützter Medien und den Verwendungsnachweis.
+*Präzisiert in M4.3:* Beim Speichern eines Inhalts wird `content_media` aus `image.mediaId`, `gallery.mediaIds` und dem Beitragsbild neu aufgebaut; der Autosave schreibt keine Verweise. Ein **neuer** Verweis muss ein Medium sein, das der Speichernde in der Mediathek sieht (6.1), sonst 422 (`refers to an unknown medium`); so kann niemand ein fremdes geschütztes Medium über einen eigenen Inhalt freischalten. Vorhandene Verweise bleiben erlaubt, auch wenn ein anderer sie gesetzt hat. Das Beitragsbild (`featuredMediaId` in der API, öffentliche ID) muss ein Bild sein.
 *Präzisiert in M4.2:* `media` hat zusätzlich `version` (optimistisches Locking, `ETag`) und `updated_at`. `sha256` ist der Hash der hochgeladenen Bytes und **nicht** eindeutig (siehe 11); `width`/`height` fehlen bei PDFs. `uploaded_by` wird beim Löschen eines Benutzers auf den Nachfolger übertragen, ohne Nachfolger geleert.
 
 **`plg_comments_comment`** (Tabelle des Plugins `comments`, siehe Abschnitt 9)
@@ -468,7 +469,7 @@ themes/<name>/
 
 ### 10.5 Template-Datenvertrag
 
-Jedes Template erhält dokumentierte Objekte, u. a. `site`, `theme` (Tokens, Einstellungen), `menus` (nach Ort, bereits nach Berechtigung gefiltert), `regions` (je Bereich: ist er belegt?), `layout` (aktive Layout-Variante oder leer), `request`, `viewer` (angemeldet ja/nein, Anzeigename, Rolle – keine sensiblen Daten), sowie je nach Seitentyp `content`, `posts` (mit `pagination`), `term`, `author`, `query`, `comments`. Diese Objekte sind Java-Records mit `@TemplateData` und werden in `docs/themes.md` beschrieben. Templates greifen nie direkt auf Entities zu.
+Jedes Template erhält dokumentierte Objekte, u. a. `site`, `theme` (Tokens, Einstellungen), `menus` (nach Ort, bereits nach Berechtigung gefiltert), `regions` (je Bereich: ist er belegt?), `layout` (aktive Layout-Variante oder leer), `request`, `viewer` (angemeldet ja/nein, Anzeigename, Rolle – keine sensiblen Daten), sowie je nach Seitentyp `content`, `posts` (mit `pagination`), `term`, `author`, `query`, `comments`. Diese Objekte sind Java-Records mit `@TemplateData` und werden in `docs/themes.md` beschrieben. Templates greifen nie direkt auf Entities zu. *Präzisiert in M4.3:* `content.featuredImage` und die Bilder in `image`- und `gallery`-Blöcken sind Bild-Objekte (`src`, `srcset`, `width`, `height`, `alt`).
 
 Widget-Partials erhalten `widget` (Typ, ID, validierte Einstellungen) und das Datenobjekt ihres Widget-Typs (z. B. `posts` bei `recent-posts`), dazu `site`, `theme` und `viewer`.
 
@@ -525,6 +526,12 @@ Widget-Partials erhalten `widget` (Typ, ID, validierte Einstellungen) und das Da
   - **Löschen** ist weich (`deleted_at`), die Datei bleibt im Bucket. Abgelehnt mit 409 (`urn:nexura:problem:media-in-use`), solange `content_media` oder ein Beitragsbild auf das Medium verweist.
   - **Rate-Limit:** 60 Uploads je Benutzer in 10 min, jeder Versuch zählt (429). Abgewiesene Dateien landen mit Grund im Auditlog (`media_rejected`).
   - **Mehrere Dateien** lädt das Admin nacheinander hoch (M4.4): Jede wartende Anfrage hält ihre Datei im `/tmp` des Containers, und Bilder werden ohnehin einzeln verarbeitet.
+- *Präzisiert in M4.3:*
+  - **Auslieferung** unter `/media/{publicId}/original.{ext}` und `/media/{publicId}/w{breite}.webp`. Öffentliche Medien erhält jeder. Geschützte erhalten Admins, Editoren, der Hochladende und wer einen verweisenden Inhalt (`content_media`) live lesen oder bearbeiten darf; das ist dieselbe Regel wie für Inhalte in der API (6.2), geprüft in der Abfrage. Unbekannte, gelöschte und nicht erlaubte Medien antworten gleich mit einer leeren 404.
+  - **Varianten** nur als WebP (Q80, ohne Metadaten), Breiten aus `nexura.media.widths` (Standard 320, 640, 960, 1280, 1920) und nur schmaler als das Original (kein Hochskalieren, sonst 404). Sie entstehen bei der ersten Anfrage im selben vips-Kindprozess wie die Neukodierung und liegen danach im Bucket neben dem Original (`media/{uuid}/w{breite}.webp`). Sind alle Worker belegt, antwortet die App mit 503 und `Retry-After`.
+  - **Header:** öffentlich `Cache-Control: public, max-age=31536000, immutable`, geschützt `private, no-store`; immer `ETag`. PDFs zusätzlich mit `Content-Disposition: attachment` (Dateiname nach RFC 6266) und `Content-Security-Policy: sandbox`.
+  - **Sichtbarkeitswechsel:** Wird ein öffentliches Medium später geschützt, bleiben bereits zwischengespeicherte Kopien in Browsern und geteilten Caches gültig, weil die Adressen unveränderlich sind. Wer ein Medium zurückziehen muss, lädt es neu hoch und löscht das alte.
+  - **Rendering:** `image` und `gallery` erhalten `src`, `srcset`, `width` und `height` (gegen Layoutsprünge) sowie `loading="lazy"`; `sizes` legt das Partial des Themes fest. Der Alternativtext des Blocks hat Vorrang vor dem des Mediums. Fehlt ein Medium, wird das Bild ausgelassen.
 
 ---
 
