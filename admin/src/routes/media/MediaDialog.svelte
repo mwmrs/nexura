@@ -57,6 +57,17 @@
     }
   });
 
+  // The references from content the viewer may not see, which also block deleting.
+  function hiddenText(value: MediaUsage): string {
+    const one = value.hidden === 1;
+    if (value.items.length === 0) {
+      return t(one ? 'media.usageOnlyHiddenOne' : 'media.usageOnlyHidden', {
+        count: String(value.hidden),
+      });
+    }
+    return t(one ? 'media.usageHiddenOne' : 'media.usageHidden', { count: String(value.hidden) });
+  }
+
   function size(bytes: number): string {
     return bytes < 1024 * 1024
       ? `${Math.max(1, Math.round(bytes / 1024))} KB`
@@ -254,9 +265,7 @@
                     </p>
                   {/if}
                   {#if usage.value.hidden > 0}
-                    <p class="mt-1 text-sm text-gray-600">
-                      {t('media.usageHidden', { count: String(usage.value.hidden) })}
-                    </p>
+                    <p class="mt-1 text-sm text-gray-600">{hiddenText(usage.value)}</p>
                   {/if}
                 {/if}
               {:else}

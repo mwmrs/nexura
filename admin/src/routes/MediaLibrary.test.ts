@@ -114,7 +114,7 @@ describe('MediaLibrary', () => {
     const link = await within(dialog).findByRole('link', { name: 'Sommer' });
     expect(link).toHaveAttribute('href', '/admin/posts/7');
     expect(within(dialog).getByText(/Beitragsbild/)).toBeInTheDocument();
-    expect(within(dialog).getByText(/und 2 weiteren Inhalten/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Dazu kommen 2 weitere Inhalte/)).toBeInTheDocument();
 
     await fireEvent.input(within(dialog).getByLabelText('Alternativtext'), {
       target: { value: ' Möwen am Strand ' },
@@ -147,6 +147,9 @@ describe('MediaLibrary', () => {
     await fireEvent.click(await screen.findByRole('button', { name: /strand\.jpg/ }));
     const dialog = await screen.findByRole('dialog');
     await fireEvent.click(within(dialog).getByRole('button', { name: 'Löschen' }));
+    expect(
+      within(dialog).getByText('Verwendet in einem Inhalt, den Sie nicht sehen können.'),
+    ).toBeInTheDocument();
     const confirm = await screen.findByRole('alertdialog');
     await fireEvent.click(within(confirm).getByRole('button', { name: 'Löschen' }));
 

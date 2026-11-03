@@ -1469,8 +1469,14 @@ paths:
                   - protected
         required: true
       responses:
+        "201":
+          description: A new medium
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MediaDetail"
         "200":
-          description: OK
+          description: "The same file, already in the caller's library"
           content:
             application/json:
               schema:

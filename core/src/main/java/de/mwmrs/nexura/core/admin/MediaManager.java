@@ -139,7 +139,9 @@ public class MediaManager {
         requireStaff(viewer);
         Media media = load(viewer, id);
         Condition visible = contents.visible(viewer);
-        String references = "exists (select 1 from ContentMedia cm where cm.contentId = c.id and cm.mediaId = :media)";
+        // As in delete(): references from blocks and the featured image.
+        String references = "(exists (select 1 from ContentMedia cm where cm.contentId = c.id and cm.mediaId = :media)"
+                + " or c.featuredMediaId = :media)";
         long all = entityManager.createQuery("select count(c) from Content c where " + references, Long.class)
                 .setParameter("media", media.id)
                 .getSingleResult();

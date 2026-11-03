@@ -293,6 +293,15 @@ class MediaApiTest {
         assertEquals(true, page.get("featured"));
         assertEquals(false, author.jsonPath().getBoolean("items.find { it.id == " + live + " }.featured"));
 
+        // A featured image without a content_media row (saved before M4.3) counts as well, as for delete.
+        UUID titleOnly = upload("editor", P + "nur-titelbild", "cmyk.jpg", "public");
+        long old = fixtures.content(ContentType.POST, P + "alt", Visibility.PUBLIC, ids.get("editor"), null, false,
+                null);
+        fixtures.featuredMedia(old, titleOnly);
+        ExtractableResponse<Response> featuredOnly = as("editor").get(MEDIA + "/" + titleOnly + "/usage");
+        assertEquals(1, featuredOnly.jsonPath().getLong("total"));
+        assertTrue(featuredOnly.jsonPath().getBoolean("items[0].featured"));
+
         UUID secret = upload("author", P + "geheim-verwendet", "alpha.png", "protected");
         assertEquals(404, as("author2").get(MEDIA + "/" + secret + "/usage").statusCode());
         assertEquals(403, as("member").get(path).statusCode());
