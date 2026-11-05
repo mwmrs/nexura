@@ -97,13 +97,12 @@ public class SiteDocuments {
         XmlWriter xml = new XmlWriter().start("urlset").namespace("", "http://www.sitemaps.org/schemas/sitemap/0.9");
         OffsetDateTime newest = contents.stream().filter(c -> c.type == ContentType.POST)
                 .map(c -> c.updatedAt).filter(Objects::nonNull).max(Comparator.naturalOrder()).orElse(null);
-        int count = url(xml, "/", newest);
+        List<Entry> entries = new ArrayList<>();
+        entries.add(new Entry("/", newest));
         for (Content content : contents) {
-            if (count >= SITEMAP_LIMIT) {
-                break;
-            }
-            if (indexable(content, site)) {
-                count += url(xml, permalinks.of(content, site), content.updatedAt);
+            String path = permalinks.of(content, site);
+            if (indexable(content, path, site)) {
+                entries.add(new Entry(path, content.updatedAt));
             }
         }
         List<String> archives = new ArrayList<>();
@@ -114,15 +113,11 @@ public class SiteDocuments {
         userService.findByIds(contentService.authorsWithPosts(Viewer.ANONYMOUS)).values().stream()
                 .filter(u -> u.active).sorted(Comparator.comparing((AppUser u) -> u.slug))
                 .map(Permalinks::author).forEach(archives::add);
-        for (String archive : archives) {
-            if (count >= SITEMAP_LIMIT) {
-                break;
-            }
-            count += url(xml, archive, null);
+        archives.forEach(archive -> entries.add(new Entry(archive, null)));
+        if (entries.size() > SITEMAP_LIMIT) {
+            LOG.warnf("Sitemap truncated: %d of %d URLs", SITEMAP_LIMIT, entries.size());
         }
-        if (count >= SITEMAP_LIMIT) {
-            LOG.warnf("Sitemap truncated at %d URLs", SITEMAP_LIMIT);
-        }
+        entries.stream().limit(SITEMAP_LIMIT).forEach(entry -> url(xml, entry.path(), entry.lastModified()));
         return new SiteDocument(SiteDocument.XML, xml.end().finish());
     }
 
@@ -176,7 +171,10 @@ public class SiteDocuments {
         return new SiteDocument(SiteDocument.RSS, xml.end().end().finish());
     }
 
-    private boolean indexable(Content content, SiteSettings site) {
+    private record Entry(String path, OffsetDateTime lastModified) {
+    }
+
+    private boolean indexable(Content content, String path, SiteSettings site) {
         if (content.seo != null && content.seo.path("noindex").asBoolean(false)) {
             return false;
         }
@@ -184,17 +182,16 @@ public class SiteDocuments {
             return false;
         }
         String canonical = ViewMapper.explicitCanonical(content);
-        return canonical == null || urls.absolute(canonical).equals(urls.absolute(permalinks.of(content, site)));
+        return canonical == null || urls.absolute(canonical).equals(urls.absolute(path));
     }
 
-    private int url(XmlWriter xml, String path, OffsetDateTime lastModified) {
+    private void url(XmlWriter xml, String path, OffsetDateTime lastModified) {
         xml.start("url").element("loc", urls.absolute(path));
         if (lastModified != null) {
             xml.element("lastmod", W3C.format(lastModified.withOffsetSameInstant(ZoneOffset.UTC)
                     .truncatedTo(ChronoUnit.SECONDS)));
         }
         xml.end();
-        return 1;
     }
 
     private OffsetDateTime lastChange(Content post) {

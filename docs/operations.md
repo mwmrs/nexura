@@ -230,8 +230,8 @@ erhält `Cache-Control: private, no-store`:
 | `NEXURA_SITE_CACHE_SHARED_MAX_AGE` | `300` | Cache in Proxy/CDN (`s-maxage`) in Sekunden |
 
 Feeds (`/feed`, `/category/<slug>/feed`), `/sitemap.xml`, `/robots.txt` und
-`/.well-known/security.txt` sind für alle Besucher gleich und werden mit denselben Werten öffentlich
-gecacht, auch für Angemeldete.
+`/.well-known/security.txt` sind für alle Besucher gleich und werden für nicht angemeldete Besucher mit denselben Werten
+öffentlich gecacht.
 
 Theme-Assets unter `/theme-assets/<theme>/<version>/` werden ein Jahr lang gecacht; die Version
 steht in der URL, das Stylesheet hat zusätzlich einen Inhalts-Hash im Dateinamen.

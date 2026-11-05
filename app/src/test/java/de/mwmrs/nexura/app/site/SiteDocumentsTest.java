@@ -79,7 +79,6 @@ class SiteDocumentsTest {
                 .contentType("application/rss+xml;charset=UTF-8")
                 .header("Cache-Control", PUBLIC_CACHE)
                 .header("ETag", notNullValue())
-                .header("Vary", not(containsString("Cookie")))
                 .header("X-Robots-Tag", "noindex")
                 .body(containsString("<rss version=\"2.0\""))
                 .body(containsString("<atom:link href=\"" + BASE + "/feed\" rel=\"self\""))
@@ -100,7 +99,8 @@ class SiteDocumentsTest {
         Response response = given().get("/feed");
         assertEquals(200, response.statusCode());
         assertEquals(documents.feed().body(), response.asString());
-        assertEquals(PUBLIC_CACHE, response.header("Cache-Control"));
+        // Like every page for signed-in users (SPEC §6.3), never stored by a shared cache.
+        assertEquals("private, no-store", response.header("Cache-Control"));
     }
 
     @Test

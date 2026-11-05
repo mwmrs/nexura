@@ -58,18 +58,26 @@ public class SiteResponses {
     }
 
     /**
-     * A generated file (feed, sitemap, robots.txt, security.txt). It is the same for every viewer,
-     * so it is always public, without {@code Vary: Cookie}; missing files are an empty 404.
+     * A generated file (feed, sitemap, robots.txt, security.txt). The body is the same for every
+     * viewer, but like every page (SPEC §6.3) it is only cacheable for anonymous requests;
+     * missing files are an empty 404.
      */
-    Response document(Optional<SiteDocument> document, Request request) {
+    Response document(Optional<SiteDocument> document, boolean authenticated, Request request) {
         if (document.isEmpty()) {
             return Response.status(Response.Status.NOT_FOUND).header(HttpHeaders.CACHE_CONTROL, NO_STORE).build();
+        }
+        if (authenticated) {
+            return Response.ok(document.get().body(), document.get().mediaType())
+                    .header(HttpHeaders.CACHE_CONTROL, NO_STORE)
+                    .header(HttpHeaders.VARY, "Cookie")
+                    .build();
         }
         EntityTag tag = new EntityTag(hash(document.get().body()));
         Response.ResponseBuilder notModified = request.evaluatePreconditions(tag);
         return (notModified != null ? notModified : Response.ok(document.get().body(), document.get().mediaType()))
                 .tag(tag)
                 .header(HttpHeaders.CACHE_CONTROL, publicCache)
+                .header(HttpHeaders.VARY, "Cookie")
                 .build();
     }
 

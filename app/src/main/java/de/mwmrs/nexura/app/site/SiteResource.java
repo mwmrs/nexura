@@ -140,40 +140,43 @@ public class SiteResource {
                 .build();
     }
 
-    /** RSS feed of the newest public posts; the same for every viewer and never indexed. */
+    /**
+     * RSS feed of the newest public posts; the same for every viewer and never indexed. The
+     * generated files answer any {@code Accept} header, their type is fixed.
+     */
     @GET
     @Path("feed")
     @Produces(MediaType.WILDCARD)
     public Response feed() {
-        return noindex(responses.document(Optional.of(documents.feed()), request));
+        return noindex(responses.document(Optional.of(documents.feed()), viewers.viewer().isAuthenticated(), request));
     }
 
     @GET
     @Path("category/{slug}/feed")
     @Produces(MediaType.WILDCARD)
     public Response categoryFeed(@PathParam("slug") String slug) {
-        return noindex(responses.document(documents.categoryFeed(slug), request));
+        return noindex(responses.document(documents.categoryFeed(slug), viewers.viewer().isAuthenticated(), request));
     }
 
     @GET
     @Path("sitemap.xml")
     @Produces(MediaType.WILDCARD)
     public Response sitemap() {
-        return responses.document(Optional.of(documents.sitemap()), request);
+        return responses.document(Optional.of(documents.sitemap()), viewers.viewer().isAuthenticated(), request);
     }
 
     @GET
     @Path("robots.txt")
     @Produces(MediaType.WILDCARD)
     public Response robots() {
-        return responses.document(Optional.of(documents.robots()), request);
+        return responses.document(Optional.of(documents.robots()), viewers.viewer().isAuthenticated(), request);
     }
 
     @GET
     @Path(".well-known/security.txt")
     @Produces(MediaType.WILDCARD)
     public Response securityTxt() {
-        return responses.document(documents.securityTxt(), request);
+        return responses.document(documents.securityTxt(), viewers.viewer().isAuthenticated(), request);
     }
 
     /** Posts under the permalink pattern and hierarchical pages (trailing slashes: {@link RedirectFilter}). */

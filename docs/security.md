@@ -422,6 +422,7 @@ In M0 brechen nur FAIL-Regeln den Build (`-I`); ab M8 sollen auch Befunde der St
 
 - **Kein Auditlog für Menüs und Weiterleitungen:** Änderungen stehen nicht in `security_event`. Eine Weiterleitung auf eine fremde Adresse ist eine bewusste Funktion für Editoren; sie kann aber keine Systempfade übernehmen (M5.1).
 - **Verwaiste Menüeinträge:** `menu_item.target_id` hat keinen Fremdschlüssel. Wird ein Inhalt oder Term gelöscht, bleibt der Eintrag gespeichert, erscheint auf der Website nicht mehr und im Admin als „fehlt“, bis jemand ihn entfernt.
+- **Sitemap ohne Render-Cache:** `/sitemap.xml` lädt bei jedem anonymen Aufruf alle öffentlichen Inhalte und die Pfade der Seiten; der Render-Cache in M5.4 muss sie mit abdecken (bis dahin nur der öffentliche Cache im Proxy).
 - **Sitemap ohne Index:** Die Sitemap ist eine einzige Datei und endet nach 50.000 Adressen (mit Warnung im Log). Ein Sitemap-Index folgt, wenn eine Website so groß wird (M5.3).
 - **`security.txt` nicht signiert:** RFC 9116 empfiehlt eine OpenPGP-Signatur; die Datei wird täglich neu datiert und ist deshalb unsigniert. `/security.txt` am alten Ort gibt es nicht (M5.3).
 - **Weiterleitungen mit Nicht-ASCII-Pfaden:** Quellen müssen Umlaute als `%XX` enthalten; das Admin kodiert sie nicht selbst. Der Importer (M7) bringt alte WordPress-Adressen ohnehin kodiert mit.
