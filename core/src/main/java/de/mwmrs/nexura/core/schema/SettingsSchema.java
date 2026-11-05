@@ -74,6 +74,11 @@ public final class SettingsSchema {
         return new SettingsSchema(schema);
     }
 
+    /** The schema as written, e.g. for a settings form in the admin. */
+    public JsonNode json() {
+        return schema.deepCopy();
+    }
+
     /** A problem with one setting; {@code name} is null when the settings as a whole are wrong. */
     public record Problem(String name, String message) {
 

@@ -2,6 +2,7 @@ package de.mwmrs.nexura.core.config;
 
 import io.smallrye.config.ConfigMapping;
 import io.smallrye.config.WithDefault;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
@@ -306,5 +307,12 @@ public interface NexuraConfig {
         /** Reloads theme templates on every request. Theme development only, never in production. */
         @WithDefault("false")
         boolean devMode();
+
+        /**
+         * Folder of the installed themes, one subfolder per theme (SPEC §10.4). Mounted read-only;
+         * a missing folder means no installed themes.
+         */
+        @WithDefault("/data/themes")
+        Path dir();
     }
 }

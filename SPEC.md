@@ -475,6 +475,7 @@ themes/<name>/
 - Theme-Einstellungen werden im Admin aus dem JSON-Schema als Formular erzeugt.
 - Mit `nexura.themes.dev-mode=true` werden Templates bei jeder Anfrage neu geladen (nur für die Theme-Entwicklung, in Produktion nicht erlaubt).
 - Fonts werden lokal aus den Theme-Assets geladen, nicht von Drittanbietern.
+- *Präzisiert in M6.2:* Das Verzeichnis ist über `nexura.themes.dir` einstellbar; jedes Unterverzeichnis mit gültigem Namen und `theme.json` ist ein Theme, eingebaute Themes haben bei gleichem Namen Vorrang, `active` ist reserviert. Gelesen werden nur reguläre Dateien innerhalb des Theme-Verzeichnisses (keine Symlinks nach außen), mit Größengrenzen. Aktivieren dürfen nur Admins mit frischer Re-Authentifizierung; Einstellungen ändern nur Admins (Tabelle `theme`, je Theme, mit `If-Match`). Beides steht im Auditlog. Ist das aktive Theme beim Start fehlerhaft, startet die Anwendung nicht; fehlt es, gilt das Standard-Theme mit Warnung. Das Beispiel-Theme ohne Tailwind liegt in `examples/themes/plain`.
 
 ### 10.5 Template-Datenvertrag
 

@@ -23,5 +23,6 @@ export const routes: Route[] = [
   { path: '/users/:id', load: () => import('./routes/UserDetail.svelte') },
   { path: '/groups', load: () => import('./routes/GroupList.svelte') },
   { path: '/groups/:id', load: () => import('./routes/GroupDetail.svelte') },
+  { path: '/themes', load: () => import('./routes/ThemeList.svelte') },
   { path: '/plugins', load: () => import('./routes/PluginList.svelte') },
 ];

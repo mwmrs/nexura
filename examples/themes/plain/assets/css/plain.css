@@ -1,0 +1,222 @@
+/*
+ * Nexura Plain: an example theme without a build step (docs/themes.md).
+ * Mobile-first, light and dark colour scheme, no inline styles (CSP).
+ * The accent colour comes from the theme setting "accent" as a class on <body>.
+ */
+
+:root {
+  --bg: #fdfcf8;
+  --text: #1f2328;
+  --muted: #5b6168;
+  --line: #d9d6cc;
+  --accent: #1f6f43;
+  --measure: 44rem;
+  --frame: 68rem;
+  --font-body: Charter, "Bitstream Charter", "Sitka Text", Cambria, serif;
+  --font-ui: system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: light dark;
+}
+
+.accent-blue { --accent: #1d4f91; }
+.accent-green { --accent: #1f6f43; }
+.accent-red { --accent: #a0282c; }
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #16181b;
+    --text: #e6e3db;
+    --muted: #a3a8ae;
+    --line: #3a3d42;
+  }
+  .accent-blue { --accent: #8db8f2; }
+  .accent-green { --accent: #7fd1a1; }
+  .accent-red { --accent: #f19a9c; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 1.0625rem/1.65 var(--font-body);
+  font-size: clamp(1rem, 0.95rem + 0.3vw, 1.125rem);
+}
+
+a { color: var(--accent); text-underline-offset: 0.15em; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+h1, h2, h3, h4 { line-height: 1.25; margin: 1.6em 0 0.5em; }
+h1 { font-size: clamp(1.75rem, 1.4rem + 1.5vw, 2.5rem); margin-top: 0; }
+img { max-width: 100%; height: auto; }
+mark { background: color-mix(in srgb, var(--accent) 25%, transparent); color: inherit; }
+
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -3rem;
+  padding: 0.5rem 1rem;
+  background: var(--accent);
+  color: var(--bg);
+  z-index: 10;
+}
+.skip-link:focus { top: 1rem; }
+
+.nx-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.preview-note {
+  margin: 0;
+  padding: 0.5rem 1rem;
+  background: var(--accent);
+  color: var(--bg);
+  font-family: var(--font-ui);
+  text-align: center;
+}
+
+/* Masthead and colophon */
+
+.masthead, .colophon {
+  font-family: var(--font-ui);
+  max-width: var(--frame);
+  margin: 0 auto;
+  padding: 1.25rem 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 2rem;
+  align-items: baseline;
+}
+.masthead { border-bottom: 1px solid var(--line); }
+.colophon { border-top: 1px solid var(--line); margin-top: 3rem; color: var(--muted); font-size: 0.9rem; }
+.account-link { margin: 0 0 0 auto; font-size: 0.9rem; }
+.copyright { margin: 0; flex-basis: 100%; }
+
+.nx-site-title { font-size: 1.35rem; font-weight: 700; color: var(--text); text-decoration: none; }
+.nx-site-tagline { margin: 0; color: var(--muted); font-size: 0.9rem; }
+
+.nx-widget-menu ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; }
+.nx-widget-menu li { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; align-items: baseline; }
+/* No JavaScript: submenus stay visible, a little smaller, next to their parent. */
+.nx-widget-menu ul ul { font-size: 0.875em; }
+.nx-widget-menu .is-current > a { font-weight: 700; }
+.nx-menu-toggle { display: none; }
+
+/* Frame: one column, the aside moves next to the main column on wide screens */
+
+.frame {
+  max-width: var(--frame);
+  margin: 0 auto;
+  padding: 2rem 1rem 0;
+  display: grid;
+  gap: 3rem;
+}
+.main { min-width: 0; max-width: var(--measure); }
+.main:focus { outline: none; }
+
+@media (min-width: 60rem) {
+  .frame.with-aside { grid-template-columns: minmax(0, var(--measure)) 16rem; justify-content: space-between; }
+}
+.frame:not(.with-aside) .main { margin: 0 auto; width: 100%; }
+.nx-layout-full-width .main { max-width: none; }
+.narrow { max-width: 34rem; margin: 0 auto; }
+
+.aside { font-family: var(--font-ui); font-size: 0.95rem; }
+.aside .nx-widget, .colophon .nx-widget { margin-bottom: 2rem; }
+.nx-widget-title { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 0.5rem; }
+.nx-post-list, .nx-term-list { list-style: none; margin: 0; padding: 0; }
+.nx-post-item, .nx-term-list li { padding: 0.35rem 0; border-bottom: 1px solid var(--line); }
+.nx-post-title { font-size: 1rem; margin: 0; }
+.nx-post-item time, .nx-term-count { color: var(--muted); font-size: 0.85rem; }
+.front .nx-post-title { font-size: 1.25rem; }
+.front .nx-post-item { padding: 1rem 0; }
+
+/* Entries and lists */
+
+.entry-meta, .post-list-meta, .archive-kind, .entry-tags { font-family: var(--font-ui); color: var(--muted); font-size: 0.9rem; }
+.entry-image { margin: 1.5rem 0; }
+.post-list { list-style: none; margin: 0; padding: 0; }
+.post-list-item { padding: 1.25rem 0; border-bottom: 1px solid var(--line); }
+.post-list-title { margin: 0 0 0.25rem; font-size: 1.35rem; }
+.post-list-title a { color: var(--text); }
+.post-list-meta, .post-list-excerpt { margin: 0.25rem 0 0; }
+.pagination, .post-navigation {
+  font-family: var(--font-ui);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 2rem 0;
+}
+.empty { color: var(--muted); }
+
+.search-form { display: flex; flex-wrap: wrap; gap: 0.5rem; font-family: var(--font-ui); }
+.search-form label { flex-basis: 100%; }
+input[type="search"], input[type="text"], input[type="email"], input[type="password"] {
+  font: inherit;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text);
+  flex: 1 1 12rem;
+}
+button, .nx-button {
+  font: inherit;
+  font-family: var(--font-ui);
+  padding: 0.45rem 1rem;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--bg);
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-block;
+}
+.nx-search-row { display: flex; gap: 0.5rem; }
+
+/* Blocks (classes from the renderer: nx-block, nx-block-<type>, nx-align-<wide|full>) */
+
+.nx-content > * { margin-top: 0; margin-bottom: 1.25em; }
+.nx-content blockquote { margin-left: 0; padding-left: 1.25rem; border-left: 3px solid var(--accent); font-style: italic; }
+.nx-content pre { overflow-x: auto; padding: 1rem; background: color-mix(in srgb, var(--text) 7%, transparent); font-size: 0.9em; }
+.nx-content code { font-size: 0.9em; }
+.nx-content hr { border: 0; border-top: 1px solid var(--line); margin: 2.5rem 0; }
+.nx-content figure { margin-left: 0; margin-right: 0; }
+.nx-content figcaption { font-family: var(--font-ui); color: var(--muted); font-size: 0.85rem; margin-top: 0.4rem; }
+.nx-content table { border-collapse: collapse; width: 100%; display: block; overflow-x: auto; }
+.nx-content th, .nx-content td { border: 1px solid var(--line); padding: 0.4rem 0.6rem; text-align: left; vertical-align: top; }
+
+.nx-block-callout { padding: 1rem 1.25rem; border-left: 4px solid var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.nx-callout-warning { border-left-color: #b7791f; }
+.nx-callout-danger { border-left-color: #c53030; }
+.nx-button-secondary { background: transparent; color: var(--accent); }
+
+.nx-block-columns { display: grid; gap: 1.5rem; }
+@media (min-width: 40rem) {
+  .nx-columns-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nx-columns-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.nx-block-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: 0.5rem; padding: 0; list-style: none; }
+.nx-gallery-item { margin: 0; }
+
+/* Wide and full blocks reach beyond the text column only in the full-width layout. */
+.nx-layout-full-width .nx-content > :not(.nx-align-wide):not(.nx-align-full) { max-width: var(--measure); }
+
+.nx-embed { padding: 1.25rem; border: 1px solid var(--line); font-family: var(--font-ui); }
+.nx-embed-notice { margin-top: 0; color: var(--muted); }
+/* The theme has no JavaScript: the play button would do nothing, the link to the provider stays. */
+.nx-embed-play { display: none; }
+
+/* Account pages (built-in defaults) */
+
+form p { margin: 0 0 1rem; }
+form label { display: block; font-family: var(--font-ui); font-size: 0.9rem; margin-bottom: 0.25rem; }

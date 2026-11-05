@@ -1,0 +1,38 @@
+{!
+  Base layout of the theme plain: one column with an optional aside column on wide screens.
+  Parameters:
+    aside  true: show the region aside next to the main content (if it has widgets)
+!}
+<!DOCTYPE html>
+<html lang="{site.language}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{#insert title}{site.title}{/}</title>
+  {#include partials/meta /}
+  <link rel="alternate" type="application/rss+xml" title="{site.title}" href="{site.feedUrl}">
+  {#if term}{#if term.feedUrl}<link rel="alternate" type="application/rss+xml" title="{term.name} – {site.title}" href="{term.feedUrl}">{/if}{/if}
+  <meta name="color-scheme" content="light dark">
+  <link rel="stylesheet" href="{theme.stylesheet}">
+</head>
+<body class="plain accent-{theme.settings.accent} nx-template-{template}{#if layout} nx-layout-{layout}{/if}">
+  <a class="skip-link" href="#main">Zum Inhalt springen</a>
+  {#if preview}<p class="preview-note" role="status">Vorschau: So sähe der Inhalt mit dem letzten Zwischenstand aus. Nur Sie sehen diese Seite.</p>{/if}
+  <header class="masthead">
+    {#region 'masthead' /}
+    <p class="account-link">{#if viewer.authenticated}<a href="/account">Mein Konto</a>{#else}<a href="/login">Anmelden</a>{/if}</p>
+  </header>
+  <div class="frame{#if aside && regions.aside} with-aside{/if}">
+    <main id="main" class="main" tabindex="-1">
+      {#insert main}{/}
+    </main>
+    {#if aside && regions.aside}
+    <aside class="aside" aria-label="Randspalte">{#region 'aside' /}</aside>
+    {/if}
+  </div>
+  <footer class="colophon">
+    {#region 'colophon' /}
+    <p class="copyright">{site.title}</p>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,29 @@
+{! A post or page with its header. Parameter: footer (true: tags, author and post navigation) !}
+<article class="entry">
+  <header class="entry-header">
+    <h1 class="entry-title">{content.title}</h1>
+    {#if content.type == 'post'}
+    <p class="entry-meta">
+      <time datetime="{content.publishedIso}">{content.publishedLabel}</time>
+      {#if content.author} · <a href="{content.author.url}">{content.author.name}</a>{/if}
+      {#if content.categories} · {#for term in content.categories}<a href="{term.url}">{term.name}</a>{#if term_hasNext}, {/if}{/for}{/if}
+      {#if content.readingTime??} · {content.readingTime} Min. Lesezeit{/if}
+    </p>
+    {/if}
+    {#if content.featuredImage}
+    <figure class="entry-image"><img src="{content.featuredImage.src}" srcset="{content.featuredImage.srcset}" sizes="(min-width: 46rem) 44rem, 100vw" width="{content.featuredImage.width}" height="{content.featuredImage.height}" alt="{content.featuredImage.alt}" fetchpriority="high"></figure>
+    {/if}
+  </header>
+  <div class="entry-content nx-content">{content.body}</div>
+  {#if footer??}
+  {#if content.tags}
+  <p class="entry-tags">Schlagwörter: {#for term in content.tags}<a href="{term.url}" rel="tag">{term.name}</a>{#if term_hasNext}, {/if}{/for}</p>
+  {/if}
+  {#if previous || next}
+  <nav class="post-navigation" aria-label="Beiträge">
+    {#if previous}<a href="{previous.url}" rel="prev">← {previous.title}</a>{/if}
+    {#if next}<a href="{next.url}" rel="next">{next.title} →</a>{/if}
+  </nav>
+  {/if}
+  {/if}
+</article>

@@ -1,0 +1,16 @@
+{#include partials/layout aside=true}
+{#title}{#if term}{term.name}{#else if author}{author.name}{/if} – {site.title}{/title}
+{#main}
+<header class="archive-header">
+  {#if term}
+  <p class="archive-kind">{term.taxonomy == 'tag' ? 'Schlagwort' : 'Kategorie'}</p>
+  <h1>{term.name}</h1>
+  {#if term.description}<p>{term.description}</p>{/if}
+  {#else if author}
+  <p class="archive-kind">Autor</p>
+  <h1>{author.name}</h1>
+  {/if}
+</header>
+{#include partials/post-list /}
+{/main}
+{/include}

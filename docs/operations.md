@@ -158,6 +158,21 @@ Dateien liegen im privaten Garage-Bucket `media` und werden nur über die App au
 Die S3-Schlüssel kommen aus den Secrets `s3_access_key` und `s3_secret_key`; ohne sie startet
 die App nicht.
 
+## Themes
+
+Eigene Themes liegen je in einem Unterverzeichnis von `deploy/themes/` (oder dem Verzeichnis aus
+`NEXURA_THEMES_DIR`). Compose bindet es **schreibgeschützt** als `/data/themes` ein; die App
+warnt beim Start, wenn es für sie beschreibbar ist. Ein neu kopiertes Theme erscheint im Admin
+unter **Design** und lässt sich dort von Admins aktivieren (mit erneuter Bestätigung). Ist das
+aktive Theme fehlerhaft, startet die App nicht; das Log nennt die Fehler. Abhilfe: Theme
+reparieren oder sein Verzeichnis entfernen, dann nutzt die App das Standard-Theme. Aufbau und
+Regeln stehen in [Themes](themes.md).
+
+| Einstellung | Standard | Bedeutung |
+|---|---|---|
+| `NEXURA_THEMES_DIR` (Compose) | `./themes` | Verzeichnis auf dem Host, eingebunden als `/data/themes` |
+| `NEXURA_THEMES_DEV_MODE` | `false` | Theme bei jeder Anfrage neu laden; in Produktion verboten |
+
 ## Lokale Entwicklung
 
 ```sh

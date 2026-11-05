@@ -1,6 +1,7 @@
 package de.mwmrs.nexura.app.site;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -11,6 +12,7 @@ import de.mwmrs.nexura.core.theme.ThemeRegistry;
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
+import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -31,6 +33,27 @@ class ThemeValidationTest {
         assertEquals(Set.of("landing"), theme.layoutsFor("page"));
         assertEquals(3, theme.widgets().get("sidebar").size());
         assertEquals(true, theme.settings().get("showAuthorBox"));
+    }
+
+    @Test
+    void installedThemeWithoutTailwindIsValid() {
+        assertEquals(List.of("default", "plain"), themes.names());
+        Theme theme = themes.load("plain");
+        assertTrue(theme.files().installed());
+        assertEquals(Set.of("full-width"), theme.layoutsFor("post"));
+        assertEquals(Set.of("narrow"), theme.layoutsFor("page"));
+        assertEquals(Set.of("masthead", "aside", "colophon", "front-page", "front-page-members"),
+                theme.regions().keySet());
+        assertEquals("green", theme.settings().get("accent"));
+        assertEquals("css/plain.css", theme.stylesheet());
+    }
+
+    @Test
+    void unknownThemesAreReported() {
+        assertFalse(themes.exists("missing"));
+        assertFalse(themes.exists("active"));
+        ThemeException e = assertThrows(ThemeException.class, () -> themes.load("missing"));
+        assertEquals(List.of("theme.json not found"), e.errors());
     }
 
     @ParameterizedTest

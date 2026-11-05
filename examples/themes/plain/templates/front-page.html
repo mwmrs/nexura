@@ -1,0 +1,4 @@
+{#include partials/layout aside=true}
+{#title}{#if content}{content.seo.title} – {/if}{site.title}{#if site.tagline} – {site.tagline}{/if}{/title}
+{#main}{#include partials/front region='front-page' /}{/main}
+{/include}
