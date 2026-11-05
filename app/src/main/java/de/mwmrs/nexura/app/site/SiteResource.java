@@ -9,6 +9,7 @@ import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
@@ -99,6 +100,23 @@ public class SiteResource {
     public Response author(@PathParam("slug") String slug, @PathParam("page") int page) {
         return page == 1 ? permanent("/author/" + slug)
                 : respond(() -> site.authorArchive(viewers.viewer(), slug, page, path()));
+    }
+
+    /**
+     * Full-text search; {@code page} counts from 1, anything else is the 404 page. Never indexed,
+     * whatever the theme's template says.
+     */
+    @GET
+    @Path("search")
+    public Response search(@QueryParam("q") String query, @QueryParam("page") String page) {
+        Response response;
+        if (page != null && !page.matches("[1-9][0-9]{0,5}")) {
+            response = respond(() -> site.notFound(viewers.viewer(), path()));
+        } else {
+            int number = page == null ? 1 : Integer.parseInt(page);
+            response = respond(() -> site.search(viewers.viewer(), query, number, path()));
+        }
+        return Response.fromResponse(response).header("X-Robots-Tag", "noindex").build();
     }
 
     /**

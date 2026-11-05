@@ -14,9 +14,11 @@ import de.mwmrs.nexura.core.content.ContentAcl.PrincipalType;
 import de.mwmrs.nexura.core.content.ContentFilter;
 import de.mwmrs.nexura.core.content.ContentLookup;
 import de.mwmrs.nexura.core.content.ContentPage;
+import de.mwmrs.nexura.core.content.ContentSearch;
 import de.mwmrs.nexura.core.content.ContentService;
 import de.mwmrs.nexura.core.content.ContentStatus;
 import de.mwmrs.nexura.core.content.ContentType;
+import de.mwmrs.nexura.core.content.SearchPage;
 import de.mwmrs.nexura.core.content.Visibility;
 import de.mwmrs.nexura.core.editing.ContentEditor;
 import de.mwmrs.nexura.core.editing.ContentList;
@@ -65,6 +67,9 @@ class AccessControlMatrixTest {
 
     @Inject
     ContentService contentService;
+
+    @Inject
+    ContentSearch contentSearch;
 
     @Inject
     TermService termService;
@@ -330,6 +335,34 @@ class AccessControlMatrixTest {
             checks.add(() -> assertEquals(expected, listed, who + ": listed posts"));
             checks.add(() -> assertEquals(expected.size(), first.total(), who + ": count"));
             checks.add(() -> assertEquals(expected.size(), termCount(viewer), who + ": term counter"));
+        }
+        assertAll(checks);
+    }
+
+    /**
+     * Search (SPEC §6.3): every title contains "matrix"; the hits over all pages are exactly the live
+     * posts and pages the viewer may read, and the count matches the pages.
+     */
+    @Test
+    void searchMatchesCanRead() {
+        List<Item> all = allItems();
+        Set<Long> known = all.stream().map(Item::id).collect(Collectors.toSet());
+        List<Executable> checks = new ArrayList<>();
+        for (Viewer viewer : viewers()) {
+            Set<Long> expected = all.stream()
+                    .filter(i -> live(i) && expected(viewer, i))
+                    .map(Item::id)
+                    .collect(Collectors.toSet());
+            Set<Long> found = new HashSet<>();
+            SearchPage first = contentSearch.search(viewer, "matrix", 1, 5);
+            for (int page = 1; page <= first.pageCount(); page++) {
+                contentSearch.search(viewer, "matrix", page, 5).hits().forEach(h -> found.add(h.content().id));
+            }
+            long total = found.size();
+            found.retainAll(known);
+            String who = describe(viewer);
+            checks.add(() -> assertEquals(expected, found, who + ": search hits"));
+            checks.add(() -> assertEquals(total, first.total(), who + ": search count"));
         }
         assertAll(checks);
     }

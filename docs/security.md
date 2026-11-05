@@ -17,13 +17,13 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 | Kapitel | Ziel | Status | Meilenstein |
 |---|---|---|---|
 | V1 Encoding and Sanitization | L2 | 🟡 | M1 (Renderer, Sanitizer ✅), M3 (Editor ✅), M7 (Import) |
-| V2 Validation and Business Logic | L2 | 🟡 | M1 (Dokument- und Einstellungs-Schema), M3 (Inhalte-API ✅, Taxonomien, Benutzer, Gruppen ✅, weitere Ressourcen), M5 (Menüs, Weiterleitungen ✅) |
+| V2 Validation and Business Logic | L2 | 🟡 | M1 (Dokument- und Einstellungs-Schema), M3 (Inhalte-API ✅, Taxonomien, Benutzer, Gruppen ✅, weitere Ressourcen), M5 (Menüs, Weiterleitungen ✅, Suche ✅) |
 | V3 Web Frontend Security | L2 | 🟡 | M0, M1 (öffentliche Seite), M5, M6 (Kommentar-Plugin) |
 | V4 API and Web Service | L2 | 🟡 | M0, M3 |
 | V5 File Handling | L2 | ✅ | M4 (Upload-Prüfung und Neukodierung, Auslieferung, Mediathek) |
 | V6 Authentication | L3 | 🟡 | M2 ✅ (Passwort, TOTP, Recovery-Codes, Reset, Einladung), M7 (importierte Hashes), später Passkeys |
 | V7 Session Management | L3 | ✅ | M2 |
-| V8 Authorization | L3 | 🟡 | M0 (Deny by default), M1 (Lesen ✅), M2 (angemeldete Benutzer ✅), M3 (Schreiben, Löschen ✅; Benutzer, Gruppen, Taxonomien ✅), M5 (Menüs, Weiterleitungen ✅) |
+| V8 Authorization | L3 | 🟡 | M0 (Deny by default), M1 (Lesen ✅), M2 (angemeldete Benutzer ✅), M3 (Schreiben, Löschen ✅; Benutzer, Gruppen, Taxonomien ✅), M5 (Menüs, Weiterleitungen ✅, Suche ✅) |
 | V9 Self-contained Tokens | – | ➖ | keine JWTs; Tokens sind zufällig und serverseitig gehasht |
 | V10 OAuth and OIDC | – | ➖ | nicht Teil von v1 |
 | V11 Cryptography | L2 | ✅ | M2 (Argon2id, AES-GCM für TOTP-Secrets, HMAC, keine eigene Kryptografie) |
@@ -330,6 +330,7 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 | Weiterleitungen können keine Systempfade übernehmen: weder die Pfade, die `RedirectFilter` überspringt (`/admin`, `/api`, `/q`, `/theme-assets`, `/media`), noch Anmeldung, Konto, Passwort-Reset, Einladung, Vorschau und `/.well-known` (sonst ließe sich `/login` auf eine fremde Seite umleiten oder ein Link aus einer E-Mail brechen). Beide Listen stehen an einer Stelle; Archive und Feeds bleiben umleitbar (alte WordPress-Adressen) (M5.1) | [ReservedPaths](../core/src/main/java/de/mwmrs/nexura/core/site/ReservedPaths.java), [RedirectManager](../core/src/main/java/de/mwmrs/nexura/core/admin/RedirectManager.java), [RedirectFilter](../app/src/main/java/de/mwmrs/nexura/app/site/RedirectFilter.java) | `RedirectApiTest.systemPathsCannotBeClaimed` |
 | Quellen von Weiterleitungen nur als Pfad in ASCII ohne `//`, `\`, Punktsegmente, Parameter, Anker und abschließenden Schrägstrich; Escapes werden beim Speichern und Nachschlagen gleich normalisiert. Ziele nur als lokaler Pfad (Regeln von `SafeRedirect`) oder absolute `http(s)`-Adresse, nie `//host`, `javascript:` o. Ä.; keine Ziele, die über andere Weiterleitungen zur Quelle zurückführen (M5.1) | `RedirectManager`, [RedirectPaths](../core/src/main/java/de/mwmrs/nexura/core/redirect/RedirectPaths.java) | `RedirectApiTest.invalidSourcesAreRejected`, `unsafeTargetsAreRejected`, `loopsAreRejected`, `escapesAreStoredAsTheFilterSeesThem` |
 | Menüeinträge: Links nur über `UrlPolicy` (`http`, `https`, `mailto`, relativ), höchstens 200 Einträge und 4 Ebenen; die Prüfung bricht beim Überschreiten ab, statt die ganze Eingabe zu durchlaufen. Ein Menü wird als Ganzes mit `If-Match` gespeichert (M5.1) | [MenuManager](../core/src/main/java/de/mwmrs/nexura/core/admin/MenuManager.java) | `MenuApiTest.invalidItemsAreRejectedWithTheirPath`, `depthAndSizeAreLimited`, `theTreeRoundTripsInOrder` |
+| Suche: Eingabe getrimmt und auf 200 Zeichen gekürzt, ausgewertet mit `websearch_to_tsquery` (jede Eingabe ist gültig, kein Fehler, keine Syntax für teure Abfragen); Seitenzahl nur als Zahl, sonst 404. Ausschnitte sind reiner Text in Teilen, das Template escaped sie, es entsteht kein `RawString` (M5.2) | [ContentSearch](../core/src/main/java/de/mwmrs/nexura/core/content/ContentSearch.java), `SiteResource.search` | `SearchTest.emptyStopWordAndOverlongQueriesAnswerWithoutHits`, `decodedLegacyEntitiesAreEscaped`, `resultsArePaginated` |
 
 ### V8 Authorization
 
@@ -337,6 +338,7 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 |---|---|---|
 | Menüs und Weiterleitungen lesen und ändern nur Admins und Editoren (`@RolesAllowed` und Prüfung im Service) (M5.1) | [MenuApi](../app/src/main/java/de/mwmrs/nexura/app/api/MenuApi.java), [RedirectApi](../app/src/main/java/de/mwmrs/nexura/app/api/RedirectApi.java), `MenuManager`, `RedirectManager` | `MenuApiTest.onlyEditorsAndAdminsManageMenus`, `RedirectApiTest.onlyEditorsAndAdminsManageRedirects` |
 | Menüeinträge zu Inhalten: Titel, Typ und Status nur für Inhalte, die der Betrachter im Admin sieht (`ContentEditor.visible`, in der Abfrage); andere erscheinen wie gelöschte als „fehlt“. Ein neuer Verweis muss ein solcher Inhalt sein, vorhandene bleiben erlaubt (wie bei Medien) (M5.1) | `MenuManager` | `MenuApiTest.contentTheEditorCannotSeeIsNotShownAndCannotBeAdded` |
+| Suche findet nur live Beiträge und Seiten, die der Betrachter lesen darf: `AccessControl.readable` steht in der Abfrage, Zählung und Seiten stimmen deshalb; Ausschnitte werden erst für die Treffer der Seite berechnet. Suchseiten senden `X-Robots-Tag: noindex` (unabhängig vom Theme), für Angemeldete `private, no-store` (M5.2) | `ContentSearch`, `SiteResource.search` | `AccessControlMatrixTest.searchMatchesCanRead`, `SearchTest.membersContentIsFoundOnlyBySignedInViewers`, `signedInMemberFindsMembersContentWithoutPublicCaching` |
 
 ## DAST (OWASP ZAP Baseline)
 
@@ -345,7 +347,7 @@ In M0 brechen nur FAIL-Regeln den Build (`-I`); ab M8 sollen auch Befunde der St
 
 | Regel | Befund | Bewertung |
 |---|---|---|
-| 10049 Storable and Cacheable Content | Startseite ohne `Cache-Control` | Seit M1 behoben: öffentliche Seiten `public, max-age=60, s-maxage=300` mit `ETag`, sonst `private, no-store`. Serverseitiger Render-Cache folgt in M5. ZAP-Lauf gegen M1 steht aus (CI) |
+| 10049 Storable and Cacheable Content | Startseite ohne `Cache-Control` | Seit M1 behoben: öffentliche Seiten `public, max-age=60, s-maxage=300` mit `ETag`, sonst `private, no-store`. Serverseitiger Render-Cache folgt in M5.4 (ohne `/search`: unbegrenzt viele Adressen). ZAP-Lauf gegen M1 steht aus (CI) |
 | 90004 Cross-Origin-Embedder-Policy fehlt | kein COEP-Header | Offen, Entscheidung in M5: `require-corp` würde Embeds nach Klick (YouTube/Vimeo) blockieren; `credentialless` prüfen |
 
 ## Offene Punkte aus M0
