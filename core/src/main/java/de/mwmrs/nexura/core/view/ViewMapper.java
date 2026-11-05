@@ -15,6 +15,7 @@ import de.mwmrs.nexura.core.link.SiteUrls;
 import de.mwmrs.nexura.core.media.MediaImages;
 import de.mwmrs.nexura.core.media.ShareImage;
 import de.mwmrs.nexura.core.menu.MenuEntry;
+import de.mwmrs.nexura.core.plugin.PluginContent;
 import de.mwmrs.nexura.core.render.BlockRenderer;
 import de.mwmrs.nexura.core.setting.SiteSettings;
 import de.mwmrs.nexura.core.term.Taxonomy;
@@ -22,6 +23,7 @@ import de.mwmrs.nexura.core.term.Term;
 import de.mwmrs.nexura.core.term.TermService;
 import de.mwmrs.nexura.core.user.AppUser;
 import de.mwmrs.nexura.core.user.UserService;
+import de.mwmrs.nexura.plugin.PluginViewer;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -47,9 +49,11 @@ public class ViewMapper {
     private final AccessControl accessControl;
     private final MediaImages mediaImages;
     private final SiteUrls urls;
+    private final PluginContent plugins;
 
     ViewMapper(Permalinks permalinks, UserService userService, TermService termService, BlockRenderer blockRenderer,
-            AccessControl accessControl, MediaImages mediaImages, SiteUrls urls) {
+            AccessControl accessControl, MediaImages mediaImages, SiteUrls urls, PluginContent plugins) {
+        this.plugins = plugins;
         this.permalinks = permalinks;
         this.userService = userService;
         this.termService = termService;
@@ -70,6 +74,13 @@ public class ViewMapper {
         return viewer.isAuthenticated()
                 ? new ViewerView(true, viewer.displayName(), viewer.role().name().toLowerCase(Locale.ROOT))
                 : ViewerView.ANONYMOUS;
+    }
+
+    /** The viewer as plugins see it: signed in or not, and the role. */
+    public static PluginViewer pluginViewer(Viewer viewer) {
+        return viewer.isAuthenticated()
+                ? new PluginViewer(true, viewer.role().name().toLowerCase(Locale.ROOT))
+                : PluginViewer.GUEST;
     }
 
     /** Summaries of readable posts, with authors and categories loaded in batches. */
@@ -112,7 +123,8 @@ public class ViewMapper {
                 content.slug,
                 url,
                 excerpt(content),
-                blockRenderer.renderBody(content.body, content.bodyLegacyHtml),
+                blockRenderer.renderBody(plugins.filter(content.id, content.type.code(), content.meta, content.body),
+                        content.bodyLegacyHtml),
                 content.featuredMediaId == null ? null
                         : mediaImages.byId(List.of(content.featuredMediaId)).get(content.featuredMediaId),
                 userService.findById(content.authorId).map(ViewMapper::author).orElse(null),
@@ -130,7 +142,8 @@ public class ViewMapper {
                         image,
                         post ? iso(content.publishedAt) : null,
                         post ? iso(content.updatedAt) : null),
-                isPublic);
+                isPublic,
+                plugins.contentData(content.id, content.type.code(), content.meta));
     }
 
     /** SEO data of a page that is not a single post or page; {@code path} null: no canonical. */

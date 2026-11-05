@@ -74,19 +74,33 @@ public final class SettingsSchema {
         return new SettingsSchema(schema);
     }
 
-    /** Result of validating settings: the values with defaults applied, or the errors. */
-    public record Result(Map<String, Object> values, List<String> errors) {
+    /** A problem with one setting; {@code name} is null when the settings as a whole are wrong. */
+    public record Problem(String name, String message) {
+
+        @Override
+        public String toString() {
+            return name == null ? message : name + ": " + message;
+        }
+    }
+
+    /** Result of validating settings: the values with defaults applied, or the problems. */
+    public record Result(Map<String, Object> values, List<Problem> problems) {
 
         public boolean valid() {
-            return errors.isEmpty();
+            return problems.isEmpty();
+        }
+
+        /** The problems as text, e.g. {@code count: must be at least 1}. */
+        public List<String> errors() {
+            return problems.stream().map(Problem::toString).toList();
         }
     }
 
     public Result validate(JsonNode settings) {
-        List<String> errors = new ArrayList<>();
+        List<Problem> errors = new ArrayList<>();
         Map<String, Object> values = new LinkedHashMap<>();
         if (settings != null && !settings.isNull() && !settings.isObject()) {
-            return new Result(Map.of(), List.of("settings must be an object"));
+            return new Result(Map.of(), List.of(new Problem(null, "settings must be an object")));
         }
         JsonNode properties = schema.path("properties");
         if (settings != null && settings.isObject()) {
@@ -94,7 +108,7 @@ public final class SettingsSchema {
             while (names.hasNext()) {
                 String name = names.next();
                 if (!properties.has(name)) {
-                    errors.add(name + ": unknown setting");
+                    errors.add(new Problem(name, "unknown setting"));
                 }
             }
         }
@@ -108,7 +122,7 @@ public final class SettingsSchema {
                 if (property.has("default")) {
                     values.put(name, toJava(property.get("default")));
                 } else if (required.contains(name)) {
-                    errors.add(name + ": required");
+                    errors.add(new Problem(name, "required"));
                 }
                 return;
             }
@@ -116,7 +130,7 @@ public final class SettingsSchema {
             if (problems.isEmpty()) {
                 values.put(name, toJava(value));
             } else {
-                problems.forEach(problem -> errors.add(name + ": " + problem));
+                problems.forEach(problem -> errors.add(new Problem(name, problem)));
             }
         });
         return new Result(errors.isEmpty() ? Map.copyOf(values) : Map.of(), List.copyOf(errors));

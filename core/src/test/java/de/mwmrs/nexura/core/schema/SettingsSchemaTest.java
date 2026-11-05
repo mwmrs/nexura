@@ -65,4 +65,14 @@ class SettingsSchemaTest {
     void rejectsSchemasOutsideTheSubset(String schema) {
         assertThrows(IllegalArgumentException.class, () -> SettingsSchema.of(json(schema)));
     }
+
+    @Test
+    void problemsNameTheSetting() throws IOException {
+        SettingsSchema.Result result = schema().validate(json("{'count': 0, 'extra': 1}"));
+        assertEquals(List.of(new SettingsSchema.Problem("extra", "unknown setting"),
+                new SettingsSchema.Problem("location", "required"),
+                new SettingsSchema.Problem("count", "must be at least 1")), result.problems());
+        assertEquals(List.of(new SettingsSchema.Problem(null, "settings must be an object")),
+                schema().validate(json("[1]")).problems());
+    }
 }

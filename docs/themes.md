@@ -75,7 +75,7 @@ Zugriffskontrolle bereits für den Betrachter gefiltert.
 | `regions` | `regions.<bereich>` ist wahr, wenn der Bereich für diesen Betrachter Widgets enthält |
 | `layout` | aktive Layout-Variante oder leer |
 | `template` | Name des gewählten Templates (z. B. für eine Klasse am `<body>`) |
-| `content` | Beitrag oder Seite: `type`, `title`, `slug`, `url`, `excerpt`, `body` (fertiges HTML), `featuredImage` (Beitragsbild als Bild-Objekt, sonst leer), `author` (`name`, `url`), `publishedIso`, `publishedLabel`, `categories`, `tags`, `layout`, `seo` (wie oben), `isPublic` |
+| `content` | Beitrag oder Seite: `type`, `title`, `slug`, `url`, `excerpt`, `body` (fertiges HTML), `featuredImage` (Beitragsbild als Bild-Objekt, sonst leer), `author` (`name`, `url`), `publishedIso`, `publishedLabel`, `categories`, `tags`, `layout`, `seo` (wie oben), `isPublic`; dazu Werte aus Plugins, siehe [Daten aus Plugins](#daten-aus-plugins) |
 | `posts` | Beitragsliste: `items` (je `title`, `url`, `excerpt`, `publishedIso`, `publishedLabel`, `author`, `categories`) und `pagination` (`page`, `pageCount`, `total`, `previousUrl`, `nextUrl`) |
 | `previous`, `next` | Nachbarbeiträge in der Einzelansicht (oder leer) |
 | `term` | Kategorie oder Schlagwort im Archiv: `taxonomy`, `name`, `slug`, `url`, `description`, `feedUrl` (RSS-Feed der Kategorie, bei Schlagwörtern leer) |
@@ -86,6 +86,20 @@ Zugriffskontrolle bereits für den Betrachter gefiltert.
 | `preview` | wahr in der Vorschau (`/preview/{token}`) mit dem Zwischenstand aus dem Editor, sonst falsch. Das Standard-Theme zeigt dann einen Hinweis oben auf der Seite |
 
 Nicht zutreffende Objekte sind vorhanden, aber leer. `{#if content}` ist deshalb immer erlaubt.
+
+### Daten aus Plugins
+
+Plugins ergänzen `content` um eigene Werte (z. B. `content.readingTime` aus dem Plugin
+`reading-time`, die Lesezeit in Minuten) und Templates um eigene Objekte. Solange ein Plugin
+deaktiviert ist oder für eine Seite nichts liefert, sind diese Werte leer. Themes fragen sie
+deshalb immer mit `??` ab: `{#if content.readingTime??}{content.readingTime} Min.{/if}`. So
+bricht kein Template, wenn das Plugin fehlt oder abgeschaltet wird.
+
+Partials, die nach einem Plugin heißen (`partials/<plugin-id>…`, `widgets/<plugin-id>…`), bringt
+das Plugin mit; ein Theme kann sie mit einer gleichnamigen Datei überschreiben. Ist das Plugin
+deaktiviert, sind sie leer, auch die Fassung des Themes. Plugins können außerdem die
+Block-Partials vorhandener Blocktypen ersetzen; ein Theme mit eigenem `blocks/<typ>.html` hat
+Vorrang.
 
 Das Standard-Theme gibt die Metadaten im Partial `partials/meta` aus (Description, `robots`,
 Canonical, OpenGraph, Twitter-Card, `article:*`); sein Layout bindet es ein, wenn ein Template

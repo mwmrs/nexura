@@ -188,6 +188,24 @@ class RenderCacheSiteTest {
     }
 
     @Test
+    void changingPluginsEmptiesTheCache() {
+        String path = "/" + page("cache-plugin");
+        get(path).statusCode(200);
+        retitle("cache-plugin", "Nach Plugin-Änderung");
+        get(path).statusCode(200).body(not(containsString("Nach Plugin-Änderung")));
+
+        String username = "cache-plugin-admin-" + System.nanoTime();
+        Browser admin = accounts.signedIn(username, accounts.create(username, Role.ADMIN, true));
+        String version = admin.get("/api/v1/plugins/reading-time").header("ETag");
+        assertEquals(200, admin.api("PUT", "/api/v1/plugins/reading-time",
+                Map.of("enabled", true, "settings", Map.of("wordsPerMinute", 250)), version).statusCode());
+
+        get(path).statusCode(200).body(containsString("Nach Plugin-Änderung"));
+        String again = admin.get("/api/v1/plugins/reading-time").header("ETag");
+        admin.api("PUT", "/api/v1/plugins/reading-time", Map.of("enabled", true, "settings", Map.of()), again);
+    }
+
+    @Test
     void changingMenusEmptiesTheCache() {
         String path = "/" + page("cache-menu-change");
         get(path).statusCode(200);

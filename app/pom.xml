@@ -24,6 +24,11 @@
             <artifactId>nexura-theme-default</artifactId>
         </dependency>
         <dependency>
+            <!-- Built-in plugins (SPEC §12) -->
+            <groupId>de.mwmrs.nexura</groupId>
+            <artifactId>nexura-plugin-reading-time</artifactId>
+        </dependency>
+        <dependency>
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-rest-jackson</artifactId>
         </dependency>

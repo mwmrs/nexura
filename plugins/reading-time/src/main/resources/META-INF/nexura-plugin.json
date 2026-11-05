@@ -1,0 +1,22 @@
+{
+  "id": "reading-time",
+  "name": "Lesezeit",
+  "version": "1.0.0",
+  "description": "Zeigt bei Beiträgen und Seiten die geschätzte Lesezeit an (content.readingTime).",
+  "enabledByDefault": true,
+  "settings": {
+    "type": "object",
+    "properties": {
+      "wordsPerMinute": {
+        "type": "integer",
+        "title": "Wörter pro Minute",
+        "description": "Lesegeschwindigkeit, mit der die Lesezeit berechnet wird.",
+        "default": 200,
+        "minimum": 100,
+        "maximum": 600
+      }
+    },
+    "additionalProperties": false
+  },
+  "contentKeys": ["readingTime"]
+}

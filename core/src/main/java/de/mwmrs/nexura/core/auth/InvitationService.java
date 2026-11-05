@@ -3,8 +3,10 @@ package de.mwmrs.nexura.core.auth;
 import de.mwmrs.nexura.core.access.Role;
 import de.mwmrs.nexura.core.auth.OneTimeTokens.Purpose;
 import de.mwmrs.nexura.core.auth.SecurityEvents.Type;
+import de.mwmrs.nexura.core.plugin.PluginEvents;
 import de.mwmrs.nexura.core.user.AppUser;
 import de.mwmrs.nexura.core.user.UserRepository;
+import de.mwmrs.nexura.plugin.event.UserCreated;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
@@ -36,9 +38,12 @@ public class InvitationService {
     private final LoginThrottle throttle;
     private final IpHasher ipHasher;
     private final SecurityEvents events;
+    private final PluginEvents pluginEvents;
 
     InvitationService(EntityManager entityManager, UserRepository users, OneTimeTokens tokens, AuthMails mails,
-            AuthService auth, PasswordHasher hasher, LoginThrottle throttle, IpHasher ipHasher, SecurityEvents events) {
+            AuthService auth, PasswordHasher hasher, LoginThrottle throttle, IpHasher ipHasher, SecurityEvents events,
+            PluginEvents pluginEvents) {
+        this.pluginEvents = pluginEvents;
         this.entityManager = entityManager;
         this.users = users;
         this.tokens = tokens;
@@ -67,6 +72,7 @@ public class InvitationService {
             user.role = role;
             entityManager.persist(user);
             entityManager.flush();
+            pluginEvents.fire(new UserCreated(user.id, user.role.name().toLowerCase(Locale.ROOT)));
             return new Invitee(user.id, user.username);
         });
         send(invitee.id(), invitedBy, blocking);

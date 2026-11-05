@@ -15,6 +15,7 @@
         <module>plugin-api</module>
         <module>core</module>
         <module>themes/default</module>
+        <module>plugins/reading-time</module>
         <module>app</module>
         <module>importer</module>
     </modules>
@@ -78,6 +79,11 @@
             <dependency>
                 <groupId>de.mwmrs.nexura</groupId>
                 <artifactId>nexura-theme-default</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>de.mwmrs.nexura</groupId>
+                <artifactId>nexura-plugin-reading-time</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

@@ -166,6 +166,16 @@ const RULES: [RegExp, (match: RegExpMatchArray) => string][] = [
   ],
   [/^must not lead back to the source$/, () => 'darf nicht wieder zum alten Pfad führen.'],
   [/^must be an image$/, () => 'muss ein Bild sein.'],
+  // Settings of plugins and themes (SettingsSchema)
+  [/^required$/, () => 'ist erforderlich.'],
+  [/^unknown setting$/, () => 'ist keine bekannte Einstellung.'],
+  [/^must be an integer$/, () => 'muss eine ganze Zahl sein.'],
+  [/^must be true or false$/, () => 'muss ja oder nein sein.'],
+  [/^must be a string$/, () => 'muss ein Text sein.'],
+  [/^must be at least (-?\d+)$/, (m) => `muss mindestens ${m[1]} sein.`],
+  [/^must be at most (-?\d+)$/, (m) => `darf höchstens ${m[1]} sein.`],
+  [/^must be at most (\d+) characters$/, (m) => `darf höchstens ${m[1]} Zeichen lang sein.`],
+  [/^must be one of .*$/, () => 'hat keinen der erlaubten Werte.'],
   [
     /^must be a JPEG, PNG, GIF, WebP or PDF file$/,
     () => 'Erlaubt sind nur JPEG, PNG, GIF, WebP und PDF.',

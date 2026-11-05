@@ -10,6 +10,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.UUID;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
@@ -57,6 +58,12 @@ public final class DocumentSchema {
     static final Set<String> INLINE = Set.of("text", "hardBreak");
     static final Set<String> MARKS = Set.of("bold", "italic", "underline", "strike", "code", "link", "highlight",
             "subscript", "superscript");
+
+    /** Node types that have a block partial {@code blocks/<type>}. */
+    public static Set<String> blockTypes() {
+        return NODES.keySet().stream().filter(type -> !type.equals("doc") && !INLINE.contains(type))
+                .collect(Collectors.toUnmodifiableSet());
+    }
 
     static final Map<String, NodeSpec> NODES = Map.ofEntries(
             Map.entry("doc", node(Children.BLOCKS)),

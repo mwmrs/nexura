@@ -23,12 +23,19 @@ import de.mwmrs.nexura.core.html.UrlPolicy;
 import de.mwmrs.nexura.core.media.ContentMedia;
 import de.mwmrs.nexura.core.media.Media;
 import de.mwmrs.nexura.core.media.MediaRules;
+import de.mwmrs.nexura.core.plugin.PluginContent;
+import de.mwmrs.nexura.core.plugin.PluginEvents;
 import de.mwmrs.nexura.core.render.DocumentSchema;
+import de.mwmrs.nexura.core.render.DocumentText;
 import de.mwmrs.nexura.core.site.ReservedPaths;
 import de.mwmrs.nexura.core.term.ContentTerm;
 import de.mwmrs.nexura.core.user.AppUser;
 import de.mwmrs.nexura.core.user.UserGroup;
 import de.mwmrs.nexura.core.user.UserService;
+import de.mwmrs.nexura.plugin.ContentSnapshot;
+import de.mwmrs.nexura.plugin.event.ContentPublished;
+import de.mwmrs.nexura.plugin.event.ContentSaved;
+import de.mwmrs.nexura.plugin.event.ContentTrashed;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
 import jakarta.persistence.EntityManager;
@@ -81,11 +88,15 @@ public class ContentEditor {
     private final OneTimeTokens tokens;
     private final Clock clock;
     private final Event<SiteChanged> siteChanged;
+    private final PluginContent plugins;
+    private final PluginEvents pluginEvents;
 
     ContentEditor(EntityManager entityManager, AccessControl accessControl, UserService users,
             SecurityEvents events, IpHasher ipHasher, OneTimeTokens tokens, Clock clock,
-            Event<SiteChanged> siteChanged) {
+            Event<SiteChanged> siteChanged, PluginContent plugins, PluginEvents pluginEvents) {
         this.siteChanged = siteChanged;
+        this.plugins = plugins;
+        this.pluginEvents = pluginEvents;
         this.entityManager = entityManager;
         this.accessControl = accessControl;
         this.users = users;
@@ -182,11 +193,13 @@ public class ContentEditor {
         requirePublishRight(viewer, content.status);
 
         content.updatedBy = viewer.userId();
+        analyze(content);
         entityManager.persist(content);
         replaceTerms(content.id, termIds);
         replaceMedia(content.id, mediaIds);
         flush();
         changed("content created");
+        saved(content, true, false);
         entityManager.refresh(content);
         return detail(viewer, content);
     }
@@ -217,8 +230,10 @@ public class ContentEditor {
         }
         requirePublishRight(viewer, draft.status);
 
+        boolean wasPublished = content.status == ContentStatus.PUBLISHED;
         copyEditable(draft, content);
         content.updatedBy = viewer.userId();
+        analyze(content);
         replaceTerms(content.id, termIds);
         replaceMedia(content.id, mediaIds);
         discardAutosave(content.id, viewer.userId());
@@ -233,6 +248,7 @@ public class ContentEditor {
                     details);
         }
         changed("content updated");
+        saved(content, false, wasPublished);
         entityManager.refresh(content);
         return detail(viewer, content);
     }
@@ -248,6 +264,7 @@ public class ContentEditor {
             content.updatedBy = viewer.userId();
             flush();
             changed("content trashed");
+            pluginEvents.fire(new ContentTrashed(content.id, content.type.code()));
         }
     }
 
@@ -400,19 +417,48 @@ public class ContentEditor {
     @Transactional
     public int publishDue() {
         OffsetDateTime now = now();
-        int published = entityManager.createQuery("update Content c set c.status = :published, c.version = c.version + 1,"
-                        + " c.updatedAt = :now where c.status = :scheduled and c.publishedAt <= :now")
-                .setParameter("published", ContentStatus.PUBLISHED)
+        // Locked, so that the update below changes exactly these rows and each gets its event.
+        List<Object[]> due = entityManager.createQuery("select c.id, c.type from Content c"
+                        + " where c.status = :scheduled and c.publishedAt <= :now", Object[].class)
                 .setParameter("scheduled", ContentStatus.SCHEDULED)
                 .setParameter("now", now)
+                .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+                .getResultList();
+        if (due.isEmpty()) {
+            return 0;
+        }
+        int published = entityManager.createQuery("update Content c set c.status = :published, c.version = c.version + 1,"
+                        + " c.updatedAt = :now where c.id in :ids")
+                .setParameter("published", ContentStatus.PUBLISHED)
+                .setParameter("now", now)
+                .setParameter("ids", due.stream().map(row -> (Long) row[0]).toList())
                 .executeUpdate();
-        if (published > 0) {
-            changed("scheduled content published");
+        changed("scheduled content published");
+        for (Object[] row : due) {
+            pluginEvents.fire(new ContentPublished((Long) row[0], ((ContentType) row[1]).code()));
         }
         return published;
     }
 
+    /** The plain text and fields plugins analyze when content is saved (SPEC §12). */
+    public static ContentSnapshot snapshot(Content content) {
+        return new ContentSnapshot(content.id, content.type.code(), content.title, content.excerpt,
+                DocumentText.of(content.body, content.bodyLegacyHtml));
+    }
+
     // Internals
+
+    /** Stores the results of enabled plugins' analyzers in {@code meta}, before the single flush. */
+    private void analyze(Content content) {
+        content.meta = plugins.analyze(content.meta, snapshot(content));
+    }
+
+    private void saved(Content content, boolean created, boolean wasPublished) {
+        pluginEvents.fire(new ContentSaved(content.id, content.type.code(), content.status.code(), created));
+        if (content.status == ContentStatus.PUBLISHED && !wasPublished) {
+            pluginEvents.fire(new ContentPublished(content.id, content.type.code()));
+        }
+    }
 
     /** Empties the render cache once the transaction has committed. */
     private void changed(String reason) {

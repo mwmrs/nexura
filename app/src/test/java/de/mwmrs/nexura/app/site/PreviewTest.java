@@ -67,6 +67,7 @@ class PreviewTest {
         assertEquals(200, stored.statusCode());
         assertTrue(stored.body().asString().contains(P + "Gespeichert"));
         assertTrue(stored.body().asString().contains("class=\"site-preview\""));
+        assertFalse(stored.body().asString().contains("Lesezeit"));
 
         Map<String, Object> autosave = Map.of("title", P + "Zwischenstand", "excerpt", "Neuer Auszug",
                 "body", Map.of("type", "doc", "content", List.of(Map.of("type", "paragraph",
@@ -77,6 +78,8 @@ class PreviewTest {
         String html = as("author").get(url).body().asString();
         assertTrue(html.contains(P + "Zwischenstand"));
         assertTrue(html.contains("Text aus dem Autosave"));
+        // Plugin data is computed from the autosave, too (SPEC §12).
+        assertTrue(html.contains("1 Min. Lesezeit"));
         assertFalse(html.contains(P + "Gespeichert"));
         assertEquals(P + "Gespeichert", as("author").get(CONTENTS + "/" + id).jsonPath().getString("title"));
         assertEquals("draft", as("author").get(CONTENTS + "/" + id).jsonPath().getString("status"));

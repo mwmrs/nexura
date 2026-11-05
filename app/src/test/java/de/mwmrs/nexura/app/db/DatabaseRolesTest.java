@@ -64,6 +64,9 @@ class DatabaseRolesTest {
     @Test
     void applicationRoleCannotTouchMigrationHistory() {
         assertThrows(SQLException.class, () -> execute("DELETE FROM flyway_schema_history"));
+        // Plugins have their own history (SPEC §12), equally out of reach.
+        assertThrows(SQLException.class, () -> execute("SELECT 1 FROM plg_fixture_schema_history"));
+        assertThrows(SQLException.class, () -> execute("DELETE FROM plg_fixture_schema_history"));
     }
 
     private void execute(String sql) throws SQLException {
