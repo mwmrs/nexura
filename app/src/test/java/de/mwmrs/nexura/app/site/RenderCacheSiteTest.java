@@ -231,6 +231,31 @@ class RenderCacheSiteTest {
     }
 
     @Test
+    void changingThemeSettingsEmptiesTheCache() {
+        String path = "/" + page("cache-theme-settings");
+        get(path).statusCode(200);
+        retitle("cache-theme-settings", "Nach den Theme-Einstellungen");
+        get(path).statusCode(200).body(not(containsString("Nach den Theme-Einstellungen")));
+
+        String username = "cache-theme-admin-" + System.nanoTime();
+        Browser admin = accounts.signedIn(username, accounts.create(username, Role.ADMIN, true));
+        String version = admin.get("/api/v1/themes/default").header("ETag");
+        assertEquals(200, admin.api("PUT", "/api/v1/themes/default/settings",
+                Map.of("settings", Map.of("showAuthorBox", false)), version).statusCode());
+        get(path).statusCode(200).body(containsString("Nach den Theme-Einstellungen"));
+
+        // Settings of a theme that is not active leave the cache alone.
+        retitle("cache-theme-settings", "Unverändert im Cache");
+        assertEquals(200, admin.api("PUT", "/api/v1/themes/plain/settings",
+                Map.of("settings", Map.of("accent", "red")), "\"0\"").statusCode());
+        get(path).statusCode(200).body(not(containsString("Unverändert im Cache")));
+
+        QuarkusTransaction.requiringNew().run(() -> entityManager.createNativeQuery("DELETE FROM theme")
+                .executeUpdate());
+        themes.activate();
+    }
+
+    @Test
     void generatedFilesComeFromTheCacheForEveryone() {
         String etag = get("/feed").statusCode(200).extract().header("ETag");
         fixtures.content(ContentType.POST, "cache-feed-post", Visibility.PUBLIC, admin, null, false, null,

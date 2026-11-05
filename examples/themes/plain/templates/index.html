@@ -1,0 +1,12 @@
+{#include partials/layout aside=true}
+{#title}{#if content}{content.seo.title} – {/if}{site.title}{/title}
+{#main}
+{#if content}
+{#include partials/entry footer=true /}
+{#else if posts}
+{#include partials/post-list /}
+{#else}
+<h1>{site.title}</h1>
+{/if}
+{/main}
+{/include}

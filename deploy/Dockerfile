@@ -19,7 +19,8 @@ RUN --mount=type=cache,target=/root/.m2 \
 
 FROM runtime-base
 RUN addgroup -S -g 10001 nexura \
-    && adduser -S -D -H -u 10001 -G nexura nexura
+    && adduser -S -D -H -u 10001 -G nexura nexura \
+    && mkdir -p /data/themes
 WORKDIR /app
 COPY --from=build --chown=root:root /src/app/target/quarkus-app/ /app/
 USER 10001:10001

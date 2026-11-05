@@ -1,8 +1,7 @@
 # Themes
 
-> **Stand M1 (Entwurf).** Beschrieben ist das, was das Standard-Theme heute nutzt. Eigene Themes
-> aus `/data/themes`, Theme-Einstellungen im Admin und der Entwicklungsmodus für Theme-Autoren
-> folgen mit M6; dann wird dieses Dokument vervollständigt.
+> **Stand M6.2.** Eigene Themes aus `/data/themes`, Theme-Einstellungen im Admin und der
+> Entwicklungsmodus sind beschrieben. Plugin-Partials folgen in `docs/plugins.md` (M6.4).
 
 Ein Theme bestimmt Struktur und HTML der öffentlichen Website. Es enthält **keinen Java-Code**,
 nur Qute-Templates, eine `theme.json` und fertig gebaute Assets. Nexura selbst hängt nicht von
@@ -35,6 +34,66 @@ nennt alle gefundenen Probleme:
 - `settings` nutzt nur die unterstützte Schema-Teilmenge (siehe unten).
 
 `assets/manifest.json` (optional) nennt das Stylesheet: `{"stylesheet": "css/theme.<hash>.css"}`.
+Templates erreichen es als `theme.stylesheet`; auch die eingebauten Konto-Seiten binden es ein.
+
+## Eigene Themes installieren
+
+Neben dem eingebauten Standard-Theme lädt Nexura Themes aus dem Verzeichnis `nexura.themes.dir`
+(Voreinstellung `/data/themes`). Jedes Unterverzeichnis mit gültigem Namen (Kleinbuchstaben,
+Ziffern, Bindestriche) und einer `theme.json` ist ein Theme; der Verzeichnisname muss `name` in
+der `theme.json` entsprechen. Ein Theme mit dem Namen eines eingebauten Themes (`default`) wird
+ignoriert, der Name `active` ist reserviert.
+
+Im Compose-Stack ist das Verzeichnis `deploy/themes/` (oder `NEXURA_THEMES_DIR`) **schreibgeschützt**
+nach `/data/themes` eingebunden. Ein neues Theme wird dort hineinkopiert und erscheint danach im
+Admin unter **Design**, ohne Neustart.
+
+- **Aktivieren:** nur Admins, mit erneuter Bestätigung (Re-Auth). Fehlerhafte Themes zeigt der
+  Admin mit allen Fehlern an; sie lassen sich nicht aktivieren. Das Aktivieren steht im Auditlog
+  (`theme_activated`) und leert den Render-Cache.
+- **Beim Start:** Ist das aktive Theme fehlerhaft (z. B. nach einem Update mit kaputter
+  `theme.json`), startet Nexura nicht und nennt alle Fehler. Fehlt das Verzeichnis des aktiven
+  Themes ganz, nutzt Nexura das Standard-Theme und schreibt eine Warnung ins Log.
+- **Was beim Wechsel bleibt:** Inhalte behalten ihre Layout-Variante. Kennt das neue Theme sie
+  nicht, wird das Standard-Template genutzt (z. B. `single.html`); der Editor zeigt die Variante
+  mit dem Zusatz „vom Theme nicht angeboten“. Menüs hängen am Menü-Ort; Orte, die das neue Theme nicht kennt,
+  werden nicht angezeigt. Themes sollten deshalb die Orte `primary` und `footer` anbieten.
+- **Dateien:** Nexura liest nur reguläre Dateien innerhalb des Theme-Verzeichnisses. Symbolische
+  Links, die aus dem Theme herausführen, gelten als nicht vorhanden. Templates und JSON-Dateien
+  dürfen höchstens 1 MiB groß sein, Assets höchstens 16 MiB.
+- Asset-URLs enthalten die Version aus `theme.json` und werden ein Jahr gecacht. Nach Änderungen
+  an Assets muss die Version steigen.
+
+### Beispiel: Theme ohne Tailwind
+
+[`examples/themes/plain`](../examples/themes/plain) ist ein vollständiges Theme ohne Build-Schritt:
+handgeschriebenes CSS, kein JavaScript, eigene Bereiche (`masthead`, `aside`, `colophon`,
+`front-page`, `front-page-members`), eigene Layout-Varianten (`full-width` für Beiträge, `narrow`
+für Seiten) und zwei Einstellungen. Im Dev-Modus und in den Tests ist `examples/themes` das
+Theme-Verzeichnis; für einen Compose-Stack kopiert man es nach `deploy/themes/plain`.
+
+## Theme-Einstellungen
+
+`settings` in der `theme.json` beschreibt die Einstellungen mit derselben JSON-Schema-Teilmenge
+wie bei Widgets und Plugins (Typen `boolean`, `integer`, `string`; `default`, `minimum`, `maximum`,
+`enum`, `maxLength`, `required`, `title`). Der Admin erzeugt daraus unter **Design** ein Formular;
+gespeichert werden die Werte je Theme (Tabelle `theme`), auch für Themes, die gerade nicht aktiv
+sind. Templates lesen sie als `theme.settings.<name>`, mit Voreinstellungen für fehlende Werte.
+
+Passen gespeicherte Werte nach einem Theme-Update nicht mehr zum Schema, gelten die
+Voreinstellungen (mit Warnung im Log). Darstellungsoptionen werden auf Klassen abgebildet, nie auf
+`style`-Attribute, z. B. in `plain`: `<body class="plain accent-{theme.settings.accent}">`.
+
+## Entwicklungsmodus
+
+Mit `nexura.themes.dev-mode=true` lädt Nexura das aktive Theme samt Einstellungen bei jeder
+Anfrage neu, der Render-Cache ist aus, und Assets werden mit `Cache-Control: no-store`
+ausgeliefert. Ein fehlerhaftes Theme führt dann zu einer Fehlerseite statt zum Startabbruch.
+In Produktion lehnt `ProductionConfigGuard` den Modus ab.
+
+Für die Arbeit an einem eigenen Theme genügt es, im Quarkus-Dev-Modus
+(`mvn quarkus:dev -pl app -am`) `-Dnexura.themes.dir=<verzeichnis> -Dnexura.themes.dev-mode=true`
+zu setzen und das Theme im Admin zu aktivieren.
 
 ## Template-Hierarchie
 
@@ -198,6 +257,10 @@ entfällt.
   Policy blockiert sie. CSS und JavaScript gehören als Dateien nach `assets/`.
 - Keine Ressourcen von Drittanbietern (Schriften, Skripte, Bilder); alles liegt im Theme.
 - `{…}`-Ausgaben werden escaped; Ausnahmen wie `content.body` erzeugt nur Nexura.
+- Themes enthalten keinen Java-Code. Templates werden nie im Admin bearbeitet oder in der
+  Datenbank gespeichert (SPEC §10.6); wer in das Theme-Verzeichnis schreiben kann, bestimmt das
+  HTML der Website. Das Verzeichnis gehört deshalb schreibgeschützt eingebunden; Nexura warnt
+  beim Start, wenn es für die Anwendung beschreibbar ist.
 
 ## Standard-Theme bauen
 

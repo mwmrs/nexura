@@ -15,6 +15,7 @@ export const de = {
   'nav.menus': 'Menüs',
   'nav.redirects': 'Weiterleitungen',
   'nav.plugins': 'Plugins',
+  'nav.themes': 'Design',
   'nav.website': 'Zur Website',
   'session.logout': 'Abmelden',
   'session.logoutFailed':
@@ -453,6 +454,18 @@ export const de = {
   'plugin.settings': 'Einstellungen',
   'plugin.saveSettings': 'Einstellungen speichern',
   'plugin.none': 'Es sind keine Plugins installiert.',
+  'theme.title': 'Design',
+  'theme.intro':
+    'Das Theme bestimmt, wie die Website aussieht. Neben dem eingebauten Standard-Theme stehen hier die Themes aus dem Theme-Verzeichnis des Servers. Zum Aktivieren müssen Sie sich erneut bestätigen.',
+  'theme.active': 'Aktiv',
+  'theme.builtIn': 'Eingebaut',
+  'theme.installed': 'Installiert',
+  'theme.activate': 'Aktivieren',
+  'theme.activated': '„{name}“ ist jetzt das aktive Theme.',
+  'theme.invalid': 'Dieses Theme ist fehlerhaft und kann nicht aktiviert werden:',
+  'theme.settings': 'Einstellungen',
+  'theme.saveSettings': 'Einstellungen speichern',
+  'theme.inactiveSettings': 'Die Einstellungen gelten, sobald das Theme aktiv ist.',
 } as const;
 
 export type MessageKey = keyof typeof de;

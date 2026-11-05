@@ -7,6 +7,7 @@ import de.mwmrs.nexura.core.widget.Display;
 import de.mwmrs.nexura.core.widget.WidgetType;
 import de.mwmrs.nexura.core.widget.WidgetTypes;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -21,13 +22,24 @@ import java.util.regex.Pattern;
 final class ThemeLoader {
 
     private static final ObjectMapper JSON = new ObjectMapper();
-    private static final Pattern NAME = Pattern.compile("^[a-z0-9]+(-[a-z0-9]+)*$");
+    private static final Pattern NAME = ThemeCatalog.NAME;
+    private static final SettingsSchema NO_SETTINGS = SettingsSchema.of(JSON.createObjectNode()
+            .put("type", "object").put("additionalProperties", false));
     private static final Pattern VERSION = Pattern.compile("^[0-9A-Za-z.+-]{1,40}$");
 
     private ThemeLoader() {
     }
 
     static Theme load(String name, ThemeFiles files, WidgetTypes widgetTypes) {
+        try {
+            return read(name, files, widgetTypes);
+        } catch (IllegalArgumentException | UncheckedIOException e) {
+            // Unreadable, oversized or malformed files.
+            throw new ThemeException(name, List.of(String.valueOf(e.getMessage())));
+        }
+    }
+
+    private static Theme read(String name, ThemeFiles files, WidgetTypes widgetTypes) {
         List<String> errors = new ArrayList<>();
         JsonNode json = files.read("theme.json")
                 .map(ThemeLoader::parse)
@@ -73,9 +85,11 @@ final class ThemeLoader {
         });
 
         Map<String, Object> settings = Map.of();
+        SettingsSchema schema = NO_SETTINGS;
         if (json.has("settings")) {
             try {
-                SettingsSchema.Result result = SettingsSchema.of(json.get("settings")).validate(null);
+                schema = SettingsSchema.of(json.get("settings"));
+                SettingsSchema.Result result = schema.validate(null);
                 if (result.valid()) {
                     settings = result.values();
                 } else {
@@ -94,7 +108,7 @@ final class ThemeLoader {
             throw new ThemeException(name, errors);
         }
         return new Theme(name, json.path("title").asText(name), version, menuLocations, regions, layouts,
-                widgets, settings, stylesheet, files);
+                widgets, settings, schema, stylesheet, files);
     }
 
     private static Optional<WidgetInstance> widget(JsonNode widget, String region, int index, String where,
