@@ -2,6 +2,7 @@ package de.mwmrs.nexura.core.admin;
 
 import de.mwmrs.nexura.core.access.Role;
 import de.mwmrs.nexura.core.access.Viewer;
+import de.mwmrs.nexura.core.cache.SiteChanged;
 import de.mwmrs.nexura.core.content.AccessControl;
 import de.mwmrs.nexura.core.content.AccessControl.Condition;
 import de.mwmrs.nexura.core.content.ContentStatus;
@@ -13,6 +14,7 @@ import de.mwmrs.nexura.core.editing.Violation;
 import de.mwmrs.nexura.core.term.Taxonomy;
 import de.mwmrs.nexura.core.term.Term;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Event;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.OptimisticLockException;
 import jakarta.transaction.Transactional;
@@ -38,8 +40,11 @@ public class TermManager {
     private final EntityManager entityManager;
     private final AccessControl accessControl;
     private final Clock clock;
+    private final Event<SiteChanged> siteChanged;
 
-    TermManager(EntityManager entityManager, AccessControl accessControl, Clock clock) {
+    TermManager(EntityManager entityManager, AccessControl accessControl, Clock clock,
+            Event<SiteChanged> siteChanged) {
+        this.siteChanged = siteChanged;
         this.entityManager = entityManager;
         this.accessControl = accessControl;
         this.clock = clock;
@@ -89,6 +94,7 @@ public class TermManager {
         apply(term, input);
         entityManager.persist(term);
         flush();
+        siteChanged.fire(new SiteChanged("term created"));
         return detail(viewer, term);
     }
 
@@ -103,6 +109,7 @@ public class TermManager {
         }
         apply(term, input);
         flush();
+        siteChanged.fire(new SiteChanged("term updated"));
         return detail(viewer, term);
     }
 
@@ -122,6 +129,7 @@ public class TermManager {
                 .executeUpdate();
         entityManager.remove(term);
         flush();
+        siteChanged.fire(new SiteChanged("term deleted"));
     }
 
     // Internals

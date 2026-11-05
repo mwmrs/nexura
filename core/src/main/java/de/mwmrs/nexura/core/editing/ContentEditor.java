@@ -9,6 +9,7 @@ import de.mwmrs.nexura.core.auth.Client;
 import de.mwmrs.nexura.core.auth.IpHasher;
 import de.mwmrs.nexura.core.auth.OneTimeTokens;
 import de.mwmrs.nexura.core.auth.SecurityEvents;
+import de.mwmrs.nexura.core.cache.SiteChanged;
 import de.mwmrs.nexura.core.content.AccessControl;
 import de.mwmrs.nexura.core.content.AccessControl.Condition;
 import de.mwmrs.nexura.core.content.AclPermission;
@@ -29,6 +30,7 @@ import de.mwmrs.nexura.core.user.AppUser;
 import de.mwmrs.nexura.core.user.UserGroup;
 import de.mwmrs.nexura.core.user.UserService;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Event;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.OptimisticLockException;
@@ -78,9 +80,12 @@ public class ContentEditor {
     private final IpHasher ipHasher;
     private final OneTimeTokens tokens;
     private final Clock clock;
+    private final Event<SiteChanged> siteChanged;
 
     ContentEditor(EntityManager entityManager, AccessControl accessControl, UserService users,
-            SecurityEvents events, IpHasher ipHasher, OneTimeTokens tokens, Clock clock) {
+            SecurityEvents events, IpHasher ipHasher, OneTimeTokens tokens, Clock clock,
+            Event<SiteChanged> siteChanged) {
+        this.siteChanged = siteChanged;
         this.entityManager = entityManager;
         this.accessControl = accessControl;
         this.users = users;
@@ -181,6 +186,7 @@ public class ContentEditor {
         replaceTerms(content.id, termIds);
         replaceMedia(content.id, mediaIds);
         flush();
+        changed("content created");
         entityManager.refresh(content);
         return detail(viewer, content);
     }
@@ -226,6 +232,7 @@ public class ContentEditor {
             events.record(SecurityEvents.Type.CONTENT_ACCESS_CHANGED, viewer.userId(), ipHasher.hash(client.ip()),
                     details);
         }
+        changed("content updated");
         entityManager.refresh(content);
         return detail(viewer, content);
     }
@@ -240,6 +247,7 @@ public class ContentEditor {
             content.status = ContentStatus.TRASH;
             content.updatedBy = viewer.userId();
             flush();
+            changed("content trashed");
         }
     }
 
@@ -255,6 +263,7 @@ public class ContentEditor {
         content.status = ContentStatus.DRAFT;
         content.updatedBy = viewer.userId();
         flush();
+        changed("content restored");
         entityManager.refresh(content);
         return detail(viewer, content);
     }
@@ -279,6 +288,7 @@ public class ContentEditor {
         events.record(SecurityEvents.Type.CONTENT_DELETED, viewer.userId(), ipHasher.hash(client.ip()),
                 Map.of("content_id", id, "type", content.type.code(), "slug", content.slug));
         entityManager.remove(content);
+        changed("content deleted");
     }
 
     // Access
@@ -321,6 +331,7 @@ public class ContentEditor {
                 Map.of("content_id", id, "entries", entries.stream()
                         .map(e -> e.principalType().code() + ":" + e.principalId() + ":" + e.permission().code())
                         .toList()));
+        changed("content ACL replaced");
         return acls(content);
     }
 
@@ -389,15 +400,24 @@ public class ContentEditor {
     @Transactional
     public int publishDue() {
         OffsetDateTime now = now();
-        return entityManager.createQuery("update Content c set c.status = :published, c.version = c.version + 1,"
+        int published = entityManager.createQuery("update Content c set c.status = :published, c.version = c.version + 1,"
                         + " c.updatedAt = :now where c.status = :scheduled and c.publishedAt <= :now")
                 .setParameter("published", ContentStatus.PUBLISHED)
                 .setParameter("scheduled", ContentStatus.SCHEDULED)
                 .setParameter("now", now)
                 .executeUpdate();
+        if (published > 0) {
+            changed("scheduled content published");
+        }
+        return published;
     }
 
     // Internals
+
+    /** Empties the render cache once the transaction has committed. */
+    private void changed(String reason) {
+        siteChanged.fire(new SiteChanged(reason));
+    }
 
     /** Live and readable, or writable: what the viewer may see in the admin. The alias is {@code c}. */
     public Condition visible(Viewer viewer) {

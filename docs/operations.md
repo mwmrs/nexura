@@ -233,6 +233,22 @@ Feeds (`/feed`, `/category/<slug>/feed`), `/sitemap.xml`, `/robots.txt` und
 `/.well-known/security.txt` sind für alle Besucher gleich und werden für nicht angemeldete Besucher mit denselben Werten
 öffentlich gecacht.
 
+**Render-Cache:** Zusätzlich hält die Anwendung gerenderte öffentliche Seiten für nicht angemeldete
+Besucher und die genannten Dateien im Speicher. Jede Änderung über das Admin (Inhalte, geplante
+Veröffentlichung, Kategorien, Schlagwörter, Menüs, Medien, Benutzer) leert ihn sofort ganz.
+Suche, 404-Seiten und alles für Angemeldete landen nie im Cache.
+
+| Variable | Standard | Bedeutung |
+|---|---|---|
+| `NEXURA_SITE_CACHE_RENDER_ENABLED` | `true` | Render-Cache an/aus (im Theme-Entwicklungsmodus immer aus) |
+| `NEXURA_SITE_CACHE_RENDER_MAX_ENTRIES` | `2000` | höchstens so viele Seiten |
+| `NEXURA_SITE_CACHE_RENDER_MAX_BYTES` | `67108864` | geschätzter Speicher aller Seiten (64 MiB); bei Bedarf `NEXURA_MEM_LIMIT` anpassen |
+| `NEXURA_SITE_CACHE_RENDER_TTL` | `300` | Lebensdauer eines Eintrags in Sekunden |
+
+Änderungen an der Datenbank vorbei (Importer, SQL von Hand) sieht der Cache erst nach Ablauf der
+Lebensdauer oder nach einem Neustart. Der Cache gilt je Instanz; mehrere Instanzen hinter einem
+Load-Balancer erfahren nur von ihren eigenen Änderungen.
+
 Theme-Assets unter `/theme-assets/<theme>/<version>/` werden ein Jahr lang gecacht; die Version
 steht in der URL, das Stylesheet hat zusätzlich einen Inhalts-Hash im Dateinamen.
 

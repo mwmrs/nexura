@@ -6,6 +6,7 @@ import de.mwmrs.nexura.core.auth.Client;
 import de.mwmrs.nexura.core.auth.IpHasher;
 import de.mwmrs.nexura.core.auth.SecurityEvents;
 import de.mwmrs.nexura.core.auth.SecurityEvents.Type;
+import de.mwmrs.nexura.core.cache.SiteChanged;
 import de.mwmrs.nexura.core.config.NexuraConfig;
 import de.mwmrs.nexura.core.content.AccessControl.Condition;
 import de.mwmrs.nexura.core.content.Content;
@@ -27,6 +28,7 @@ import de.mwmrs.nexura.core.media.UploadThrottle;
 import de.mwmrs.nexura.core.user.AppUser;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Event;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.OptimisticLockException;
 import jakarta.transaction.Transactional;
@@ -74,10 +76,12 @@ public class MediaManager {
     private final IpHasher ipHasher;
     private final NexuraConfig.Media config;
     private final Clock clock;
+    private final Event<SiteChanged> siteChanged;
 
     MediaManager(EntityManager entityManager, ImageProcessor images, MediaStorage storage, MediaImages urls,
             ContentEditor contents, UploadThrottle throttle, SecurityEvents events, IpHasher ipHasher,
-            NexuraConfig config, Clock clock) {
+            NexuraConfig config, Clock clock, Event<SiteChanged> siteChanged) {
+        this.siteChanged = siteChanged;
         this.entityManager = entityManager;
         this.images = images;
         this.storage = storage;
@@ -258,6 +262,7 @@ public class MediaManager {
         media.caption = caption;
         media.visibility = input.visibility();
         flush();
+        siteChanged.fire(new SiteChanged("media updated"));
         return detail(viewer, media);
     }
 
@@ -282,6 +287,7 @@ public class MediaManager {
         }
         media.deletedAt = OffsetDateTime.now(clock);
         flush();
+        siteChanged.fire(new SiteChanged("media deleted"));
         events.record(Type.MEDIA_DELETED, viewer.userId(), ipHasher.hash(client.ip()),
                 Map.of("media_id", media.id, "visibility", media.visibility.code()));
     }

@@ -1,7 +1,7 @@
 package de.mwmrs.nexura.app.site;
 
+import de.mwmrs.nexura.core.cache.CachedPage;
 import de.mwmrs.nexura.core.config.NexuraConfig;
-import de.mwmrs.nexura.core.site.SiteDocument;
 import de.mwmrs.nexura.core.site.SiteResult;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.ws.rs.core.EntityTag;
@@ -9,10 +9,6 @@ import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Request;
 import jakarta.ws.rs.core.Response;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.Base64;
 import java.util.Optional;
 
 /**
@@ -24,7 +20,8 @@ import java.util.Optional;
 public class SiteResponses {
 
     static final String NO_STORE = "private, no-store";
-    private static final MediaType HTML = MediaType.TEXT_HTML_TYPE.withCharset("UTF-8");
+    static final String HTML_TYPE = "text/html;charset=UTF-8";
+    private static final MediaType HTML = MediaType.valueOf(HTML_TYPE);
 
     private final String publicCache;
 
@@ -39,15 +36,8 @@ public class SiteResponses {
                     .header(HttpHeaders.LOCATION, redirect.location())
                     .header(HttpHeaders.CACHE_CONTROL, NO_STORE)
                     .build();
-            case SiteResult.Html html when html.shareable() && html.status() == 200 -> {
-                EntityTag tag = new EntityTag(hash(html.body()));
-                Response.ResponseBuilder notModified = request.evaluatePreconditions(tag);
-                yield (notModified != null ? notModified : Response.ok(html.body(), HTML))
-                        .tag(tag)
-                        .header(HttpHeaders.CACHE_CONTROL, publicCache)
-                        .header(HttpHeaders.VARY, "Cookie")
-                        .build();
-            }
+            case SiteResult.Html html when html.shareable() && html.status() == 200 ->
+                    shared(CachedPage.of(html.body(), HTML_TYPE), request);
             case SiteResult.Html html -> Response.status(html.status())
                     .entity(html.body())
                     .type(HTML)
@@ -57,12 +47,23 @@ public class SiteResponses {
         };
     }
 
+    /** A page every anonymous visitor gets alike, e.g. from the render cache: public, with ETag. */
+    Response shared(CachedPage page, Request request) {
+        EntityTag tag = new EntityTag(page.etag());
+        Response.ResponseBuilder notModified = request.evaluatePreconditions(tag);
+        return (notModified != null ? notModified : Response.ok(page.body(), page.mediaType()))
+                .tag(tag)
+                .header(HttpHeaders.CACHE_CONTROL, publicCache)
+                .header(HttpHeaders.VARY, "Cookie")
+                .build();
+    }
+
     /**
      * A generated file (feed, sitemap, robots.txt, security.txt). The body is the same for every
      * viewer, but like every page (SPEC §6.3) it is only cacheable for anonymous requests;
      * missing files are an empty 404.
      */
-    Response document(Optional<SiteDocument> document, boolean authenticated, Request request) {
+    Response document(Optional<CachedPage> document, boolean authenticated, Request request) {
         if (document.isEmpty()) {
             return Response.status(Response.Status.NOT_FOUND).header(HttpHeaders.CACHE_CONTROL, NO_STORE).build();
         }
@@ -72,21 +73,6 @@ public class SiteResponses {
                     .header(HttpHeaders.VARY, "Cookie")
                     .build();
         }
-        EntityTag tag = new EntityTag(hash(document.get().body()));
-        Response.ResponseBuilder notModified = request.evaluatePreconditions(tag);
-        return (notModified != null ? notModified : Response.ok(document.get().body(), document.get().mediaType()))
-                .tag(tag)
-                .header(HttpHeaders.CACHE_CONTROL, publicCache)
-                .header(HttpHeaders.VARY, "Cookie")
-                .build();
-    }
-
-    private static String hash(String body) {
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(body.getBytes(StandardCharsets.UTF_8));
-            return Base64.getUrlEncoder().withoutPadding().encodeToString(digest).substring(0, 22);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
+        return shared(document.get(), request);
     }
 }

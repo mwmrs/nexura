@@ -1,10 +1,12 @@
 package de.mwmrs.nexura.core.theme;
 
+import de.mwmrs.nexura.core.cache.SiteChanged;
 import de.mwmrs.nexura.core.config.NexuraConfig;
 import de.mwmrs.nexura.core.setting.SettingsService;
 import de.mwmrs.nexura.core.widget.WidgetTypes;
 import io.quarkus.qute.Engine;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Event;
 import jakarta.enterprise.inject.Instance;
 import org.jboss.logging.Logger;
 
@@ -26,9 +28,12 @@ public class ThemeRegistry {
     private final WidgetTypes widgetTypes;
     private final Instance<Engine> engine;
     private final boolean devMode;
+    private final Event<SiteChanged> siteChanged;
     private volatile Theme active;
 
-    ThemeRegistry(SettingsService settings, WidgetTypes widgetTypes, Instance<Engine> engine, NexuraConfig config) {
+    ThemeRegistry(SettingsService settings, WidgetTypes widgetTypes, Instance<Engine> engine, NexuraConfig config,
+            Event<SiteChanged> siteChanged) {
+        this.siteChanged = siteChanged;
         this.settings = settings;
         this.widgetTypes = widgetTypes;
         this.engine = engine;
@@ -52,6 +57,10 @@ public class ThemeRegistry {
         Theme theme = ThemeLoader.load(name, files, widgetTypes);
         active = theme;
         engine.get().clearTemplates();
+        if (!devMode) {
+            // Theme development reloads on every request and turns the render cache off instead.
+            siteChanged.fire(new SiteChanged("theme activated"));
+        }
         LOG.infof("Active theme: %s %s", theme.name(), theme.version());
         return theme;
     }
