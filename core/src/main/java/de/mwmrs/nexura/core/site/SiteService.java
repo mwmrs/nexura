@@ -5,8 +5,11 @@ import de.mwmrs.nexura.core.content.Content;
 import de.mwmrs.nexura.core.content.ContentFilter;
 import de.mwmrs.nexura.core.content.ContentLookup;
 import de.mwmrs.nexura.core.content.ContentPage;
+import de.mwmrs.nexura.core.content.ContentSearch;
 import de.mwmrs.nexura.core.content.ContentService;
 import de.mwmrs.nexura.core.content.ContentType;
+import de.mwmrs.nexura.core.content.SearchHit;
+import de.mwmrs.nexura.core.content.SearchPage;
 import de.mwmrs.nexura.core.link.Permalinks;
 import de.mwmrs.nexura.core.menu.MenuService;
 import de.mwmrs.nexura.core.setting.SettingsService;
@@ -22,7 +25,9 @@ import de.mwmrs.nexura.core.user.UserService;
 import de.mwmrs.nexura.core.view.AuthView;
 import de.mwmrs.nexura.core.view.ContentView;
 import de.mwmrs.nexura.core.view.PostsView;
+import de.mwmrs.nexura.core.view.PaginationView;
 import de.mwmrs.nexura.core.view.RequestView;
+import de.mwmrs.nexura.core.view.SearchView;
 import de.mwmrs.nexura.core.view.ThemeView;
 import de.mwmrs.nexura.core.view.ViewMapper;
 import de.mwmrs.nexura.core.widget.WidgetContext;
@@ -50,6 +55,7 @@ public class SiteService {
     private static final Pattern SEGMENT = Pattern.compile("^[a-z0-9]+(-[a-z0-9]+)*$");
 
     private final ContentService contentService;
+    private final ContentSearch contentSearch;
     private final TermService termService;
     private final UserService userService;
     private final MenuService menuService;
@@ -58,10 +64,11 @@ public class SiteService {
     private final ViewMapper viewMapper;
     private final Engine engine;
 
-    SiteService(ContentService contentService, TermService termService, UserService userService,
+    SiteService(ContentService contentService, ContentSearch contentSearch, TermService termService, UserService userService,
             MenuService menuService, SettingsService settingsService, ThemeRegistry themes, ViewMapper viewMapper,
             Engine engine) {
         this.contentService = contentService;
+        this.contentSearch = contentSearch;
         this.termService = termService;
         this.userService = userService;
         this.menuService = menuService;
@@ -150,6 +157,26 @@ public class SiteService {
         request.data().put("author", ViewMapper.author(author.get()));
         return postList(request, TemplateResolver.author(), ContentFilter.author(author.get().id), page,
                 Permalinks.author(author.get()));
+    }
+
+    /**
+     * {@code /search?q=}: live posts and pages the viewer may read, by relevance. Without a query
+     * the page shows only the form. Themes without a {@code search} template fall back to
+     * {@code index}, which gets the hits as {@code posts} as well.
+     */
+    public SiteResult search(Viewer viewer, String query, int page, String path) {
+        Request request = request(viewer, path);
+        String normalized = ContentSearch.normalize(query);
+        SearchPage hits = contentSearch.search(viewer, normalized, page, request.site.postsPerPage());
+        if (page > hits.pageCount()) {
+            return notFound(request);
+        }
+        PaginationView pagination = ViewMapper.searchPagination(hits, normalized);
+        request.data().put("search", new SearchView(normalized, viewMapper.searchHits(hits.hits(), request.site),
+                pagination));
+        request.data().put("posts", new PostsView(viewMapper.summaries(
+                hits.hits().stream().map(SearchHit::content).toList(), request.site), pagination));
+        return render(request, TemplateResolver.search(), 200, true);
     }
 
     /**
@@ -254,7 +281,8 @@ public class SiteService {
                 viewMapper.menu(menuService.forLocation(location, viewer), site, path)));
         data.put("menus", menus);
         // Keys every template may test, so strict rendering never fails on a missing one.
-        for (String key : List.of("content", "posts", "term", "author", "previous", "next", "front", "auth")) {
+        for (String key : List.of("content", "posts", "term", "author", "previous", "next", "front", "auth",
+                "search")) {
             data.put(key, null);
         }
         data.put("layout", "");

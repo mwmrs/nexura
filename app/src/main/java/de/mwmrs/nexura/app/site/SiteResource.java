@@ -9,6 +9,7 @@ import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
@@ -99,6 +100,17 @@ public class SiteResource {
     public Response author(@PathParam("slug") String slug, @PathParam("page") int page) {
         return page == 1 ? permanent("/author/" + slug)
                 : respond(() -> site.authorArchive(viewers.viewer(), slug, page, path()));
+    }
+
+    /** Full-text search; {@code page} counts from 1, anything else is the 404 page. */
+    @GET
+    @Path("search")
+    public Response search(@QueryParam("q") String query, @QueryParam("page") String page) {
+        if (page != null && !page.matches("[1-9][0-9]{0,5}")) {
+            return respond(() -> site.notFound(viewers.viewer(), path()));
+        }
+        int number = page == null ? 1 : Integer.parseInt(page);
+        return respond(() -> site.search(viewers.viewer(), query, number, path()));
     }
 
     /**

@@ -203,6 +203,9 @@ Unique: (`type`, `parent_id`, `slug`) für Pages, (`type`, `slug`) für Posts.
 `term`: `id`, `taxonomy` (`category` | `tag`), `name`, `slug`, `description`, `parent_id`. Unique: (`taxonomy`, `slug`).
 `content_term`: `content_id`, `term_id`.
 
+**`content_search`** *(ergänzt in M5.2)*
+`content_id` (PK), `vector` (`tsvector`, GIN-Index). Wird per Trigger aus Titel, Auszug und Text gepflegt (siehe 8.1). `search_config` hält die Textsuch-Konfiguration, mit der Index und Abfragen arbeiten.
+
 **`media`**
 `id`, `public_id` (UUID, unique), `storage_key` (unique), `original_filename`, `mime_type`, `size_bytes`, `sha256` (unique), `width`, `height`, `alt_text`, `caption`, `visibility` (`public` | `protected`), `uploaded_by`, `created_at`, `deleted_at`.
 
@@ -341,6 +344,8 @@ Der Inhalt eines Beitrags ist ein ProseMirror-JSON-Dokument. Unterstützte Knote
 Vor dem Routing wird die Tabelle `redirect` geprüft. Archive sind paginiert (`/page/{n}`).
 
 *Präzisiert in M3.6:* Das Vorschau-Token stellt `POST /api/v1/contents/{id}/preview-token` aus, nur mit Schreibrecht am Inhalt. Es gilt 30 Minuten und lässt sich in dieser Zeit neu laden; ein neues Token für denselben Inhalt ersetzt das offene. `/preview/{token}` zeigt den Inhalt nur in der Sitzung des Benutzers, für den das Token ausgestellt wurde, und nur solange dieser ihn bearbeiten darf; sonst antwortet die Seite mit 404 wie bei einem fehlenden Inhalt, auch Gästen. Die Vorschau zeigt Titel, Auszug und Text aus dem eigenen Autosave (sonst den gespeicherten Stand) und alle anderen Angaben wie gespeichert. Unveröffentlichte Beiträge erhalten Datum und Permalink, als würden sie jetzt veröffentlicht. Die Antwort ist `private, no-store`, nicht indexierbar (`X-Robots-Tag`, `noindex`) und sendet keinen Referer. Templates erhalten `preview` (wahr).
+
+*Präzisiert in M5.2:* Die Suche umfasst live Beiträge und Seiten, die der Betrachter lesen darf (Bedingung in der Abfrage). Durchsucht werden Titel, Auszug, Textknoten, Button-Texte und Bildunterschriften sowie importiertes HTML (ohne Tags), keine Attribute wie URLs. Sortiert wird nach Relevanz mit der Gewichtung Titel > Auszug > Text, bei Gleichstand neuere zuerst; Seitengröße wie `reading.posts_per_page`, weitere Seiten über `?page=n`. Jeder Treffer zeigt einen Ausschnitt mit markierten Suchbegriffen (`ts_headline`), der als reiner Text an das Template geht. Eingaben werden auf 200 Zeichen gekürzt und mit `websearch_to_tsquery` ausgewertet (Anführungszeichen, `or`, `-`). Die Vektoren stehen in `content_search` (GIN-Index) und werden per Trigger beim Speichern aktualisiert. Die Textsuch-Konfiguration ergibt sich aus der Sprache von `site.locale` (z. B. `german`, ohne passende Konfiguration `simple`); ändert sie sich, baut die Anwendung den Index beim Start neu auf. Suchseiten sind `noindex`.
 
 ### 8.2 Template-Hierarchie
 

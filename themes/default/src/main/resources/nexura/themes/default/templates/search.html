@@ -1,0 +1,40 @@
+{#include partials/layout sidebar=true wide=false}
+{#title}{#if search.query}Suche nach „{search.query}“{#else}Suche{/if} – {site.title}{/title}
+{#meta}<meta name="robots" content="noindex">{/meta}
+{#main}
+<header class="archive-header">
+  <p class="archive-kind">Suche</p>
+  <h1 class="archive-title">{#if search.query}„{search.query}“{#else}Was suchen Sie?{/if}</h1>
+  <form class="search-form" role="search" action="/search" method="get">
+    <label class="nx-sr-only" for="search-q">Suchbegriff</label>
+    <div class="nx-search-row">
+      <input id="search-q" type="search" name="q" value="{search.query}" maxlength="200" autocomplete="off">
+      <button type="submit">Suchen</button>
+    </div>
+  </form>
+  {#if search.query}
+  <p class="search-count" role="status">{#if search.pagination.total == 1}1 Treffer{#else}{search.pagination.total} Treffer{/if}</p>
+  {/if}
+</header>
+{#if search.hits}
+<ol class="search-results">
+  {#for hit in search.hits}
+  <li class="search-hit">
+    <h2 class="search-hit-title"><a href="{hit.url}">{hit.title}</a></h2>
+    <p class="search-hit-meta">{#if hit.type == 'page'}Seite{#else}Beitrag · <time datetime="{hit.publishedIso}">{hit.publishedLabel}</time>{/if}</p>
+    {#if hit.snippet}<p class="search-hit-snippet">{#for part in hit.snippet}{#if part.match}<mark>{part.text}</mark>{#else}{part.text}{/if}{/for}</p>{/if}
+  </li>
+  {/for}
+</ol>
+{#if search.pagination.pageCount > 1}
+<nav class="pagination" aria-label="Seiten">
+  {#if search.pagination.previousUrl}<a href="{search.pagination.previousUrl}" rel="prev">Vorherige Treffer</a>{/if}
+  <span class="pagination-status">Seite {search.pagination.page} von {search.pagination.pageCount}</span>
+  {#if search.pagination.nextUrl}<a href="{search.pagination.nextUrl}" rel="next">Weitere Treffer</a>{/if}
+</nav>
+{/if}
+{#else if search.query}
+<p class="empty-state">Keine Treffer. Versuchen Sie andere oder weniger Suchbegriffe.</p>
+{/if}
+{/main}
+{/include}

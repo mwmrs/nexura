@@ -48,6 +48,7 @@ Das erste vorhandene Template gewinnt (SPEC §8.2):
 | Schlagwort | `tag-{slug}` → `tag` → `archive` → `index` |
 | Autor | `author` → `archive` → `index` |
 | Startseite | `front-page` → `home` → `index`; für Mitglieder zuerst `front-page-members` |
+| Suche (`/search?q=`) | `search` → `index` |
 | Nicht gefunden | `404` → `index` |
 | Fehler | `error` → `index` |
 | Anmeldung (inkl. 2FA) | `login` → eingebautes Template |
@@ -79,6 +80,7 @@ Zugriffskontrolle bereits für den Betrachter gefiltert.
 | `term` | Kategorie oder Schlagwort im Archiv: `taxonomy`, `name`, `slug`, `url`, `description` |
 | `author` | Autor im Archiv: `name`, `url` |
 | `front` | Art der Startseite: `posts`, `widgets` oder die ID der statischen Seite |
+| `search` | nur auf der Suchseite: `query` (der gesuchte Text, leer ohne Suche), `hits` (je `title`, `url`, `type` (`post` oder `page`), `publishedIso` und `publishedLabel` (bei Seiten leer), `snippet`) und `pagination` wie bei `posts`. `snippet` ist eine Liste von Textteilen (`text`, `match`); gefundene Begriffe haben `match` gesetzt, z. B. `{#for part in hit.snippet}{#if part.match}<mark>{part.text}</mark>{#else}{part.text}{/if}{/for}`. Zusätzlich stehen die Treffer als `posts` bereit, damit Themes ohne `search`-Template sie mit `index` als Liste zeigen |
 | `auth` | nur in den Konto-Templates, siehe [Konto-Seiten](#konto-seiten) |
 | `preview` | wahr in der Vorschau (`/preview/{token}`) mit dem Zwischenstand aus dem Editor, sonst falsch. Das Standard-Theme zeigt dann einen Hinweis oben auf der Seite |
 

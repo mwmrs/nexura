@@ -20,7 +20,7 @@ import java.util.Optional;
 @ApplicationScoped
 public class ContentService {
 
-    private static final String LIVE = "c.status = :live and c.publishedAt <= :now";
+    static final String LIVE = "c.status = :live and c.publishedAt <= :now";
     private static final String NEWEST_FIRST = " order by c.publishedAt desc, c.id desc";
 
     private final EntityManager entityManager;

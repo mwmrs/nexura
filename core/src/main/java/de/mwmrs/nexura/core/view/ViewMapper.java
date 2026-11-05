@@ -5,6 +5,9 @@ import de.mwmrs.nexura.core.access.Viewer;
 import de.mwmrs.nexura.core.content.AccessControl;
 import de.mwmrs.nexura.core.content.Content;
 import de.mwmrs.nexura.core.content.ContentPage;
+import de.mwmrs.nexura.core.content.ContentType;
+import de.mwmrs.nexura.core.content.SearchHit;
+import de.mwmrs.nexura.core.content.SearchPage;
 import de.mwmrs.nexura.core.content.Visibility;
 import de.mwmrs.nexura.core.html.UrlPolicy;
 import de.mwmrs.nexura.core.link.Permalinks;
@@ -18,6 +21,8 @@ import de.mwmrs.nexura.core.term.TermService;
 import de.mwmrs.nexura.core.user.AppUser;
 import de.mwmrs.nexura.core.user.UserService;
 import jakarta.enterprise.context.ApplicationScoped;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
@@ -113,6 +118,27 @@ public class ViewMapper {
         return new PaginationView(page.page(), page.pageCount(), page.total(),
                 page.page() > 1 ? Permalinks.paged(base, page.page() - 1) : null,
                 page.page() < page.pageCount() ? Permalinks.paged(base, page.page() + 1) : null);
+    }
+
+    /** Search hits with their URLs; dates only for posts. */
+    public List<SearchHitView> searchHits(List<SearchHit> hits, SiteSettings site) {
+        return hits.stream().map(hit -> {
+            Content content = hit.content();
+            boolean post = content.type == ContentType.POST;
+            return new SearchHitView(content.title, permalinks.of(content, site),
+                    content.type.name().toLowerCase(Locale.ROOT),
+                    post ? iso(content.publishedAt) : null,
+                    post ? label(content.publishedAt, site) : null,
+                    hit.snippet().stream().map(f -> new SnippetPartView(f.text(), f.match())).toList());
+        }).toList();
+    }
+
+    /** Pagination of search results: {@code /search?q=…&page=n}. */
+    public static PaginationView searchPagination(SearchPage page, String query) {
+        String base = "/search?q=" + URLEncoder.encode(query, StandardCharsets.UTF_8);
+        return new PaginationView(page.page(), page.pageCount(), page.total(),
+                page.page() > 1 ? base + (page.page() == 2 ? "" : "&page=" + (page.page() - 1)) : null,
+                page.page() < page.pageCount() ? base + "&page=" + (page.page() + 1) : null);
     }
 
     public static TermView term(Term term, long count) {

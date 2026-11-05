@@ -322,6 +322,46 @@ a {
   @apply py-12;
 }
 
+/* --- Search -------------------------------------------------------------------------- */
+
+.search-form {
+  @apply mt-6;
+}
+
+.search-count {
+  @apply mt-3 mb-0 text-sm;
+  color: var(--color-muted);
+}
+
+.search-results {
+  @apply m-0 flex list-none flex-col gap-8 p-0;
+  max-width: var(--nx-content);
+}
+
+.search-hit-title {
+  @apply m-0 text-xl leading-snug font-semibold;
+}
+
+.search-hit-title a {
+  @apply no-underline hover:underline;
+  color: inherit;
+}
+
+.search-hit-meta {
+  @apply mt-1 mb-0 text-sm;
+  color: var(--color-muted);
+}
+
+.search-hit-snippet {
+  @apply mt-2 mb-0;
+}
+
+.search-hit-snippet mark {
+  @apply rounded-sm px-0.5 font-semibold;
+  background: color-mix(in srgb, var(--color-primary) 18%, transparent);
+  color: inherit;
+}
+
 /* --- Widgets ------------------------------------------------------------------------- */
 
 .nx-widget-title {
