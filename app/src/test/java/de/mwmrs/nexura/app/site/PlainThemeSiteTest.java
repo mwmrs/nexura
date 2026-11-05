@@ -18,6 +18,7 @@ import de.mwmrs.nexura.core.testing.PostgresTestResource;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.security.TestSecurity;
 import io.restassured.response.ValidatableResponse;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
@@ -94,6 +95,37 @@ class PlainThemeSiteTest {
                 .body(containsString("nx-template-page-layout-narrow nx-layout-narrow"))
                 .body(containsString("<div class=\"narrow\">"))
                 .body(not(containsString("with-aside")));
+    }
+
+    @Test
+    void fullWidthPostsHaveNoAside() {
+        long author = fixtures.user("plain-wide-" + System.nanoTime(), Role.EDITOR);
+        fixtures.content(ContentType.POST, "plain-breit", Visibility.PUBLIC, author, null, false, null);
+        QuarkusTransaction.requiringNew().run(() -> entityManager
+                .createNativeQuery("UPDATE content SET layout = 'full-width' WHERE slug = 'plain-breit'")
+                .executeUpdate());
+        get(post("plain-breit")).statusCode(200)
+                .body(containsString("nx-template-single-layout-full-width nx-layout-full-width"))
+                .body(not(containsString("with-aside")));
+    }
+
+    @Test
+    void archivesRender() {
+        get("/category/vereinsleben").statusCode(200)
+                .body(containsString("nx-template-archive"))
+                .body(containsString("<h1>Vereinsleben</h1>"));
+        get("/author/anna-autorin").statusCode(200)
+                .body(containsString("nx-template-archive"))
+                .body(containsString("<h1>Anna Autorin</h1>"));
+        get("/tag/anleitung").statusCode(200).body(containsString("nx-template-archive"));
+    }
+
+    @Test
+    @TestSecurity(user = "mitglied")
+    void membersGetTheirFrontPage() {
+        get("/").statusCode(200)
+                .body(containsString("nx-template-front-page-members"))
+                .body(containsString("Neu für Mitglieder"));
     }
 
     @Test

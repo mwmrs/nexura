@@ -106,7 +106,9 @@ mark { background: color-mix(in srgb, var(--accent) 25%, transparent); color: in
 .nx-site-tagline { margin: 0; color: var(--muted); font-size: 0.9rem; }
 
 .nx-widget-menu ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; }
-.nx-widget-menu ul ul { display: none; }
+.nx-widget-menu li { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; align-items: baseline; }
+/* No JavaScript: submenus stay visible, a little smaller, next to their parent. */
+.nx-widget-menu ul ul { font-size: 0.875em; }
 .nx-widget-menu .is-current > a { font-weight: 700; }
 .nx-menu-toggle { display: none; }
 

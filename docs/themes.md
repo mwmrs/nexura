@@ -88,8 +88,9 @@ Voreinstellungen (mit Warnung im Log). Darstellungsoptionen werden auf Klassen a
 
 Mit `nexura.themes.dev-mode=true` lädt Nexura das aktive Theme samt Einstellungen bei jeder
 Anfrage neu, der Render-Cache ist aus, und Assets werden mit `Cache-Control: no-store`
-ausgeliefert. Ein fehlerhaftes Theme führt dann zu einer Fehlerseite statt zum Startabbruch.
-In Produktion lehnt `ProductionConfigGuard` den Modus ab.
+ausgeliefert. Ist das Theme schon beim Start fehlerhaft, startet Nexura auch hier nicht; geht es
+erst im laufenden Betrieb kaputt, antworten Seiten mit einem schlichten Fehler 500 (die Ursache
+steht im Log), bis es repariert ist. In Produktion lehnt `ProductionConfigGuard` den Modus ab.
 
 Für die Arbeit an einem eigenen Theme genügt es, im Quarkus-Dev-Modus
 (`mvn quarkus:dev -pl app -am`) `-Dnexura.themes.dir=<verzeichnis> -Dnexura.themes.dev-mode=true`
