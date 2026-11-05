@@ -26,6 +26,8 @@ import de.mwmrs.nexura.core.media.UnusableFileException;
 import de.mwmrs.nexura.core.media.UnusableFileException.Reason;
 import de.mwmrs.nexura.core.media.UploadThrottle;
 import de.mwmrs.nexura.core.user.AppUser;
+import de.mwmrs.nexura.core.plugin.PluginEvents;
+import de.mwmrs.nexura.plugin.event.MediaUploaded;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
@@ -77,11 +79,13 @@ public class MediaManager {
     private final NexuraConfig.Media config;
     private final Clock clock;
     private final Event<SiteChanged> siteChanged;
+    private final PluginEvents pluginEvents;
 
     MediaManager(EntityManager entityManager, ImageProcessor images, MediaStorage storage, MediaImages urls,
             ContentEditor contents, UploadThrottle throttle, SecurityEvents events, IpHasher ipHasher,
-            NexuraConfig config, Clock clock, Event<SiteChanged> siteChanged) {
+            NexuraConfig config, Clock clock, Event<SiteChanged> siteChanged, PluginEvents pluginEvents) {
         this.siteChanged = siteChanged;
+        this.pluginEvents = pluginEvents;
         this.entityManager = entityManager;
         this.images = images;
         this.storage = storage;
@@ -234,6 +238,7 @@ public class MediaManager {
                 entityManager.persist(media);
                 entityManager.flush();
                 entityManager.refresh(media);
+                pluginEvents.fire(new MediaUploaded(media.id, media.publicId, media.format.mimeType()));
                 return new UploadResult(detail(viewer, media), true);
             });
         } catch (RuntimeException e) {

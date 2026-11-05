@@ -732,6 +732,51 @@ components:
           type: boolean
         manageAccess:
           type: boolean
+    PluginDetail:
+      type: object
+      required:
+      - id
+      - name
+      - pluginVersion
+      - enabled
+      - settings
+      - settingsSchema
+      - version
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        pluginVersion:
+          type: string
+        description:
+          type: string
+        enabled:
+          type: boolean
+        settings:
+          type: object
+          additionalProperties: {}
+        settingsSchema:
+          $ref: "#/components/schemas/JsonObject"
+        version:
+          type: integer
+          format: int64
+    PluginInput:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        settings:
+          $ref: "#/components/schemas/JsonObject"
+    PluginList:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PluginDetail"
     PreviewLink:
       type: object
       required:
@@ -2026,6 +2071,86 @@ paths:
       - SecurityScheme:
         - admin
         - editor
+  /api/v1/plugins:
+    get:
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PluginList"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      summary: List
+      tags:
+      - Plugin Api
+      security:
+      - SecurityScheme:
+        - admin
+  /api/v1/plugins/{id}:
+    put:
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PluginInput"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PluginDetail"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+        "400":
+          description: Bad Request
+      summary: Update
+      tags:
+      - Plugin Api
+      security:
+      - SecurityScheme:
+        - admin
+    get:
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PluginDetail"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      summary: Get
+      tags:
+      - Plugin Api
+      security:
+      - SecurityScheme:
+        - admin
   /api/v1/principals:
     get:
       parameters:

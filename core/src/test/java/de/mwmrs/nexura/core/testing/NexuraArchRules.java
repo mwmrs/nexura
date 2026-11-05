@@ -22,6 +22,7 @@ public final class NexuraArchRules {
     private static final String TEMPLATE_DATA = "io.quarkus.qute.TemplateData";
     private static final String ENTITY = "jakarta.persistence.Entity";
     private static final String WIDGET_TYPE = "de.mwmrs.nexura.core.widget.WidgetType";
+    private static final String PLUGIN_WIDGET_TYPE = "de.mwmrs.nexura.plugin.widget.WidgetType";
     private static final List<String> ACCESS_ANNOTATIONS = List.of(
             "jakarta.annotation.security.RolesAllowed",
             "jakarta.annotation.security.PermitAll",
@@ -61,10 +62,29 @@ public final class NexuraArchRules {
                     "de.mwmrs.nexura.importer..")
             .allowEmptyShould(true);
 
+    /** Plugins use only the plugin API, never core, app or importer (SPEC §12). */
+    public static final ArchRule PLUGINS_USE_ONLY_PLUGIN_API = noClasses()
+            .that()
+            .resideInAPackage("de.mwmrs.nexura.plugins..")
+            .should()
+            .dependOnClassesThat()
+            .resideInAnyPackage("de.mwmrs.nexura.core..", "de.mwmrs.nexura.app..",
+                    "de.mwmrs.nexura.importer..")
+            .allowEmptyShould(true);
+
+    /** Plugins do not depend on each other; each can be disabled on its own (SPEC §12). */
+    public static final ArchRule PLUGINS_ARE_ISOLATED = slices()
+            .matching("de.mwmrs.nexura.plugins.(*)..")
+            .should()
+            .notDependOnEachOther()
+            .allowEmptyShould(true);
+
     /** Widget types load content only through permission-checking services (SPEC §10.6, §18). */
     public static final ArchRule WIDGETS_DO_NOT_USE_REPOSITORIES = noClasses()
             .that()
             .implement(WIDGET_TYPE)
+            .or()
+            .implement(PLUGIN_WIDGET_TYPE)
             .should()
             .dependOnClassesThat()
             .haveSimpleNameEndingWith("Repository")
@@ -98,6 +118,8 @@ public final class NexuraArchRules {
             RESOURCES_DO_NOT_USE_REPOSITORIES,
             CORE_INTERNALS_STAY_IN_CORE,
             PLUGIN_API_IS_SELF_CONTAINED,
+            PLUGINS_USE_ONLY_PLUGIN_API,
+            PLUGINS_ARE_ISOLATED,
             RAW_HTML_ONLY_FROM_RENDERER,
             WIDGETS_DO_NOT_USE_REPOSITORIES,
             TEMPLATE_DATA_HAS_NO_ENTITIES,

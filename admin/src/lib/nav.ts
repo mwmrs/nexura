@@ -23,6 +23,7 @@ export const NAV: NavItem[] = [
   { label: 'nav.redirects', path: '/redirects', roles: ['admin', 'editor'] },
   { label: 'nav.users', path: '/users', roles: ['admin'] },
   { label: 'nav.groups', path: '/groups', roles: ['admin'] },
+  { label: 'nav.plugins', path: '/plugins', roles: ['admin'] },
 ];
 
 /** Whether the entry belongs to the current route, including its detail pages. */

@@ -14,6 +14,15 @@
     <name>Nexura :: Plugin API</name>
     <description>Public, stable interfaces for build-time plugins</description>
 
+    <dependencies>
+        <!-- Only for the qualifier @ForPlugin; the application provides CDI at runtime. -->
+        <dependency>
+            <groupId>jakarta.enterprise</groupId>
+            <artifactId>jakarta.enterprise.cdi-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+    </dependencies>
+
     <build>
         <plugins>
             <plugin>

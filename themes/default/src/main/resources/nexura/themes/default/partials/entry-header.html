@@ -7,6 +7,8 @@
   <p class="entry-meta">
     <time datetime="{content.publishedIso}">{content.publishedLabel}</time>
     {#if content.author} · <a href="{content.author.url}">{content.author.name}</a>{/if}
+    {! content.readingTime comes from the plugin reading-time and is null while it is disabled. !}
+    {#if content.readingTime??} · <span class="entry-reading-time">{content.readingTime} Min. Lesezeit</span>{/if}
   </p>
   {/if}
   {#if content.featuredImage}

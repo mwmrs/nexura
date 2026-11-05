@@ -12,6 +12,7 @@ import de.mwmrs.nexura.core.content.SearchHit;
 import de.mwmrs.nexura.core.content.SearchPage;
 import de.mwmrs.nexura.core.link.Permalinks;
 import de.mwmrs.nexura.core.menu.MenuService;
+import de.mwmrs.nexura.core.plugin.PluginContent;
 import de.mwmrs.nexura.core.setting.SettingsService;
 import de.mwmrs.nexura.core.setting.SiteSettings;
 import de.mwmrs.nexura.core.term.Taxonomy;
@@ -31,6 +32,8 @@ import de.mwmrs.nexura.core.view.SearchView;
 import de.mwmrs.nexura.core.view.ThemeView;
 import de.mwmrs.nexura.core.view.ViewMapper;
 import de.mwmrs.nexura.core.widget.WidgetContext;
+import de.mwmrs.nexura.plugin.ContentRef;
+import de.mwmrs.nexura.plugin.PageContext;
 import io.quarkus.qute.Engine;
 import io.quarkus.qute.TemplateInstance;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -42,6 +45,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
@@ -54,6 +58,11 @@ public class SiteService {
 
     private static final Pattern SEGMENT = Pattern.compile("^[a-z0-9]+(-[a-z0-9]+)*$");
 
+    /** Top-level template keys of the application; plugins must not declare them (SPEC §10.5, §12). */
+    public static final Set<String> PAGE_KEYS = Set.of("site", "theme", "viewer", "request", "menus", "content",
+            "posts", "term", "author", "previous", "next", "front", "auth", "search", "layout", "preview", "seo",
+            "regions", "template", "block", "widget", "hit");
+
     private final ContentService contentService;
     private final ContentSearch contentSearch;
     private final TermService termService;
@@ -63,10 +72,12 @@ public class SiteService {
     private final ThemeRegistry themes;
     private final ViewMapper viewMapper;
     private final Engine engine;
+    private final PluginContent plugins;
 
     SiteService(ContentService contentService, ContentSearch contentSearch, TermService termService, UserService userService,
             MenuService menuService, SettingsService settingsService, ThemeRegistry themes, ViewMapper viewMapper,
-            Engine engine) {
+            Engine engine, PluginContent plugins) {
+        this.plugins = plugins;
         this.contentService = contentService;
         this.contentSearch = contentSearch;
         this.termService = termService;
@@ -235,6 +246,7 @@ public class SiteService {
 
     private SiteResult single(Request request, Content content, boolean preview) {
         ContentView view = viewMapper.content(content, request.site, preview);
+        request.content = content;
         request.data().put("content", view);
         request.data().put("seo", view.seo());
         request.data().put("layout", view.layout() == null ? "" : view.layout());
@@ -273,6 +285,10 @@ public class SiteService {
     private SiteResult render(Request request, List<String> chain, int status, boolean publicContent) {
         String name = TemplateResolver.first(chain, request.theme::hasTemplate);
         request.data().put("template", name);
+        Content content = request.content;
+        PageContext page = new PageContext(request.path, name, ViewMapper.pluginViewer(request.viewer),
+                content == null ? null : new ContentRef(content.id, content.type.code(), null));
+        request.data().putAll(plugins.pageData(page, content == null ? null : content.meta));
         TemplateInstance instance = engine.getTemplate("templates/" + name).instance();
         request.data().forEach(instance::data);
         String html = instance.render();
@@ -308,6 +324,26 @@ public class SiteService {
         return new Request(viewer, path, site, theme, data);
     }
 
-    private record Request(Viewer viewer, String path, SiteSettings site, Theme theme, Map<String, Object> data) {
+    private static final class Request {
+
+        final Viewer viewer;
+        final String path;
+        final SiteSettings site;
+        final Theme theme;
+        private final Map<String, Object> data;
+        /** The post or page of a single view, for plugins' template data. */
+        Content content;
+
+        Request(Viewer viewer, String path, SiteSettings site, Theme theme, Map<String, Object> data) {
+            this.viewer = viewer;
+            this.path = path;
+            this.site = site;
+            this.theme = theme;
+            this.data = data;
+        }
+
+        Map<String, Object> data() {
+            return data;
+        }
     }
 }

@@ -4,6 +4,7 @@ import de.mwmrs.nexura.core.access.Viewer;
 import de.mwmrs.nexura.core.auth.OneTimeTokens;
 import de.mwmrs.nexura.core.content.AccessControl;
 import de.mwmrs.nexura.core.content.Content;
+import de.mwmrs.nexura.core.plugin.PluginContent;
 import de.mwmrs.nexura.core.site.SiteResult;
 import de.mwmrs.nexura.core.site.SiteService;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -25,9 +26,11 @@ public class ContentPreviews {
     private final EntityManager entityManager;
     private final SiteService site;
     private final Clock clock;
+    private final PluginContent plugins;
 
     ContentPreviews(OneTimeTokens tokens, AccessControl accessControl, EntityManager entityManager, SiteService site,
-            Clock clock) {
+            Clock clock, PluginContent plugins) {
+        this.plugins = plugins;
         this.tokens = tokens;
         this.accessControl = accessControl;
         this.entityManager = entityManager;
@@ -55,6 +58,8 @@ public class ContentPreviews {
             preview.excerpt = autosave.excerpt;
             preview.body = autosave.body;
         }
+        // Plugin data (e.g. the reading time) as it would be after saving; a copy, the stored meta stays.
+        preview.meta = plugins.analyze(content.meta, ContentEditor.snapshot(preview));
         if (preview.publishedAt == null) {
             // Unpublished: the permalink and date it would get if it were published now.
             preview.publishedAt = OffsetDateTime.now(clock);

@@ -23,15 +23,15 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 | V5 File Handling | L2 | ✅ | M4 (Upload-Prüfung und Neukodierung, Auslieferung, Mediathek) |
 | V6 Authentication | L3 | 🟡 | M2 ✅ (Passwort, TOTP, Recovery-Codes, Reset, Einladung), M7 (importierte Hashes), später Passkeys |
 | V7 Session Management | L3 | ✅ | M2 |
-| V8 Authorization | L3 | 🟡 | M0 (Deny by default), M1 (Lesen ✅), M2 (angemeldete Benutzer ✅), M3 (Schreiben, Löschen ✅; Benutzer, Gruppen, Taxonomien ✅), M5 (Menüs, Weiterleitungen ✅, Suche ✅) |
+| V8 Authorization | L3 | 🟡 | M0 (Deny by default), M1 (Lesen ✅), M2 (angemeldete Benutzer ✅), M3 (Schreiben, Löschen ✅; Benutzer, Gruppen, Taxonomien ✅), M5 (Menüs, Weiterleitungen ✅, Suche ✅), M6 (Plugin-Verwaltung und -Endpunkte ✅) |
 | V9 Self-contained Tokens | – | ➖ | keine JWTs; Tokens sind zufällig und serverseitig gehasht |
 | V10 OAuth and OIDC | – | ➖ | nicht Teil von v1 |
 | V11 Cryptography | L2 | ✅ | M2 (Argon2id, AES-GCM für TOTP-Secrets, HMAC, keine eigene Kryptografie) |
 | V12 Secure Communication | L2 | 🟡 | M0 (HSTS), TLS am Reverse Proxy |
 | V13 Configuration | L2 | 🟡 | M0, M8 |
 | V14 Data Protection | L2 | 🟡 | M0, M2 (IP-Hashes ✅), M5, M6 (Kommentar-Plugin) |
-| V15 Secure Coding and Architecture | L2 | 🟡 | M0 |
-| V16 Security Logging and Error Handling | L2 | 🟡 | M0, M2 (Auditlog für Authentifizierung ✅), M3 (Rechteänderungen an Inhalten ✅, Benutzer- und Gruppenänderungen ✅, E-Mail-Änderung ✅; Einstellungsänderungen), M4 (abgewiesene Uploads, gelöschte Medien ✅) |
+| V15 Secure Coding and Architecture | L2 | 🟡 | M0, M6 (Plugin-Grenzen ✅) |
+| V16 Security Logging and Error Handling | L2 | 🟡 | M0, M2 (Auditlog für Authentifizierung ✅), M3 (Rechteänderungen an Inhalten ✅, Benutzer- und Gruppenänderungen ✅, E-Mail-Änderung ✅; Einstellungsänderungen), M4 (abgewiesene Uploads, gelöschte Medien ✅), M6 (Plugin-Änderungen ✅) |
 | V17 WebRTC | – | ➖ | nicht verwendet |
 
 ## Umgesetzte Maßnahmen (M0)
@@ -344,6 +344,30 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 | Render-Cache nur für nicht angemeldete Besucher und nur für Seiten, die `SiteService` als teilbar markiert (ausschließlich öffentliche Inhalte, Status 200); Angemeldete lesen und füllen ihn nie. Suche, Vorschau, Konto-Seiten, Weiterleitungen, 404 und Fehlerseiten werden nie gespeichert, der Schlüsselraum ist damit auf existierende öffentliche Adressen begrenzt; dazu Obergrenzen für Anzahl und Speicher. Jede Änderung leert ihn nach dem Commit; eine Seite, deren Rendern eine Änderung überschneidet, wird verworfen (Generationszähler), damit keine zurückgezogenen Inhalte stehen bleiben (M5.4) | [RenderCache](../core/src/main/java/de/mwmrs/nexura/core/cache/RenderCache.java), [SiteResource](../app/src/main/java/de/mwmrs/nexura/app/site/SiteResource.java), `SiteChanged` in den schreibenden Services | `RenderCacheTest`, `RenderCacheSiteTest` (Treffer, Angemeldete, 404, Suche, Leeren durch Inhalte, Scheduler, Terme, Menüs, Theme, Dateien; Medien und Benutzer nur per Review) |
 | Suche findet nur live Beiträge und Seiten, die der Betrachter lesen darf: `AccessControl.readable` steht in der Abfrage, Zählung und Seiten stimmen deshalb; Ausschnitte werden erst für die Treffer der Seite berechnet. Suchseiten senden `X-Robots-Tag: noindex` (unabhängig vom Theme), für Angemeldete `private, no-store` (M5.2) | `ContentSearch`, `SiteResource.search` | `AccessControlMatrixTest.searchMatchesCanRead`, `SearchTest.membersContentIsFoundOnlyBySignedInViewers`, `signedInMemberFindsMembersContentWithoutPublicCaching` |
 
+## Umgesetzte Maßnahmen (M6)
+
+### V8 Authorization
+
+| Maßnahme | Umsetzung | Test |
+|---|---|---|
+| Plugins verwalten nur Admins (`@RolesAllowed` und Prüfung im Service); Aktivieren und Deaktivieren verlangen eine frische Re-Authentifizierung, Einstellungen werden gegen das Schema des Plugins geprüft (422 mit Feldnamen) (M6.1) | [PluginApi](../app/src/main/java/de/mwmrs/nexura/app/api/PluginApi.java), [PluginManager](../core/src/main/java/de/mwmrs/nexura/core/admin/PluginManager.java) | `PluginApiTest.onlyAdminsManagePlugins`, `disablingNeedsAFreshConfirmationAndClosesTheEndpoints`, `settingsAreValidatedAndAudited` |
+| Endpunkte von Plugins brauchen wie alle eine Berechtigungsannotation (ArchUnit) und eine Anmeldung (`/api/v1/*`). Sie antworten 404, solange das Plugin deaktiviert ist oder ihr Pfad nicht unter `/api/v1/plugins/<eigene id>/` liegt; das Plugin wird über die Klasse der Ressource bestimmt, nicht über den Pfad (M6.1) | [PluginGateFilter](../app/src/main/java/de/mwmrs/nexura/app/plugin/PluginGateFilter.java), `NexuraArchRules`, `PluginConformance` | `PluginApiTest.disablingNeedsAFreshConfirmationAndClosesTheEndpoints`, `ArchitectureTest` je Plugin |
+
+### V15 Secure Coding and Architecture
+
+| Maßnahme | Umsetzung | Test |
+|---|---|---|
+| Plugins hängen nur von `plugin-api` ab, nicht von `core`, `app`, `importer` oder voneinander; `RawString` dürfen sie nicht erzeugen, Template-Daten werden escaped. Ereignisse tragen nur IDs und Codes, Inhalte erhalten sie nur über die Schnittstellen (M6.1) | `NexuraArchRules` (`PLUGINS_USE_ONLY_PLUGIN_API`, `PLUGINS_ARE_ISOLATED`, `RAW_HTML_ONLY_FROM_RENDERER`) | `ArchitectureTest` in `app` und je Plugin |
+| Deskriptoren, Erweiterungen und Beobachter werden beim Start geprüft: ungültige IDs und Felder, Beans außerhalb eines Plugin-Pakets, nicht deklarierte oder eingebaute Schlüssel, Widgets mit fremder ID, Beobachter ohne `@ForPlugin` oder vor dem Commit verhindern den Start. Fehler eines Plugins zur Laufzeit werden protokolliert und brechen weder Speichern noch Seiten (M6.1) | [PluginDescriptor](../core/src/main/java/de/mwmrs/nexura/core/plugin/PluginDescriptor.java), [PluginExtensions](../core/src/main/java/de/mwmrs/nexura/core/plugin/PluginExtensions.java), [PluginContent](../core/src/main/java/de/mwmrs/nexura/core/plugin/PluginContent.java), [PluginEvents](../core/src/main/java/de/mwmrs/nexura/core/plugin/PluginEvents.java) | `PluginDescriptorTest`, `PluginExtensionsTest`, `PluginsTest.failingPluginsDoNotBreakTheSave` |
+| Render-Filter erhalten eine Kopie des Dokuments; ihr Ergebnis durchläuft die Allowlist des Renderers wie gespeicherte Inhalte (unbekannte Blöcke wie `script` entfallen) (M6.1) | `PluginContent.filter`, `BlockRenderer` | `PluginsTest.renderFilterChangesTheOutputOnly` |
+| Migrationen von Plugins laufen mit der Migrationsrolle in einer eigenen Historie; die App-Rolle hat auf diese Historie keinen Zugriff (die Default-Privilegien würden ihr DML geben, es wird entzogen). Tabellennamen tragen das Präfix des Plugins (Konformitätstest) (M6.1) | [PluginMigrations](../core/src/main/java/de/mwmrs/nexura/core/plugin/PluginMigrations.java), `PluginConformance` | `DatabaseRolesTest.applicationRoleCannotTouchMigrationHistory`, `PluginsTest.migrationsRunWithTheirOwnHistory` |
+
+### V16 Security Logging and Error Handling
+
+| Maßnahme | Umsetzung | Test |
+|---|---|---|
+| Auditlog: Aktivieren, Deaktivieren und geänderte Einstellungen eines Plugins (`plugin_enabled`, `plugin_disabled`, `plugin_settings_changed` mit den Namen der geänderten Einstellungen, ohne Werte) (M6.1) | `PluginManager`, `SecurityEvents` | `PluginApiTest.settingsAreValidatedAndAudited`, `disablingNeedsAFreshConfirmationAndClosesTheEndpoints` |
+
 ## DAST (OWASP ZAP Baseline)
 
 Lauf gegen den Compose-Stack im CI-Job `stack`. Die Jobs `stack`, `image` und `sonar` laufen nur auf `main` und bei manuellem Start, nicht für Pull Requests. Stand M0: **0 FAIL, 2 WARN** (lokal geprüft am 2026-10-26).
@@ -430,3 +454,13 @@ In M0 brechen nur FAIL-Regeln den Build (`-I`); ab M8 sollen auch Befunde der St
 - **Sitemap ohne Index:** Die Sitemap ist eine einzige Datei und endet nach 50.000 Adressen (mit Warnung im Log). Ein Sitemap-Index folgt, wenn eine Website so groß wird (M5.3).
 - **`security.txt` nicht signiert:** RFC 9116 empfiehlt eine OpenPGP-Signatur; die Datei wird täglich neu datiert und ist deshalb unsigniert. `/security.txt` am alten Ort gibt es nicht (M5.3).
 - **Weiterleitungen mit Nicht-ASCII-Pfaden:** Quellen müssen Umlaute als `%XX` enthalten; das Admin kodiert sie nicht selbst. Der Importer (M7) bringt alte WordPress-Adressen ohnehin kodiert mit.
+
+## Offene Punkte aus M6
+
+- **Plugins teilen die Datenbankrolle:** Ein Plugin könnte mit eigenem SQL Inhalte an `AccessControl` vorbei lesen. Plugins sind vertrauenswürdiger, zur Build-Zeit eingebundener Code (SPEC §12); das prüft nur das Review jedes Plugins (M6.1).
+- **Template-Daten im Render-Cache:** Was ein `TemplateDataContributor` für Gäste liefert, wird mit der Seite gecacht. Er darf deshalb nur von der Seite abhängen, nicht von Zeit oder Anfrage (dokumentiert in der Schnittstelle, nicht geprüft) (M6.1).
+- **Nachberechnung im Hintergrund:** Bis sie nach dem Aktivieren eines Plugins durchgelaufen ist, fehlen dessen Werte bei älteren Inhalten (z. B. die Lesezeit). Sie läuft in einer Instanz und beginnt nach einem Neustart von vorn für alles, was noch fehlt (M6.1).
+- **Zustand im Speicher:** Zustand und Einstellungen der Plugins hält jede Instanz selbst und lädt sie nach eigenen Änderungen neu; mehrere Instanzen sehen Änderungen der anderen erst nach einem Neustart (wie der Render-Cache) (M6.1).
+- **Kein berechtigungsprüfender Inhalts-Service in `plugin-api`:** SPEC §12 und §9 verlangen, dass Plugins Inhalte nur über Services laden, die die Rechte des Betrachters anwenden (Kommentare prüfen damit das Leserecht). `reading-time` braucht keinen; die Schnittstelle folgt mit M6.3 (M6.1).
+- **Abschalten wirkt nur an den Erweiterungsstellen:** Deaktiviert ruhen Ereignisse, Analysen, Filter, Template-Daten, Widgets, Partials und Endpunkte unter `/api/v1/plugins/<id>/`. Eigene `@Scheduled`-Methoden, Vert.x-Routen, Request-Filter oder Beobachter anderer Ereignisse (`SiteChanged`, `StartupEvent`) eines Plugins liefen weiter; Plugins dürfen sie nicht verwenden oder müssen selbst `PluginSettings`/den Zustand prüfen. Das sichert das Review (M6.1).
+- **Anonyme Plugin-Endpunkte:** Unter `/api/v1/*` braucht jeder Endpunkt eine Anmeldung. Kommentare von Gästen (M6.3) brauchen einen eigenen Weg (M6.1).

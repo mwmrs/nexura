@@ -1,0 +1,18 @@
+{
+  "id": "fixture",
+  "name": "Test-Plugin",
+  "version": "0.0.1",
+  "description": "Nur für Tests: nutzt jede Erweiterungsstelle einmal.",
+  "enabledByDefault": true,
+  "settings": {
+    "type": "object",
+    "properties": {
+      "message": { "type": "string", "title": "Nachricht", "default": "Hallo", "maxLength": 40 },
+      "loud": { "type": "boolean", "title": "Laut", "default": false }
+    },
+    "additionalProperties": false
+  },
+  "migrations": ["V1__notes.sql", "V2__note_text.sql"],
+  "contentKeys": ["fixtureChars"],
+  "templateKeys": ["fixtureBanner"]
+}

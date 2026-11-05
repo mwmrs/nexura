@@ -14,6 +14,7 @@ export const de = {
   'nav.groups': 'Gruppen',
   'nav.menus': 'Menüs',
   'nav.redirects': 'Weiterleitungen',
+  'nav.plugins': 'Plugins',
   'nav.website': 'Zur Website',
   'session.logout': 'Abmelden',
   'session.logoutFailed':
@@ -440,6 +441,18 @@ export const de = {
   'redirect.hits': 'Aufrufe',
   'redirect.gone': '(entfernt)',
   'redirect.deleteConfirm': 'Die Weiterleitung von {source} löschen?',
+  'plugin.title': 'Plugins',
+  'plugin.intro':
+    'Plugins sind fest eingebaut. Deaktivierte Plugins zeigen nichts an und reagieren auf nichts; ihre Daten bleiben erhalten. Zum Aktivieren und Deaktivieren müssen Sie sich erneut bestätigen.',
+  'plugin.active': 'Aktiv',
+  'plugin.inactive': 'Inaktiv',
+  'plugin.enable': 'Aktivieren',
+  'plugin.disable': 'Deaktivieren',
+  'plugin.enabledDone': '„{name}“ ist aktiviert.',
+  'plugin.disabledDone': '„{name}“ ist deaktiviert.',
+  'plugin.settings': 'Einstellungen',
+  'plugin.saveSettings': 'Einstellungen speichern',
+  'plugin.none': 'Es sind keine Plugins installiert.',
 } as const;
 
 export type MessageKey = keyof typeof de;
