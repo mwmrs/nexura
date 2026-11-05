@@ -35,6 +35,9 @@ public interface NexuraConfig {
     /** Database location. Credentials come from secrets ({@code db_app_password}, {@code db_migrator_password}). */
     Db db();
 
+    /** {@code /.well-known/security.txt} (RFC 9116); without a contact the file does not exist. */
+    SecurityTxt securityTxt();
+
     /** Reverse proxies whose forwarded headers are trusted (addresses or CIDR, comma separated). */
     @WithDefault("127.0.0.1")
     String trustedProxies();
@@ -256,6 +259,22 @@ public interface NexuraConfig {
         /** Lifetime in shared caches (proxy, CDN) in seconds. */
         @WithDefault("300")
         int sharedMaxAge();
+    }
+
+    interface SecurityTxt {
+
+        /** {@code mailto:} or {@code https:} URIs, in order of preference. */
+        Optional<List<String>> contact();
+
+        /** {@code https:} URL of the vulnerability disclosure policy. */
+        Optional<String> policy();
+
+        @WithDefault("de, en")
+        String preferredLanguages();
+
+        /** {@code Expires} lies this many days ahead (RFC 9116 recommends less than a year). */
+        @WithDefault("180")
+        int expiresDays();
     }
 
     interface Themes {

@@ -48,6 +48,14 @@ public class Permalinks {
         return (term.taxonomy == Taxonomy.CATEGORY ? "/category/" : "/tag/") + term.slug;
     }
 
+    /** RSS feed of all public posts. */
+    public static final String FEED = "/feed";
+
+    /** RSS feed of a category; tags have none. */
+    public static String feed(Term category) {
+        return term(category) + FEED;
+    }
+
     public static String author(AppUser author) {
         return "/author/" + author.slug;
     }

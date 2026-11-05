@@ -1,6 +1,7 @@
 package de.mwmrs.nexura.app.api;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -121,6 +122,26 @@ class ContentMediaTest {
         assertTrue(html.contains("fetchpriority=\"high\""), html);
         assertTrue(html.contains("srcset=\"/media/" + image + "/original.png 64w\""), html);
         assertTrue(html.contains("alt=\"Ein Bild\""), html);
+    }
+
+    /** SPEC §8.3: a public featured image becomes the link preview, a protected one never does. */
+    @Test
+    void onlyPublicFeaturedImagesBecomeTheLinkPreview() {
+        UUID shared = upload("author", "public");
+        assertEquals(201, as("author").api("POST", CONTENTS, Map.of("type", "page", "title", P + "Vorschaubild",
+                "slug", P + "vorschaubild", "status", "published", "featuredMediaId", shared), null).statusCode());
+        String html = new Browser().get("/" + P + "vorschaubild").asString();
+        assertTrue(html.contains("<meta property=\"og:image\" content=\"https://nexura.test/media/" + shared
+                + "/original.png\">"), html);
+        assertTrue(html.contains("<meta property=\"og:image:width\" content=\"64\">"), html);
+        assertTrue(html.contains("<meta name=\"twitter:card\" content=\"summary_large_image\">"), html);
+
+        UUID hidden = upload("author", "protected");
+        assertEquals(201, as("author").api("POST", CONTENTS, Map.of("type", "page", "title", P + "Geschützt",
+                "slug", P + "geschuetzt", "status", "published", "featuredMediaId", hidden), null).statusCode());
+        html = new Browser().get("/" + P + "geschuetzt").asString();
+        assertFalse(html.contains("og:image"), html);
+        assertTrue(html.contains("<meta name=\"twitter:card\" content=\"summary\">"), html);
     }
 
     @Test

@@ -24,6 +24,7 @@ import de.mwmrs.nexura.core.editing.ContentEditor;
 import de.mwmrs.nexura.core.editing.ContentList;
 import de.mwmrs.nexura.core.editing.ContentQuery;
 import de.mwmrs.nexura.core.editing.ContentSummary;
+import de.mwmrs.nexura.core.site.SiteDocuments;
 import de.mwmrs.nexura.core.term.Taxonomy;
 import de.mwmrs.nexura.core.term.TermCount;
 import de.mwmrs.nexura.core.term.TermService;
@@ -51,7 +52,8 @@ import org.junit.jupiter.api.function.Executable;
  * group ACL, every ACL level (also for members, who are capped at reading) × page inheritance. Each
  * cell is checked against an independent oracle, for single reads ({@code canRead}, lookup) as well
  * as for lists, counts and pagination; writing, deleting and managing access likewise, including
- * contributors, whose rights end with publication, and the admin content list.
+ * contributors, whose rights end with publication, and the admin content list. Feeds and sitemap
+ * contain exactly the public live items, whoever asks.
  */
 @QuarkusTest
 @WithTestResource(PostgresTestResource.class)
@@ -79,6 +81,9 @@ class AccessControlMatrixTest {
 
     @Inject
     ContentEditor editor;
+
+    @Inject
+    SiteDocuments documents;
 
     /** Expected rights, independent of the implementation. */
     record Item(long id, ContentType type, String slug, Visibility visibility, ContentStatus status, long authorId,
@@ -434,6 +439,28 @@ class AccessControlMatrixTest {
         List<String> listed = contentService.listPosts(admin, ContentFilter.term(term), 1, 100).items().stream()
                 .map(c -> c.slug).toList();
         assertEquals(List.of(), listed.stream().filter(s -> s.equals(P + "draft") || s.equals(P + "future")).toList());
+    }
+
+    /** SPEC §6.2: feeds and sitemap contain only public content; they are built for no viewer at all. */
+    @Test
+    void feedAndSitemapContainExactlyPublicLiveContent() {
+        String sitemap = documents.sitemap().body();
+        String feed = documents.categoryFeed(P + "term").orElseThrow().body();
+        List<Executable> checks = new ArrayList<>();
+        for (Item item : allItems()) {
+            boolean expected = live(item) && item.effective().visibility() == Visibility.PUBLIC;
+            String loc = "/" + item.slug() + "</loc>";
+            checks.add(() -> assertEquals(expected, sitemap.contains(loc), "sitemap: " + item.slug()));
+            if (item.type() == ContentType.POST) {
+                String link = "/" + item.slug() + "</link>";
+                checks.add(() -> assertEquals(expected, feed.contains(link), "feed: " + item.slug()));
+            }
+        }
+        for (String notLive : List.of(P + "draft", P + "future")) {
+            checks.add(() -> assertEquals(false, sitemap.contains("/" + notLive + "</loc>"), "sitemap: " + notLive));
+            checks.add(() -> assertEquals(false, feed.contains("/" + notLive + "</link>"), "feed: " + notLive));
+        }
+        assertAll(checks);
     }
 
     @Test
