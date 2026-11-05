@@ -1,0 +1,18 @@
+{!
+  A post teaser in lists. Parameters:
+    post     PostSummaryView
+    sizes    the sizes attribute for its image
+    excerpt  true: show the excerpt (if the theme setting allows it)
+  The image link is hidden from assistive technology: the title link leads to the same place.
+!}
+<article class="card{#if post.featuredImage} has-image{#else} no-image{/if}">
+  {#if post.featuredImage}
+  <a class="card-media" href="{post.url}" tabindex="-1" aria-hidden="true">{#include partials/image image=post.featuredImage sizes=sizes eager=false /}</a>
+  {/if}
+  <div class="card-body">
+    {#include partials/categories terms=post.categories /}
+    <h3 class="card-title"><a href="{post.url}">{post.title}</a></h3>
+    {#if excerpt && theme.settings.showExcerpts && post.excerpt}<p class="card-excerpt">{post.excerpt}</p>{/if}
+    <p class="card-meta">{#if post.author}<span class="card-author">{post.author.name}</span>{/if}<time datetime="{post.publishedIso}">{post.publishedLabel}</time></p>
+  </div>
+</article>

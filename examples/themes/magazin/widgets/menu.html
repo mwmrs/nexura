@@ -1,0 +1,4 @@
+{! A menu. Without JavaScript: on small screens the primary menu scrolls sideways. !}
+<nav class="nx-widget nx-widget-menu nx-menu-{widget.settings.location}" id="{widget.id}" aria-label="{widget.settings.location == 'primary' ? 'Hauptmenü' : 'Menü'}">
+  {#include widgets/menu-items items=items listId=widget.id /}
+</nav>

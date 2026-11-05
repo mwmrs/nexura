@@ -1,0 +1,29 @@
+{#include partials/layout aside=true}
+{#title}{#if search.query}Suche nach „{search.query}“{#else}Suche{/if} – {site.title}{/title}
+{#main}
+<header class="archive-header">
+  {#include partials/breadcrumbs current='Suche' terms=null /}
+  <h1>{#if search.query}Suche nach „{search.query}“{#else}Suche{/if}</h1>
+  <form class="search-form" role="search" action="/search" method="get">
+    <label class="nx-sr-only" for="search-q">Suchbegriff</label>
+    <input id="search-q" type="search" name="q" value="{search.query}" maxlength="200" autocomplete="off">
+    <button type="submit">Suchen</button>
+  </form>
+  {#if search.query}<p class="search-count" role="status">{#if search.pagination.total == 1}1 Treffer{#else}{search.pagination.total} Treffer{/if}</p>{/if}
+</header>
+{#if search.hits}
+<ol class="search-hits">
+  {#for hit in search.hits}
+  <li class="search-hit">
+    <h2 class="card-title"><a href="{hit.url}">{hit.title}</a></h2>
+    <p class="card-meta">{#if hit.type == 'page'}Seite{#else}Beitrag · <time datetime="{hit.publishedIso}">{hit.publishedLabel}</time>{/if}</p>
+    {#if hit.snippet}<p class="card-excerpt">{#for part in hit.snippet}{#if part.match}<mark>{part.text}</mark>{#else}{part.text}{/if}{/for}</p>{/if}
+  </li>
+  {/for}
+</ol>
+{#include partials/pagination pagination=search.pagination previousLabel='Vorherige Treffer' nextLabel='Weitere Treffer' /}
+{#else if search.query}
+<p class="empty">Keine Treffer. Versuchen Sie andere oder weniger Suchbegriffe.</p>
+{/if}
+{/main}
+{/include}

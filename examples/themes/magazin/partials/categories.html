@@ -1,0 +1,6 @@
+{! Category labels of a post. Parameter: terms (list of TermView) !}
+{#if terms}
+<ul class="cat-labels" aria-label="Kategorien">
+  {#for term in terms}<li><a href="{term.url}">{term.name}</a></li>{/for}
+</ul>
+{/if}

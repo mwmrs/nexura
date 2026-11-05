@@ -1,0 +1,33 @@
+{! A post or page with its header. Parameter: footer (true: tags and post navigation) !}
+<article class="entry">
+  <header class="entry-header">
+    {#include partials/breadcrumbs current=content.title terms=content.categories /}
+    {#if content.type == 'post'}{#include partials/categories terms=content.categories /}{/if}
+    <h1 class="entry-title">{content.title}</h1>
+    {#if content.type == 'post'}
+    <p class="entry-meta">
+      {#if content.author}<span class="entry-author">Von <a href="{content.author.url}">{content.author.name}</a></span>{/if}
+      <time datetime="{content.publishedIso}">{content.publishedLabel}</time>
+      {#if content.readingTime??}<span>{content.readingTime} Min. Lesezeit</span>{/if}
+    </p>
+    {/if}
+  </header>
+  {#if content.featuredImage}
+  <figure class="entry-image">{#include partials/image image=content.featuredImage sizes='(min-width: 80rem) 58rem, (min-width: 64rem) 66vw, 100vw' eager=true /}</figure>
+  {/if}
+  <div class="entry-content nx-content">{content.body}</div>
+  {#if footer??}
+  {#if content.tags}
+  <div class="entry-tags">
+    <span class="entry-tags-label">Markiert:</span>
+    <ul>{#for term in content.tags}<li><a href="{term.url}" rel="tag">{term.name}</a></li>{/for}</ul>
+  </div>
+  {/if}
+  {#if previous || next}
+  <nav class="post-navigation" aria-label="Beiträge">
+    {#if previous}<a class="post-navigation-link is-previous" href="{previous.url}" rel="prev"><span class="post-navigation-label">Vorheriger Beitrag</span><span class="post-navigation-title">{previous.title}</span></a>{/if}
+    {#if next}<a class="post-navigation-link is-next" href="{next.url}" rel="next"><span class="post-navigation-label">Nächster Beitrag</span><span class="post-navigation-title">{next.title}</span></a>{/if}
+  </nav>
+  {/if}
+  {/if}
+</article>

@@ -1,0 +1,5 @@
+{!
+  A featured image. Parameters: image (ImageView), sizes, eager (true: the first large image of
+  the page, loaded right away)
+!}
+<img src="{image.src}" srcset="{image.srcset}" sizes="{sizes}" width="{image.width}" height="{image.height}" alt="{image.alt ?: ''}"{#if eager} fetchpriority="high"{#else} loading="lazy"{/if} decoding="async">

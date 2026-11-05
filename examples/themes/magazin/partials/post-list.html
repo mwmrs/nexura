@@ -1,0 +1,11 @@
+{! A paginated list of post summaries. Parameter: posts (PostsView) !}
+{#if posts.items}
+<ol class="archive-list">
+  {#for post in posts.items}
+  <li>{#include partials/card post=post sizes='(min-width: 40rem) 13rem, 100vw' excerpt=true /}</li>
+  {/for}
+</ol>
+{#include partials/pagination pagination=posts.pagination previousLabel='Neuere Beiträge' nextLabel='Ältere Beiträge' /}
+{#else}
+<p class="empty">Hier gibt es noch keine Beiträge.</p>
+{/if}

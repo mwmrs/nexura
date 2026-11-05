@@ -1,0 +1,14 @@
+{! The lead story: large image with the text over it. !}
+<section class="nx-widget nx-widget-featured-post" id="{widget.id}" aria-label="Aufmacher">
+  <article class="card card-lead{#if post.featuredImage} has-image{#else} no-image{/if}">
+    {#if post.featuredImage}
+    <a class="card-media" href="{post.url}" tabindex="-1" aria-hidden="true">{#include partials/image image=post.featuredImage sizes='(min-width: 64rem) 42rem, 100vw' eager=true /}</a>
+    {/if}
+    <div class="card-body">
+      {#include partials/categories terms=post.categories /}
+      <h2 class="card-title"><a href="{post.url}">{post.title}</a></h2>
+      {#if theme.settings.showExcerpts && post.excerpt}<p class="card-excerpt">{post.excerpt}</p>{/if}
+      <p class="card-meta">{#if post.author}<span class="card-author">{post.author.name}</span>{/if}<time datetime="{post.publishedIso}">{post.publishedLabel}</time></p>
+    </div>
+  </article>
+</section>

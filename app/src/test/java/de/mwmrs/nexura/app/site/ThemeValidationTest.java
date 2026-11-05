@@ -37,7 +37,7 @@ class ThemeValidationTest {
 
     @Test
     void installedThemeWithoutTailwindIsValid() {
-        assertEquals(List.of("default", "plain"), themes.names());
+        assertEquals(List.of("default", "magazin", "plain"), themes.names());
         Theme theme = themes.load("plain");
         assertTrue(theme.files().installed());
         assertEquals(Set.of("full-width"), theme.layoutsFor("post"));
@@ -46,6 +46,18 @@ class ThemeValidationTest {
                 theme.regions().keySet());
         assertEquals("green", theme.settings().get("accent"));
         assertEquals("css/plain.css", theme.stylesheet());
+    }
+
+    @Test
+    void magazinThemeIsValid() {
+        Theme theme = themes.load("magazin");
+        assertTrue(theme.files().installed());
+        assertEquals(Set.of("full-width"), theme.layoutsFor("post"));
+        assertEquals(Set.of("full-width"), theme.layoutsFor("page"));
+        assertEquals(Set.of("ticker", "header", "lead", "front-page", "front-page-members", "sidebar", "footer"),
+                theme.regions().keySet());
+        assertEquals("red", theme.settings().get("accent"));
+        assertEquals("css/magazin.css", theme.stylesheet());
     }
 
     @Test

@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-/** The newest posts the viewer may read, optionally from one category or tag. */
+/** The newest posts the viewer may read, optionally from one category or tag and skipping the newest few. */
 @ApplicationScoped
 public class RecentPostsWidget implements WidgetType {
 
@@ -19,6 +19,7 @@ public class RecentPostsWidget implements WidgetType {
             {'type':'object','additionalProperties':false,'properties':{
               'title':{'type':'string','maxLength':100,'default':'Neueste Beiträge','title':'Überschrift'},
               'count':{'type':'integer','minimum':1,'maximum':24,'default':5,'title':'Anzahl'},
+              'offset':{'type':'integer','minimum':0,'maximum':24,'default':0,'title':'Neueste überspringen'},
               'category':{'type':'string','maxLength':200,'title':'Kategorie (Slug)'},
               'tag':{'type':'string','maxLength':200,'title':'Schlagwort (Slug)'},
               'style':{'type':'string','enum':['list','cards','hero'],'default':'list','title':'Darstellung'}}}""");
@@ -54,8 +55,8 @@ public class RecentPostsWidget implements WidgetType {
         if (filter.isEmpty()) {
             return Optional.empty();
         }
-        List<Content> posts = contentService.listPosts(context.viewer(), filter.get(), 1,
-                (Integer) settings.get("count")).items();
+        List<Content> posts = contentService.recentPosts(context.viewer(), filter.get(),
+                (Integer) settings.get("offset"), (Integer) settings.get("count"));
         return posts.isEmpty() ? Optional.empty() : Optional.of(viewMapper.summaries(posts, context.site()));
     }
 }
