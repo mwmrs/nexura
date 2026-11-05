@@ -19,4 +19,10 @@ public class Menu extends PanacheEntityBase {
     public String name;
 
     public String location;
+
+    /**
+     * Optimistic locking for the admin. Raised by {@code MenuManager} itself (no {@code @Version}),
+     * because a change of the items alone does not touch this row.
+     */
+    public long version;
 }

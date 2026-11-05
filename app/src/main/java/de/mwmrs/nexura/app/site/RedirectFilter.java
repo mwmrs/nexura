@@ -1,13 +1,13 @@
 package de.mwmrs.nexura.app.site;
 
 import de.mwmrs.nexura.core.redirect.RedirectService;
+import de.mwmrs.nexura.core.site.ReservedPaths;
 import io.vertx.core.http.HttpHeaders;
 import io.vertx.core.http.HttpMethod;
 import io.vertx.ext.web.Router;
 import io.vertx.ext.web.RoutingContext;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Singleton;
-import java.util.List;
 
 /**
  * Runs before the site routes (SPEC §8.1): removes trailing slashes, so every page has exactly
@@ -16,8 +16,6 @@ import java.util.List;
  */
 @Singleton
 public class RedirectFilter {
-
-    private static final List<String> SKIPPED = List.of("/admin/", "/api/", "/q/", ThemeAssets.PREFIX, "/media/");
 
     private final RedirectService redirects;
 
@@ -32,7 +30,7 @@ public class RedirectFilter {
                 .order(-80)
                 .handler(rc -> {
                     String path = rc.normalizedPath();
-                    if (path.equals("/") || path.equals("/admin") || SKIPPED.stream().anyMatch(path::startsWith)) {
+                    if (path.equals("/") || ReservedPaths.UNREDIRECTED.contains(ReservedPaths.firstSegment(path))) {
                         rc.next();
                     } else if (path.endsWith("/")) {
                         // Leading slashes go too: "//host" would be a protocol-relative open redirect.

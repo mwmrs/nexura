@@ -8,7 +8,7 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 
-/** The active theme for the editor (SPEC §14 {@code themes}); choosing themes follows in M6. */
+/** The active theme for the editor and the menus (SPEC §14 {@code themes}); choosing themes follows in M6. */
 @Path("/api/v1/themes")
 @RolesAllowed({"admin", "editor", "author", "contributor"})
 @Produces(MediaType.APPLICATION_JSON)

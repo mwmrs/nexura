@@ -23,13 +23,15 @@ class ThemeApiTest {
     Accounts accounts;
 
     @Test
-    void staffSeesTheLayoutsOfTheActiveTheme() {
+    void staffSeesTheLayoutsAndMenuLocationsOfTheActiveTheme() {
         long contributor = accounts.create(P + "contributor", Role.CONTRIBUTOR, true);
         JsonPath theme = accounts.signedIn(P + "contributor", contributor).get("/api/v1/themes/active").jsonPath();
         assertEquals("default", theme.getString("name"));
         assertEquals(List.of("wide-hero", "no-sidebar"), theme.getList("postLayouts.name"));
         assertEquals(List.of("Großes Titelbild", "Ohne Seitenleiste"), theme.getList("postLayouts.label"));
         assertEquals(List.of("landing"), theme.getList("pageLayouts.name"));
+        assertEquals(List.of("primary", "footer"), theme.getList("menuLocations.name"));
+        assertEquals(List.of("Hauptmenü", "Fußzeile"), theme.getList("menuLocations.label"));
 
         long member = accounts.create(P + "member", Role.MEMBER, true);
         assertEquals(403, accounts.signedIn(P + "member", member).get("/api/v1/themes/active").statusCode());

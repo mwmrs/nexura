@@ -23,7 +23,7 @@ public class RedirectService {
     public Optional<Match> resolve(String path) {
         Optional<Redirect> redirect = entityManager
                 .createQuery("from Redirect r where r.sourcePath = :path", Redirect.class)
-                .setParameter("path", path)
+                .setParameter("path", RedirectPaths.normalize(path))
                 .getResultStream()
                 .findFirst();
         redirect.ifPresent(r -> entityManager

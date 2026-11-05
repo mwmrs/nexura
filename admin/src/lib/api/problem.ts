@@ -139,6 +139,32 @@ const RULES: [RegExp, (match: RegExpMatchArray) => string][] = [
   [/^must be an existing category$/, () => 'muss eine vorhandene Kategorie sein.'],
   [/^the page still has child pages$/, () => 'Die Seite hat noch Unterseiten.'],
   [/^refers to an unknown medium$/, () => 'verweist auf ein unbekanntes Medium.'],
+  [/^refers to unknown content$/, () => 'verweist auf einen unbekannten Inhalt.'],
+  [
+    /^refers to an unknown term$/,
+    () => 'verweist auf eine unbekannte Kategorie oder ein unbekanntes Schlagwort.',
+  ],
+  [/^must have at most (\d+) levels$/, (m) => `darf höchstens ${m[1]} Ebenen haben.`],
+  [/^must have at most (\d+) entries$/, (m) => `darf höchstens ${m[1]} Einträge haben.`],
+  [
+    /^must be an http\(s\) or mailto URL or a path$/,
+    () => 'muss ein Pfad oder eine Adresse mit http(s) oder mailto sein.',
+  ],
+  [/^is not offered by the active theme$/, () => 'wird vom aktiven Theme nicht angeboten.'],
+  [/^is already used by another menu$/, () => 'ist bereits einem anderen Menü zugeordnet.'],
+  [
+    /^must be a path like \/old\/page .*$/,
+    () =>
+      'muss ein Pfad wie /alte/seite sein, ohne Schrägstrich am Ende, Parameter oder Anker; Umlaute als %XX.',
+  ],
+  [/^is a system path$/, () => 'ist ein Pfad des Systems und kann nicht umgeleitet werden.'],
+  [/^must be 301, 302 or 410$/, () => 'muss 301, 302 oder 410 sein.'],
+  [/^must be empty for 410$/, () => 'muss bei 410 leer sein.'],
+  [
+    /^must be a path of this site or an http\(s\) URL$/,
+    () => 'muss ein Pfad dieser Website oder eine Adresse mit http(s) sein.',
+  ],
+  [/^must not lead back to the source$/, () => 'darf nicht wieder zum alten Pfad führen.'],
   [/^must be an image$/, () => 'muss ein Bild sein.'],
   [
     /^must be a JPEG, PNG, GIF, WebP or PDF file$/,

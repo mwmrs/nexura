@@ -1,5 +1,6 @@
 package de.mwmrs.nexura.core.menu;
 
+import com.fasterxml.jackson.annotation.JsonValue;
 import de.mwmrs.nexura.core.persistence.LowercaseEnumConverter;
 import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
 import jakarta.persistence.Column;
@@ -9,6 +10,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.util.Locale;
 
 @Entity
 @Table(name = "menu_item")
@@ -18,6 +20,12 @@ public class MenuItem extends PanacheEntityBase {
         CONTENT,
         TERM,
         URL;
+
+        /** Lower-case name, as stored in the database and used in the API. */
+        @JsonValue
+        public String code() {
+            return name().toLowerCase(Locale.ROOT);
+        }
 
         public static class Converter extends LowercaseEnumConverter<TargetType> {
             public Converter() {
