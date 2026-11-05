@@ -72,6 +72,32 @@ handgeschriebenes CSS, kein JavaScript, eigene Bereiche (`masthead`, `aside`, `c
 für Seiten) und zwei Einstellungen. Im Dev-Modus und in den Tests ist `examples/themes` das
 Theme-Verzeichnis; für einen Compose-Stack kopiert man es nach `deploy/themes/plain`.
 
+### Beispiel: Magazin-Theme
+
+[`examples/themes/magazin`](../examples/themes/magazin) zeigt ein Nachrichtenmagazin, ebenfalls
+ohne Build-Schritt und ohne JavaScript:
+
+- **Bereiche:** `ticker` (Laufband über dem Kopf), `header` (Titel, Hauptmenü, Suche), `lead`
+  (Aufmacher über den Spalten der Startseite, nur bei der Startseite `widgets`), `front-page`,
+  `front-page-members`, `sidebar` und `footer` (dunkler Fußbereich).
+- **Startseite:** `featured-post` als großer Aufmacher mit Text über dem Bild, daneben
+  `recent-posts` mit `offset` 1 und `style` `hero` als vier Kacheln; darunter `recent-posts` mit
+  `offset` 5 und `style` `cards`, damit kein Beitrag doppelt erscheint.
+- **Darstellungen:** `list` (kleines Bild neben Titel und Datum), `cards` (erster Beitrag groß,
+  die übrigen im Raster) und `hero` (Kacheln mit Text über dem Bild). Im Bereich `ticker` zeigt das
+  CSS nur die Titel als Laufschrift; bei `prefers-reduced-motion` steht sie still und lässt sich
+  seitlich scrollen.
+- **Beiträge:** Brotkrümelnavigation (Start, erste Kategorie, Titel), Kategorie-Labels,
+  Schlagwörter, Links zum vorigen und nächsten Beitrag. Layout-Variante `full-width` für Beiträge
+  und Seiten.
+- **Einstellungen:** `accent` (`red`, `blue`, `green`, `orange`) und `showExcerpts`. Hell und dunkel
+  folgen `prefers-color-scheme`; Text- und Label-Farben erreichen in beiden Schemata mindestens 4,5:1.
+- **Schriften:** Oxygen und Encode Sans Condensed liegen als WOFF2 in `assets/fonts`
+  (SIL Open Font License, Text in `FONTS-LICENSE.txt` im Theme-Verzeichnis).
+
+Ohne Hauptmenü-JavaScript scrollt das Menü auf schmalen Bildschirmen seitlich, Untermenüs stehen
+dort direkt neben ihrem Eintrag; ab 64rem öffnen sie bei Hover und Fokus.
+
 ## Theme-Einstellungen
 
 `settings` in der `theme.json` beschreibt die Einstellungen mit derselben JSON-Schema-Teilmenge
@@ -136,8 +162,8 @@ Zugriffskontrolle bereits für den Betrachter gefiltert.
 | `layout` | aktive Layout-Variante oder leer |
 | `template` | Name des gewählten Templates (z. B. für eine Klasse am `<body>`) |
 | `content` | Beitrag oder Seite: `type`, `title`, `slug`, `url`, `excerpt`, `body` (fertiges HTML), `featuredImage` (Beitragsbild als Bild-Objekt, sonst leer), `author` (`name`, `url`), `publishedIso`, `publishedLabel`, `categories`, `tags`, `layout`, `seo` (wie oben), `isPublic`; dazu Werte aus Plugins, siehe [Daten aus Plugins](#daten-aus-plugins) |
-| `posts` | Beitragsliste: `items` (je `title`, `url`, `excerpt`, `publishedIso`, `publishedLabel`, `author`, `categories`) und `pagination` (`page`, `pageCount`, `total`, `previousUrl`, `nextUrl`) |
-| `previous`, `next` | Nachbarbeiträge in der Einzelansicht (oder leer) |
+| `posts` | Beitragsliste: `items` (je `title`, `url`, `excerpt`, `publishedIso`, `publishedLabel`, `author`, `categories`, `featuredImage` (Beitragsbild als Bild-Objekt, sonst leer)) und `pagination` (`page`, `pageCount`, `total`, `previousUrl`, `nextUrl`) |
+| `previous`, `next` | Nachbarbeiträge in der Einzelansicht (oder leer), mit denselben Feldern wie die Einträge von `posts` |
 | `term` | Kategorie oder Schlagwort im Archiv: `taxonomy`, `name`, `slug`, `url`, `description`, `feedUrl` (RSS-Feed der Kategorie, bei Schlagwörtern leer) |
 | `author` | Autor im Archiv: `name`, `url` |
 | `front` | Art der Startseite: `posts`, `widgets` oder die ID der statischen Seite |
@@ -183,8 +209,8 @@ Widget-Typen in v1:
 | `site-branding` | `showTagline` (Standard `true`) | – (nutzt `site`) |
 | `menu` | `location` (Pflicht, ein Menü-Ort des Themes) | `items` |
 | `search` | `label` | – |
-| `recent-posts` | `title`, `count` (1–24, Standard 5), `category`, `tag` (Slugs), `style` (`list`, `cards`, `hero`) | `posts` |
-| `featured-post` | `post` (Slug), `category`, `tag` | `post` |
+| `recent-posts` | `title`, `count` (1–24, Standard 5), `offset` (0–24, Standard 0: so viele der neuesten Beiträge überspringen, z. B. die unter einem Aufmacher), `category`, `tag` (Slugs), `style` (`list`, `cards`, `hero`) | `posts` (Einträge wie bei `posts.items`) |
+| `featured-post` | `post` (Slug), `category`, `tag` | `post` (wie ein Eintrag von `posts.items`) |
 | `categories`, `tags` | `title`, `showCount` (Standard `true`) | `terms` (mit `count`) |
 
 Ein Widget ohne Daten (z. B. keine lesbaren Beiträge) wird nicht angezeigt. Jedes Widget-Partial

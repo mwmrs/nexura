@@ -12,6 +12,7 @@ import de.mwmrs.nexura.core.content.Visibility;
 import de.mwmrs.nexura.core.html.UrlPolicy;
 import de.mwmrs.nexura.core.link.Permalinks;
 import de.mwmrs.nexura.core.link.SiteUrls;
+import de.mwmrs.nexura.core.media.ImageView;
 import de.mwmrs.nexura.core.media.MediaImages;
 import de.mwmrs.nexura.core.media.ShareImage;
 import de.mwmrs.nexura.core.menu.MenuEntry;
@@ -34,6 +35,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 /** Maps entities to the template data contract (SPEC §10.5). Templates never see entities. */
@@ -83,10 +85,15 @@ public class ViewMapper {
                 : PluginViewer.GUEST;
     }
 
-    /** Summaries of readable posts, with authors and categories loaded in batches. */
+    /**
+     * Summaries of readable posts, with authors, categories and featured images loaded in batches. The images need
+     * no check of their own: media delivery serves a featured image to everyone who may read its post.
+     */
     public List<PostSummaryView> summaries(List<Content> posts, SiteSettings site) {
         Map<Long, AppUser> authors = userService.findByIds(posts.stream().map(c -> c.authorId).distinct().toList());
         Map<Long, List<Term>> terms = termService.termsOf(posts.stream().map(c -> c.id).toList());
+        Map<Long, ImageView> images = mediaImages.byId(posts.stream().map(c -> c.featuredMediaId)
+                .filter(Objects::nonNull).distinct().toList());
         return posts.stream().map(post -> new PostSummaryView(
                         post.title,
                         permalinks.of(post, site),
@@ -94,7 +101,8 @@ public class ViewMapper {
                         iso(post.publishedAt),
                         label(post.publishedAt, site),
                         author(authors.get(post.authorId)),
-                        terms(terms.getOrDefault(post.id, List.of()), Taxonomy.CATEGORY)))
+                        terms(terms.getOrDefault(post.id, List.of()), Taxonomy.CATEGORY),
+                        post.featuredMediaId == null ? null : images.get(post.featuredMediaId)))
                 .toList();
     }
 

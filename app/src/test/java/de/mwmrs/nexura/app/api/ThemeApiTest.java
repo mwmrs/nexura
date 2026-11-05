@@ -82,14 +82,15 @@ class ThemeApiTest {
     void adminsSeeBuiltInAndInstalledThemes() {
         ExtractableResponse<Response> list = admin.get(THEMES);
         assertEquals(200, list.statusCode());
-        assertEquals(List.of("default", "plain"), list.jsonPath().getList("items.name"));
-        assertEquals(List.of(true, false), list.jsonPath().getList("items.active"));
-        assertEquals(List.of(true, false), list.jsonPath().getList("items.builtIn"));
-        assertEquals("Nexura Plain", list.jsonPath().getString("items[1].title"));
-        assertEquals("1.0.0", list.jsonPath().getString("items[1].themeVersion"));
-        assertEquals("green", list.jsonPath().getString("items[1].settings.accent"));
+        assertEquals(List.of("default", "magazin", "plain"), list.jsonPath().getList("items.name"));
+        assertEquals(List.of(true, false, false), list.jsonPath().getList("items.active"));
+        assertEquals(List.of(true, false, false), list.jsonPath().getList("items.builtIn"));
+        assertEquals("Nexura Plain", list.jsonPath().getString("items[2].title"));
+        assertEquals("1.0.0", list.jsonPath().getString("items[2].themeVersion"));
+        assertEquals("green", list.jsonPath().getString("items[2].settings.accent"));
         assertEquals(List.of("blue", "green", "red"),
-                list.jsonPath().getList("items[1].settingsSchema.properties.accent.enum"));
+                list.jsonPath().getList("items[2].settingsSchema.properties.accent.enum"));
+        assertEquals(List.of(), list.jsonPath().getList("items[2].errors"));
         assertEquals(List.of(), list.jsonPath().getList("items[1].errors"));
 
         ExtractableResponse<Response> plain = admin.get(THEMES + "/plain");
@@ -138,7 +139,7 @@ class ThemeApiTest {
         assertEquals(1, accounts.events(activatorId, "theme_activated"));
 
         assertEquals("plain", admin.get(ACTIVE).jsonPath().getString("name"));
-        assertEquals(List.of(false, true), admin.get(THEMES).jsonPath().getList("items.active"));
+        assertEquals(List.of(false, false, true), admin.get(THEMES).jsonPath().getList("items.active"));
         given().get("/").then().statusCode(200).body(containsString("class=\"plain accent-blue"));
 
         // Activating the active theme again changes nothing.

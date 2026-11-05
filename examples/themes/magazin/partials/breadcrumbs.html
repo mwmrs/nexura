@@ -1,0 +1,11 @@
+{!
+  Breadcrumbs: start page, then the first of the given categories, then the current item.
+  Parameters: current (text of the last item), terms (list of TermView, may be empty or null)
+!}
+<nav class="breadcrumbs" aria-label="Brotkrümelnavigation">
+  <ol>
+    <li><a href="{site.homeUrl}" rel="home">Start</a></li>
+    {#if terms}{#for crumb in terms}{#if crumb_isFirst}<li><a href="{crumb.url}">{crumb.name}</a></li>{/if}{/for}{/if}
+    <li aria-current="page">{current}</li>
+  </ol>
+</nav>

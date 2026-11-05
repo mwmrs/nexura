@@ -1,0 +1,23 @@
+{!
+  Recent posts in three styles: list (small image beside the title), cards (the first post large,
+  the others in a grid) and hero (tiles with the text over the image, used for the lead stories).
+  Inside the ticker bar the theme's CSS shows only the titles as a running line.
+!}
+<section class="nx-widget nx-widget-recent-posts nx-style-{widget.settings.style}" id="{widget.id}" aria-labelledby="{widget.id}-title">
+  {#include partials/section-title id=widget.id text=widget.settings.title /}
+  <ul class="post-grid">
+    {#for post in posts}
+    <li>
+      {#if widget.settings.style == 'list'}
+      {#include partials/card post=post sizes='6.5rem' excerpt=false /}
+      {#else if widget.settings.style == 'hero'}
+      {#include partials/card post=post sizes='(min-width: 64rem) 21rem, (min-width: 40rem) 50vw, 100vw' excerpt=false /}
+      {#else if post_isFirst}
+      {#include partials/card post=post sizes='(min-width: 64rem) 52rem, 100vw' excerpt=true /}
+      {#else}
+      {#include partials/card post=post sizes='(min-width: 64rem) 17rem, (min-width: 40rem) 50vw, 100vw' excerpt=false /}
+      {/if}
+    </li>
+    {/for}
+  </ul>
+</section>

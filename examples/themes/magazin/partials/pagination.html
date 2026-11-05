@@ -1,0 +1,8 @@
+{! Previous/next links. Parameters: pagination (PaginationView), previousLabel, nextLabel !}
+{#if pagination.pageCount > 1}
+<nav class="pagination" aria-label="Seiten">
+  {#if pagination.previousUrl}<a class="pagination-link" href="{pagination.previousUrl}" rel="prev">← {previousLabel}</a>{/if}
+  <span class="pagination-info">Seite {pagination.page} von {pagination.pageCount}</span>
+  {#if pagination.nextUrl}<a class="pagination-link" href="{pagination.nextUrl}" rel="next">{nextLabel} →</a>{/if}
+</nav>
+{/if}

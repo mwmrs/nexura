@@ -91,6 +91,19 @@ public class ContentService {
         return new ContentPage(items, total, page, pageSize);
     }
 
+    /** Up to {@code limit} live posts the viewer may read, newest first, skipping the first {@code offset}. */
+    public List<Content> recentPosts(Viewer viewer, ContentFilter filter, int offset, int limit) {
+        if (offset < 0 || limit < 1) {
+            throw new IllegalArgumentException("offset starts at 0, limit at 1");
+        }
+        Query where = postsWhere(viewer, filter);
+        return where.bind(entityManager.createQuery(
+                        "select c from Content c where " + where.hql + NEWEST_FIRST, Content.class))
+                .setFirstResult(offset)
+                .setMaxResults(limit)
+                .getResultList();
+    }
+
     public Optional<Content> latestPost(Viewer viewer, ContentFilter filter) {
         Query where = postsWhere(viewer, filter);
         return where.bind(entityManager.createQuery(

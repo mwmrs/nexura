@@ -1,0 +1,8 @@
+<section class="nx-widget nx-widget-categories" id="{widget.id}" aria-labelledby="{widget.id}-title">
+  <h2 class="section-title" id="{widget.id}-title"><span>{widget.settings.title ?: 'Kategorien'}</span></h2>
+  <ul class="term-list">
+    {#for term in terms}
+    <li><a href="{term.url}">{term.name}</a>{#if widget.settings.showCount} <span class="term-count">{term.count}</span>{/if}</li>
+    {/for}
+  </ul>
+</section>
