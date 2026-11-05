@@ -19,7 +19,10 @@ public class ContentSearchEntry {
     @Column(name = "content_id")
     public Long contentId;
 
-    /** The {@code tsvector}; never read, only passed to the search functions in queries. */
-    @Column(insertable = false, updatable = false)
+    /**
+     * The {@code tsvector}; never read, only passed to the search functions in queries. The column
+     * definition keeps Hibernate's schema validation (dev mode) from expecting a {@code varchar}.
+     */
+    @Column(insertable = false, updatable = false, columnDefinition = "tsvector")
     public String vector;
 }
