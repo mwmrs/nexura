@@ -181,6 +181,36 @@ Regeln stehen in [Themes](themes.md).
 ./dev.sh --stop     # hält die Container an
 ```
 
+### Adressen
+
+| Was | Adresse |
+|---|---|
+| Website | http://localhost:8080 |
+| Anmeldung | http://localhost:8080/login |
+| Admin | http://localhost:8080/admin (ohne Sitzung weiter zur Anmeldung) |
+| Mailpit (alle E-Mails: Einladungen, Passwort-Reset) | http://localhost:8025 |
+| PostgreSQL | `127.0.0.1:5432`, Datenbank `nexura` |
+| Garage (S3) | http://127.0.0.1:3900, Bucket `media` |
+
+### Benutzer der Beispieldaten
+
+Alle mit dem Passwort **`nexura-dev-passwort`**. Konten oberhalb von `member` richten bei der
+ersten Anmeldung 2FA ein (Authenticator-App).
+
+| Benutzername | Name | Rolle |
+|---|---|---|
+| `admin` | Ada Admin | admin |
+| `redaktion` | Erik Redakteur | editor |
+| `autorin` | Anna Autorin | author |
+| `beitrag` | Ben Beitragender | contributor |
+| `mitglied` | Mia Mitglied | member |
+| `team` | Tom Team | member (Gruppe „Team“) |
+
+Dazu gibt es Gruppen, Beiträge und Seiten in allen Sichtbarkeiten, Menüs und Weiterleitungen
+(`core/src/main/resources/db/seed/R__seed.sql`, Details unter „Beispieldaten“ weiter unten).
+
+### Hintergrund
+
 Ein laufender kompletter Stack (`deploy/compose.yaml`) belegt ebenfalls Port 8080 und wird
 von `dev.sh` angehalten. Von Hand geht es so:
 
@@ -200,20 +230,15 @@ und ein read-only Dateisystem. Quarkus ruft ihn über `docker exec` auf
 Im Dev-Modus schreibt Quarkus das OpenAPI-Dokument nach `app/target/openapi/`, nicht nach
 `api/`; die eingecheckten Dateien entstehen nur bei `mvn verify`.
 
-Alle E-Mails (Einladungen, Passwort-Reset) fängt Mailpit ab: http://localhost:8025.
-
 `-am` baut `core` und `plugin-api` aus dem Reaktor mit, Änderungen daran werden ebenfalls
 live nachgeladen. Ohne `-am` müssen die Module vorher per `mvn install -DskipTests` im lokalen
 Repository liegen.
 
 Das Profil `%dev` verwendet die öffentlich bekannten Passwörter aus `deploy/dev-secrets/`.
 
-**Beispieldaten:** In `%dev` (und in Tests) spielt Flyway zusätzlich `db/seed` ein: Benutzer aller
-Rollen (`admin`, `redaktion`, `autorin`, `beitrag`, `mitglied`, `team`, alle mit dem Passwort
-`nexura-dev-passwort`; Konten oberhalb von `member` richten bei der ersten Anmeldung 2FA ein),
-Gruppen, Beiträge und Seiten in allen Sichtbarkeiten, Menüs und Weiterleitungen. Das geschieht nur auf einer leeren Datenbank. Um die
-Beispieldaten neu einzuspielen, die Datenbank zurücksetzen:
-`docker compose -f deploy/compose.dev.yaml down -v`. Die Liste der Migrationsorte wird beim Build
+**Beispieldaten:** In `%dev` (und in Tests) spielt Flyway zusätzlich `db/seed` ein (Benutzer siehe
+oben). Das geschieht nur auf einer leeren Datenbank. Um die Beispieldaten neu einzuspielen, die
+Datenbank zurücksetzen: `./dev.sh --reset` oder `docker compose -f deploy/compose.dev.yaml down -v`. Die Liste der Migrationsorte wird beim Build
 festgelegt; das Produktions-Image enthält `db/seed` daher nie als Migrationsort.
 
 **Theme:** Das Stylesheet des Standard-Themes baut die Tailwind-Standalone-CLI im Maven-Build.
