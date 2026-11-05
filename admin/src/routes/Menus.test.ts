@@ -207,6 +207,31 @@ describe('Menus', () => {
     const team = (await screen.findByText('Adresse darf nicht leer sein.')).closest('li')!;
     expect(team).toHaveTextContent('Team');
     expect(screen.getByText('Bitte die markierten Angaben prüfen.')).toBeInTheDocument();
+
+    // After rearranging, the positions no longer match and the errors go.
+    await fireEvent.click(screen.getByRole('button', { name: '„Team“ ausrücken' }));
+    expect(screen.queryByText('Adresse darf nicht leer sein.')).toBeNull();
+    expect(screen.queryByText('Bitte die markierten Angaben prüfen.')).toBeNull();
+  });
+
+  it('keeps working after an edited item moves away', async () => {
+    api();
+    history.replaceState(null, '', '/admin/menus/3');
+    render(MenuDetail, { router: new Router([]), params: { id: '3' } });
+
+    await fireEvent.click(await screen.findByRole('button', { name: '„Team“ bearbeiten' }));
+    const dialog = await screen.findByRole('dialog');
+    await fireEvent.input(within(dialog).getByLabelText('Beschriftung'), {
+      target: { value: 'Das Team' },
+    });
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await fireEvent.click(screen.getByRole('button', { name: '„Das Team“ ausrücken' }));
+    await fireEvent.click(screen.getByRole('button', { name: '„Über uns“ entfernen' }));
+    await fireEvent.click(screen.getByRole('button', { name: '„Das Team“ entfernen' }));
+    expect(screen.queryByText('Das Team')).toBeNull();
+    expect(screen.getByText('Start')).toBeInTheDocument();
   });
 
   it('reports a conflict', async () => {

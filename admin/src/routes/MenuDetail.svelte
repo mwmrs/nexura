@@ -83,6 +83,12 @@
   let itemError = $state('');
 
   const menu = $derived(detail.value);
+  // Read only while the dialog is open: the path may be gone after the tree changed.
+  const itemTitle = $derived(
+    !itemOpen || itemPath === null
+      ? t('menu.addItemTitle')
+      : t('menu.editItemTitle', { label: itemAt(items, itemPath).label }),
+  );
   const errors = $derived(fieldErrors(problem));
   const dirty = $derived(snapshot() !== saved);
   const locations = $derived.by(() => {
@@ -152,6 +158,9 @@
   function change(next: EditItem[]) {
     items = next;
     message = '';
+    // Server errors refer to positions, which no longer match.
+    problem = null;
+    error = '';
   }
 
   function openItem(path: Path | null) {
@@ -398,9 +407,7 @@
 
 <FormDialog
   bind:open={itemOpen}
-  title={itemPath === null
-    ? t('menu.addItemTitle')
-    : t('menu.editItemTitle', { label: itemAt(items, itemPath).label })}
+  title={itemTitle}
   submitLabel={itemPath === null ? t('common.create') : t('common.save')}
   error={itemError}
   onsubmit={saveItem}
