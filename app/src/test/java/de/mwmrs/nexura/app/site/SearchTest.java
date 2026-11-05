@@ -153,6 +153,7 @@ class SearchTest {
         post("search-page", "Search Page", paragraph("<script>alert(1)</script> Ein Pangolinpfad <b>fett</b>."));
         get("/search?q=pangolinpfad").statusCode(200)
                 .header("Cache-Control", "public, max-age=60, s-maxage=300")
+                .header("X-Robots-Tag", "noindex")
                 .body(containsString("nx-template-search"))
                 .body(containsString("<meta name=\"robots\" content=\"noindex\">"))
                 .body(containsString("value=\"pangolinpfad\""))
@@ -162,6 +163,19 @@ class SearchTest {
                 // ts_headline drops what its parser takes for tags; anything else would be escaped.
                 .body(not(containsString("<script>alert")))
                 .body(not(containsString("<b>fett")));
+    }
+
+    /** Legacy HTML keeps entities through ts_headline; decoded, they must still reach the page escaped. */
+    @Test
+    void decodedLegacyEntitiesAreEscaped() {
+        post("search-legacy-script", "Search Legacy Script", null, null,
+                "<p>&lt;script&gt;alert(1)&lt;/script&gt; Pangolinlegacy</p>", Visibility.PUBLIC,
+                OffsetDateTime.parse("2001-01-01T00:00:00Z"));
+        SearchHit hit = contentSearch.search(Viewer.ANONYMOUS, "pangolinlegacy", 1, 5).hits().getFirst();
+        assertTrue(snippet(hit).contains("<script>alert(1)</script>"), snippet(hit));
+        get("/search?q=pangolinlegacy").statusCode(200)
+                .body(containsString("&lt;script&gt;alert(1)&lt;/script&gt;"))
+                .body(not(containsString("<script>alert")));
     }
 
     @Test

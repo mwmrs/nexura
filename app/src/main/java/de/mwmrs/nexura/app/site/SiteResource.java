@@ -102,15 +102,21 @@ public class SiteResource {
                 : respond(() -> site.authorArchive(viewers.viewer(), slug, page, path()));
     }
 
-    /** Full-text search; {@code page} counts from 1, anything else is the 404 page. */
+    /**
+     * Full-text search; {@code page} counts from 1, anything else is the 404 page. Never indexed,
+     * whatever the theme's template says.
+     */
     @GET
     @Path("search")
     public Response search(@QueryParam("q") String query, @QueryParam("page") String page) {
+        Response response;
         if (page != null && !page.matches("[1-9][0-9]{0,5}")) {
-            return respond(() -> site.notFound(viewers.viewer(), path()));
+            response = respond(() -> site.notFound(viewers.viewer(), path()));
+        } else {
+            int number = page == null ? 1 : Integer.parseInt(page);
+            response = respond(() -> site.search(viewers.viewer(), query, number, path()));
         }
-        int number = page == null ? 1 : Integer.parseInt(page);
-        return respond(() -> site.search(viewers.viewer(), query, number, path()));
+        return Response.fromResponse(response).header("X-Robots-Tag", "noindex").build();
     }
 
     /**
