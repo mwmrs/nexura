@@ -7,6 +7,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.time.OffsetDateTime;
 
 /** A redirect from an old path (SPEC §5.3), checked before routing (SPEC §8.1). */
@@ -28,8 +29,13 @@ public class Redirect extends PanacheEntityBase {
     @Column(name = "status_code")
     public int statusCode;
 
+    /** Counted by {@code RedirectService} in the database; never written back from the entity. */
+    @Column(updatable = false)
     public long hits;
 
     @Column(name = "created_at", insertable = false, updatable = false)
     public OffsetDateTime createdAt;
+
+    @Version
+    public long version;
 }

@@ -18,6 +18,18 @@ describe('navFor', () => {
     expect(navFor('contributor').map((item) => item.path)).toContain('/posts');
   });
 
+  it('shows menus and redirects to editors and admins', () => {
+    for (const role of ['admin', 'editor'] as const) {
+      expect(navFor(role).map((item) => item.path)).toEqual(
+        expect.arrayContaining(['/menus', '/redirects']),
+      );
+    }
+    for (const role of ['author', 'contributor'] as const) {
+      expect(navFor(role).map((item) => item.path)).not.toContain('/menus');
+      expect(navFor(role).map((item) => item.path)).not.toContain('/redirects');
+    }
+  });
+
   it('shows the media library to every staff role', () => {
     for (const role of ['admin', 'editor', 'author', 'contributor'] as const) {
       expect(navFor(role).map((item) => item.path)).toContain('/media');
