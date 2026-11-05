@@ -11,6 +11,9 @@ import de.mwmrs.nexura.app.testing.Browser;
 import de.mwmrs.nexura.app.testing.Fixtures;
 import de.mwmrs.nexura.core.access.Role;
 import de.mwmrs.nexura.core.access.Viewer;
+import de.mwmrs.nexura.core.admin.MenuDetail;
+import de.mwmrs.nexura.core.admin.MenuInput;
+import de.mwmrs.nexura.core.admin.MenuManager;
 import de.mwmrs.nexura.core.admin.TermManager;
 import de.mwmrs.nexura.core.content.Content;
 import de.mwmrs.nexura.core.content.ContentStatus;
@@ -31,6 +34,7 @@ import io.restassured.response.ValidatableResponse;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
@@ -70,6 +74,9 @@ class RenderCacheSiteTest {
 
     @Inject
     TermManager terms;
+
+    @Inject
+    MenuManager menus;
 
     @Inject
     ThemeRegistry themes;
@@ -178,6 +185,20 @@ class RenderCacheSiteTest {
         terms.delete(adminViewer(), term, entityManager.find(Term.class, term).version);
 
         get(path).statusCode(200).body(containsString("Nach dem Begriff"));
+    }
+
+    @Test
+    void changingMenusEmptiesTheCache() {
+        String path = "/" + page("cache-menu-change");
+        get(path).statusCode(200);
+        retitle("cache-menu-change", "Nach dem Menü");
+
+        MenuDetail menu = menus.create(adminViewer(), new MenuInput("Cache-Menü", null, List.of()));
+        get(path).statusCode(200).body(containsString("Nach dem Menü"));
+
+        retitle("cache-menu-change", "Nach dem Löschen des Menüs");
+        menus.delete(adminViewer(), menu.id(), menu.version());
+        get(path).statusCode(200).body(containsString("Nach dem Löschen des Menüs"));
     }
 
     @Test
