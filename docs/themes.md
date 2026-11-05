@@ -93,7 +93,8 @@ Plugins ergänzen `content` um eigene Werte (z. B. `content.readingTime` aus dem
 `reading-time`, die Lesezeit in Minuten) und Templates um eigene Objekte. Solange ein Plugin
 deaktiviert ist oder für eine Seite nichts liefert, sind diese Werte leer. Themes fragen sie
 deshalb immer mit `??` ab: `{#if content.readingTime??}{content.readingTime} Min.{/if}`. So
-bricht kein Template, wenn das Plugin fehlt oder abgeschaltet wird.
+bricht kein Template, wenn das Plugin fehlt oder abgeschaltet wird. Die Werte gibt es nur an `content` in der
+Einzelansicht, nicht an den Einträgen von `posts`.
 
 Partials, die nach einem Plugin heißen (`partials/<plugin-id>…`, `widgets/<plugin-id>…`), bringt
 das Plugin mit; ein Theme kann sie mit einer gleichnamigen Datei überschreiben. Ist das Plugin

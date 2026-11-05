@@ -2,6 +2,7 @@ package de.mwmrs.nexura.core.plugin;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import de.mwmrs.nexura.core.cache.SiteChanged;
 import de.mwmrs.nexura.core.plugin.PluginExtensions.Extension;
 import de.mwmrs.nexura.core.render.DocumentText;
 import de.mwmrs.nexura.plugin.ContentAnalyzer;
@@ -9,6 +10,7 @@ import de.mwmrs.nexura.plugin.ContentSnapshot;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.annotation.PreDestroy;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Event;
 import jakarta.enterprise.event.Observes;
 import jakarta.enterprise.event.TransactionPhase;
 import jakarta.persistence.EntityManager;
@@ -35,10 +37,13 @@ public class PluginMeta {
     private final PluginContent content;
     private final EntityManager entityManager;
     private final ObjectMapper json;
+    private final Event<SiteChanged> siteChanged;
     private final ExecutorService worker = Executors.newSingleThreadExecutor(Thread.ofVirtual()
             .name("nexura-plugin-meta").factory());
 
-    PluginMeta(PluginExtensions extensions, PluginContent content, EntityManager entityManager, ObjectMapper json) {
+    PluginMeta(PluginExtensions extensions, PluginContent content, EntityManager entityManager, ObjectMapper json,
+            Event<SiteChanged> siteChanged) {
+        this.siteChanged = siteChanged;
         this.extensions = extensions;
         this.content = content;
         this.entityManager = entityManager;
@@ -80,6 +85,8 @@ public class PluginMeta {
             int count = backfill(analyzer, all);
             if (count > 0) {
                 LOG.infof("Plugin %s: analyzed %d content items", analyzer.plugin().id(), count);
+                // Pages cached meanwhile lack the new data; without a transaction the cache empties at once.
+                siteChanged.fire(new SiteChanged("plugin " + analyzer.plugin().id() + " recomputed content data"));
             }
         } catch (RuntimeException e) {
             LOG.errorf(e, "Plugin %s: recomputing content data failed", analyzer.plugin().id());

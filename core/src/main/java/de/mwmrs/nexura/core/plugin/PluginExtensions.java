@@ -26,7 +26,9 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 /**
  * The extensions of all plugins (SPEC §12), each assigned to its plugin by package. The lists
@@ -126,8 +128,6 @@ public class PluginExtensions {
      */
     public void validate(Set<String> contentFields, Set<String> pageKeys) {
         List<String> problems = new ArrayList<>(errors);
-        Map<String, String> contentKeyOwners = new HashMap<>();
-        Map<String, String> templateKeyOwners = new HashMap<>();
         for (PluginDescriptor plugin : registry.all()) {
             onlyOne(plugin, analyzers, "ContentAnalyzer", problems);
             onlyOne(plugin, contentContributors, "ContentDataContributor", problems);
@@ -136,11 +136,75 @@ public class PluginExtensions {
                     problems);
             declared(plugin, plugin.templateKeys(), templateContributors, "templateKeys", "TemplateDataContributor",
                     problems);
+            for (Object event : EVENTS) {
+                problems.addAll(observerProblems(plugin, event.getClass().getSimpleName(), observers(
+                        beans.resolveObserverMethods(event, ForPlugin.Literal.of(plugin.id())))));
+            }
+        }
+        problems.addAll(keyProblems(registry.all(), contentFields, pageKeys));
+        problems.addAll(widgetProblems(widgetTypes.stream()
+                .map(widget -> Map.entry(widget.plugin().id(), String.valueOf(widget.value().id())))
+                .toList()));
+        ClassLoader loader = Thread.currentThread().getContextClassLoader();
+        problems.addAll(blockProblems(registry.all(), resource -> loader.getResource(resource) != null));
+        for (Object event : EVENTS) {
+            problems.addAll(unqualifiedProblems(event.getClass().getSimpleName(),
+                    observers(beans.resolveObserverMethods(event))));
+        }
+        if (!problems.isEmpty()) {
+            throw new PluginException("Invalid plugins: " + String.join("; ", problems));
+        }
+    }
+
+    /** What the startup check needs to know about an observer method. */
+    record ObserverInfo(Class<?> beanClass, Set<Annotation> qualifiers, TransactionPhase phase) {
+    }
+
+    private static List<ObserverInfo> observers(Set<? extends ObserverMethod<?>> methods) {
+        return methods.stream()
+                .map(m -> new ObserverInfo(m.getBeanClass(), m.getObservedQualifiers(), m.getTransactionPhase()))
+                .toList();
+    }
+
+    /**
+     * Observers that receive an event fired for the plugin: each must be qualified with its ID,
+     * belong to it and run after the commit.
+     */
+    static List<String> observerProblems(PluginDescriptor plugin, String event, List<ObserverInfo> observers) {
+        List<String> problems = new ArrayList<>();
+        for (ObserverInfo observer : observers) {
+            String name = observer.beanClass().getName() + " (" + event + ")";
+            boolean qualified = observer.qualifiers().stream()
+                    .anyMatch(q -> q instanceof ForPlugin forPlugin && forPlugin.value().equals(plugin.id()));
+            if (!qualified) {
+                problems.add(name + " must observe with @ForPlugin(\"" + plugin.id() + "\")");
+            } else if (!plugin.owns(observer.beanClass())) {
+                problems.add(name + " is not part of plugin " + plugin.id());
+            } else if (observer.phase() != TransactionPhase.AFTER_SUCCESS) {
+                problems.add(name + " must observe during TransactionPhase.AFTER_SUCCESS");
+            }
+        }
+        return problems;
+    }
+
+    /** Observers of an event fired without qualifier: there must be none (core never observes plugin events). */
+    static List<String> unqualifiedProblems(String event, List<ObserverInfo> observers) {
+        return observers.stream()
+                .map(observer -> observer.beanClass().getName() + " observes " + event + " without @ForPlugin")
+                .toList();
+    }
+
+    /** Declared keys must not hide built-in names or be declared twice. */
+    static List<String> keyProblems(List<PluginDescriptor> plugins, Set<String> contentFields, Set<String> pageKeys) {
+        List<String> problems = new ArrayList<>();
+        Map<String, String> contentOwners = new HashMap<>();
+        Map<String, String> templateOwners = new HashMap<>();
+        for (PluginDescriptor plugin : plugins) {
             for (String key : plugin.contentKeys()) {
                 if (contentFields.contains(key)) {
                     problems.add(plugin.id() + ": content key " + key + " is a built-in field");
                 }
-                String other = contentKeyOwners.putIfAbsent(key, plugin.id());
+                String other = contentOwners.putIfAbsent(key, plugin.id());
                 if (other != null) {
                     problems.add(plugin.id() + ": content key " + key + " is also declared by " + other);
                 }
@@ -149,61 +213,41 @@ public class PluginExtensions {
                 if (pageKeys.contains(key)) {
                     problems.add(plugin.id() + ": template key " + key + " is a built-in key");
                 }
-                String other = templateKeyOwners.putIfAbsent(key, plugin.id());
+                String other = templateOwners.putIfAbsent(key, plugin.id());
                 if (other != null) {
                     problems.add(plugin.id() + ": template key " + key + " is also declared by " + other);
                 }
             }
-            checkObservers(plugin, problems);
         }
-        for (Extension<WidgetType> widget : widgetTypes) {
-            String id = widget.value().id();
-            String plugin = widget.plugin().id();
-            if (id == null || !(id.equals(plugin) || id.startsWith(plugin + "-"))
-                    || !PluginDescriptor.ID.matcher(id).matches()) {
+        return problems;
+    }
+
+    /** Widget type IDs by plugin ID: each is the plugin ID or starts with it and a hyphen. */
+    static List<String> widgetProblems(List<Map.Entry<String, String>> widgets) {
+        List<String> problems = new ArrayList<>();
+        for (Map.Entry<String, String> widget : widgets) {
+            String plugin = widget.getKey();
+            String id = widget.getValue();
+            if (!(id.equals(plugin) || id.startsWith(plugin + "-")) || !PluginDescriptor.ID.matcher(id).matches()) {
                 problems.add(plugin + ": widget type " + id + " must be " + plugin + " or start with " + plugin + "-");
             }
         }
-        for (String type : DocumentSchema.blockTypes()) {
-            List<String> owners = registry.all().stream()
-                    .filter(plugin -> Thread.currentThread().getContextClassLoader()
-                            .getResource(plugin.templateRoot() + "blocks/" + type + ".html") != null)
+        return problems;
+    }
+
+    /** A block partial may be replaced by one plugin at most. */
+    static List<String> blockProblems(List<PluginDescriptor> plugins, Predicate<String> exists) {
+        List<String> problems = new ArrayList<>();
+        for (String type : new TreeSet<>(DocumentSchema.blockTypes())) {
+            List<String> owners = plugins.stream()
+                    .filter(plugin -> exists.test(plugin.templateRoot() + "blocks/" + type + ".html"))
                     .map(PluginDescriptor::id)
                     .toList();
             if (owners.size() > 1) {
                 problems.add("block partial " + type + " is replaced by more than one plugin: " + owners);
             }
         }
-        // Without a qualifier an observer would see the event once per plugin, and core must not observe them.
-        for (Object event : EVENTS) {
-            for (ObserverMethod<? super Object> observer : beans.resolveObserverMethods(event)) {
-                problems.add(observer.getBeanClass().getName() + " observes " + event.getClass().getSimpleName()
-                        + " without @ForPlugin");
-            }
-        }
-        if (!problems.isEmpty()) {
-            throw new PluginException("Invalid plugins: " + String.join("; ", problems));
-        }
-    }
-
-    private void checkObservers(PluginDescriptor plugin, List<String> problems) {
-        for (Object event : EVENTS) {
-            for (ObserverMethod<? super Object> observer : beans.resolveObserverMethods(event,
-                    ForPlugin.Literal.of(plugin.id()))) {
-                String name = observer.getBeanClass().getName() + " (" + event.getClass().getSimpleName() + ")";
-                boolean qualified = false;
-                for (Annotation qualifier : observer.getObservedQualifiers()) {
-                    qualified |= qualifier instanceof ForPlugin forPlugin && forPlugin.value().equals(plugin.id());
-                }
-                if (!qualified) {
-                    problems.add(name + " must observe with @ForPlugin(\"" + plugin.id() + "\")");
-                } else if (!plugin.owns(observer.getBeanClass())) {
-                    problems.add(name + " is not part of plugin " + plugin.id());
-                } else if (observer.getTransactionPhase() != TransactionPhase.AFTER_SUCCESS) {
-                    problems.add(name + " must observe during TransactionPhase.AFTER_SUCCESS");
-                }
-            }
-        }
+        return problems;
     }
 
     private <T> List<Extension<T>> assign(Instance<T> instances, Class<T> type) {

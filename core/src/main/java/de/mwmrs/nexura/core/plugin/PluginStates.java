@@ -2,11 +2,13 @@ package de.mwmrs.nexura.core.plugin;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import de.mwmrs.nexura.core.cache.SiteChanged;
 import de.mwmrs.nexura.core.schema.SettingsSchema;
 import de.mwmrs.nexura.plugin.PluginSettings;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.qute.Engine;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Event;
 import jakarta.enterprise.event.Observes;
 import jakarta.enterprise.event.TransactionPhase;
 import jakarta.persistence.EntityManager;
@@ -34,9 +36,12 @@ public class PluginStates implements PluginSettings {
     private final EntityManager entityManager;
     private final Engine engine;
     private final ObjectMapper json;
+    private final Event<SiteChanged> siteChanged;
     private volatile Map<String, State> states;
 
-    PluginStates(PluginRegistry registry, EntityManager entityManager, Engine engine, ObjectMapper json) {
+    PluginStates(PluginRegistry registry, EntityManager entityManager, Engine engine, ObjectMapper json,
+            Event<SiteChanged> siteChanged) {
+        this.siteChanged = siteChanged;
         this.registry = registry;
         this.entityManager = entityManager;
         this.engine = engine;
@@ -78,6 +83,9 @@ public class PluginStates implements PluginSettings {
         states = null;
         // Partials of a disabled plugin resolve to nothing; located templates are cached.
         engine.clearTemplates();
+        // After the reset, so that no page rendered with the old state stays in the render cache
+        // (the order of after-commit observers is not fixed). Outside a transaction it empties at once.
+        siteChanged.fire(new SiteChanged("plugin " + event.pluginId() + " changed"));
     }
 
     private Map<String, State> states() {
