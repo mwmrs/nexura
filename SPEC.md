@@ -372,6 +372,7 @@ Das erste vorhandene Template gewinnt:
 - Alles andere: `Cache-Control: private, no-store` (siehe 6.3).
 - *Präzisiert in M5.3:* Jede Seite erhält im Template das Objekt `seo`: Beiträge und Seiten aus `content.seo` (Titel, Beschreibung, Canonical, `noindex`), die Startseite mit Titel und Untertitel der Website, Archive mit Name und Beschreibung, Suche, Fehler- und Konto-Seiten mit `noindex` und ohne Canonical. Canonical und `og:url` sind absolut; die als Startseite gewählte Seite hat `/` als Canonical. Dazu `og:type`, `og:title`, `og:description`, `og:site_name`, `og:locale`, bei Beiträgen `article:published_time` und `article:modified_time`. `og:image` (mit Breite, Höhe, Alternativtext) und `twitter:card=summary_large_image` gibt es nur für ein öffentliches Beitragsbild an einem öffentlichen Inhalt, sonst `summary`. Das Layout verweist mit `<link rel="alternate">` auf den Feed der Website und im Kategorie-Archiv auf den der Kategorie. Kein JSON-LD (kein inline `<script>`, siehe 2.2), kein Standard-Vorschaubild; die Standard-Beschreibung ist `site.tagline`.
 - Ein serverseitiger Render-Cache gilt nur für öffentliche Inhalte und anonyme Anfragen und wird beim Speichern bzw. Veröffentlichen gezielt invalidiert.
+- *Präzisiert in M5.4:* Der Render-Cache liegt im Speicher der Anwendung. Er hält für nicht angemeldete Besucher Seiten mit Status 200, die nur öffentliche Inhalte zeigen (Einzelansichten, Startseite, Archive mit allen Seiten), sowie Feeds, Sitemap, `robots.txt` und `security.txt` (für alle Besucher gleich, die Header richten sich weiter nach dem Anmeldestatus). Nie im Cache: Suche, Vorschau, Konto-Seiten, Weiterleitungen, 404- und Fehlerseiten, damit beliebige Adressen ihn nicht füllen. Jede Änderung mit Wirkung auf die öffentliche Website (Inhalte einschließlich geplanter Veröffentlichung, Kategorien und Schlagwörter, Menüs, Medien, Benutzer, aktives Theme) leert nach dem Commit den **ganzen** Cache; eine Seite, deren Rendern eine solche Änderung überschneidet, wird verworfen. Fast jede Änderung betrifft ohnehin Startseite, Archive, Widgets oder Menüs, eine Abhängigkeitsverfolgung je Seite lohnt deshalb nicht. Einträge sind nach Anzahl, Größe und Lebensdauer begrenzt (`nexura.site.cache.render.*`); die Lebensdauer begrenzt nur Änderungen außerhalb der Anwendung (Importer, SQL). Im Theme-Entwicklungsmodus ist der Cache aus. Mit mehreren Instanzen leert jede nur ihren eigenen Cache.
 
 ---
 
@@ -494,7 +495,7 @@ Widget-Partials erhalten `widget` (Typ, ID, validierte Einstellungen) und das Da
 - Einstellungen werden serverseitig gegen das Schema validiert (ungültig → 422 bzw. Startfehler bei fehlerhaften Theme-Voreinstellungen). Darstellungsoptionen sind Auswahlfelder (z. B. `style`: `list` | `cards` | `hero`), die auf Theme-Klassen abgebildet werden. Freie Farben, Maße oder CSS gibt es nicht; es entstehen keine `style`-Attribute (CSP).
 - Widget-Typen in v1: `site-branding` (Logo, Titel, Untertitel), `menu` (Menü-Ort), `search`, `recent-posts` (Anzahl, Kategorie/Schlagwort, Darstellung), `featured-post` (neuester bzw. gewählter Beitrag als Aufmacher), `categories`, `tags`.
 - Jede Widget-Instanz hat eine Anzeigebedingung: `all` | `guests` | `members`.
-- Widgets mit Inhalten laden diese ausschließlich über die berechtigungsprüfenden Services (siehe 6.3). Sie zeigen also nie Inhalte, die der Betrachter nicht lesen darf. Der Render-Cache (8.3) berücksichtigt Widgets; Änderungen an Inhalten invalidieren auch betroffene Widget-Ausgaben.
+- Widgets mit Inhalten laden diese ausschließlich über die berechtigungsprüfenden Services (siehe 6.3). Sie zeigen also nie Inhalte, die der Betrachter nicht lesen darf. Der Render-Cache (8.3) berücksichtigt Widgets; Änderungen an Inhalten invalidieren auch betroffene Widget-Ausgaben. *Präzisiert in M5.4:* Widgets werden mit der Seite gecacht und mit ihr geleert.
 
 **Layout-Varianten (`layouts`):**
 - Das Theme bietet je Inhaltstyp benannte Varianten an (z. B. „Großes Titelbild“, „Ohne Seitenleiste“) und liefert dafür Templates `single-layout-<name>.html` bzw. `page-layout-<name>.html` (siehe 8.2).
@@ -763,7 +764,7 @@ Upload mit Prüfung und Neukodierung, privater Bucket, öffentliche und geschüt
 
 **M5 – Website-Vervollständigung**
 Menüs, Suche, Feeds, Sitemap, robots.txt, security.txt, SEO-Metadaten, Weiterleitungen im Admin, Caching.
-*Abnahme:* Feeds und Sitemap enthalten nur öffentliche Inhalte; Lighthouse-Werte des Standard-Themes für SEO und Barrierefreiheit ≥ 90 auf Mobil und Desktop.
+*Abnahme:* Feeds und Sitemap enthalten nur öffentliche Inhalte; Lighthouse-Werte des Standard-Themes für SEO und Barrierefreiheit ≥ 90 auf Mobil und Desktop. *Geprüft in M5.4* mit `deploy/scripts/lighthouse.sh` (Ergebnisse in `docs/themes.md`).
 
 **M6 – Plugins, Themes und Kommentare**
 `plugin-api` (inkl. `WidgetType`, Admin-Seiten, Sicherheitsbausteine für Formulare), Plugin-Verwaltung, Beispiel-Plugin `reading-time`, Plugin `comments` gemäß Abschnitt 9 inkl. Turnstile und Moderation, Themes aus `/data/themes`, Theme-Einstellungen, Dev-Mode, `docs/themes.md` (inkl. Bereiche, Widgets, Layout-Varianten) und `docs/plugins.md`.

@@ -259,6 +259,30 @@ public interface NexuraConfig {
         /** Lifetime in shared caches (proxy, CDN) in seconds. */
         @WithDefault("300")
         int sharedMaxAge();
+
+        /** Server-side cache of rendered public pages for anonymous visitors (SPEC §8.3). */
+        Render render();
+    }
+
+    /**
+     * The render cache lives in the application's memory and is emptied after every change that
+     * affects the public website; the lifetime only bounds changes made outside the application.
+     */
+    interface Render {
+
+        @WithDefault("true")
+        boolean enabled();
+
+        @WithDefault("2000")
+        int maxEntries();
+
+        /** Upper bound for the cached bodies, estimated at two bytes per character. */
+        @WithDefault("67108864")
+        long maxBytes();
+
+        /** Lifetime of an entry in seconds. */
+        @WithDefault("300")
+        int ttl();
     }
 
     interface SecurityTxt {

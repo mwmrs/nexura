@@ -192,6 +192,26 @@ Node ist dafür nicht nötig. Die Design-Tokens aus `theme.json` werden zu CSS-V
 Im Repository liegt das Standard-Theme als Maven-Modul unter `themes/default/src/main/resources/nexura/themes/default/`.
 Nach Änderungen am CSS oder an den Templates baut `mvn -pl themes/default install` das Stylesheet neu.
 
+## Qualitätsprüfung (Lighthouse)
+
+`deploy/scripts/lighthouse.sh [basis-url]` prüft das Theme mit Lighthouse (Chromium in einem
+Container, Docker genügt) gegen eine laufende Nexura mit Beispieldaten (`./dev.sh`): Startseite,
+ein Beitrag, eine Seite, Kategorie-, Schlagwort- und Autorenarchiv sowie die Suche, jeweils mobil
+und Desktop. Berichte liegen danach in `target/lighthouse/`. Das Skript endet mit Fehler, wenn
+Barrierefreiheit oder SEO unter 90 liegen; die Suche ist absichtlich `noindex`, bei ihr zählt nur
+die Barrierefreiheit. Fehlerseiten (404) bewertet Lighthouse nicht.
+
+Stand 2026-11-05 (Lighthouse 13.5.0, Dev-Modus, Standard-Theme):
+
+| Seite | Barrierefreiheit | SEO | Best Practices | Leistung |
+|---|---|---|---|---|
+| alle außer Suche, mobil und Desktop | 100 | 100 | 96 | 97–100 |
+| Suche, mobil und Desktop | 100 | 54 (`noindex`, gewollt) | 96 | 97–100 |
+
+Die 96 bei Best Practices kommen von `/favicon.ico` (404): Das Standard-Theme bringt kein Favicon mit.
+Eigene Themes sollten mit demselben Skript geprüft werden; Links im Fließtext brauchen neben der
+Farbe eine Unterstreichung (WCAG 1.4.1).
+
 ## Hinweise zu Adressen
 
 - Beiträge folgen `permalink.post_pattern`: `/{yyyy}/{mm}/{slug}` (Standard), `/{slug}` oder `/blog/{slug}`.

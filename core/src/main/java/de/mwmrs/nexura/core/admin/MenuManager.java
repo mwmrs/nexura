@@ -2,6 +2,7 @@ package de.mwmrs.nexura.core.admin;
 
 import de.mwmrs.nexura.core.access.Role;
 import de.mwmrs.nexura.core.access.Viewer;
+import de.mwmrs.nexura.core.cache.SiteChanged;
 import de.mwmrs.nexura.core.content.AccessControl.Condition;
 import de.mwmrs.nexura.core.content.ContentStatus;
 import de.mwmrs.nexura.core.content.ContentType;
@@ -16,6 +17,7 @@ import de.mwmrs.nexura.core.menu.MenuItem.TargetType;
 import de.mwmrs.nexura.core.term.Term;
 import de.mwmrs.nexura.core.theme.ThemeRegistry;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Event;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import jakarta.transaction.Transactional;
@@ -52,8 +54,11 @@ public class MenuManager {
     private final EntityManager entityManager;
     private final ContentEditor contentEditor;
     private final ThemeRegistry themes;
+    private final Event<SiteChanged> siteChanged;
 
-    MenuManager(EntityManager entityManager, ContentEditor contentEditor, ThemeRegistry themes) {
+    MenuManager(EntityManager entityManager, ContentEditor contentEditor, ThemeRegistry themes,
+            Event<SiteChanged> siteChanged) {
+        this.siteChanged = siteChanged;
         this.entityManager = entityManager;
         this.contentEditor = contentEditor;
         this.themes = themes;
@@ -90,6 +95,7 @@ public class MenuManager {
         entityManager.persist(menu);
         insert(menu.id, null, items);
         entityManager.flush();
+        siteChanged.fire(new SiteChanged("menu created"));
         return detail(viewer, menu);
     }
 
@@ -106,6 +112,7 @@ public class MenuManager {
         insert(menu.id, null, items);
         menu.version++;
         entityManager.flush();
+        siteChanged.fire(new SiteChanged("menu updated"));
         return detail(viewer, menu);
     }
 
@@ -117,6 +124,7 @@ public class MenuManager {
         requireVersion(menu.version, expectedVersion);
         entityManager.remove(menu);
         entityManager.flush();
+        siteChanged.fire(new SiteChanged("menu deleted"));
     }
 
     // Internals

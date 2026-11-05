@@ -11,6 +11,7 @@ import de.mwmrs.nexura.core.auth.OneTimeTokens.Purpose;
 import de.mwmrs.nexura.core.auth.SecurityEvents;
 import de.mwmrs.nexura.core.auth.SecurityEvents.Type;
 import de.mwmrs.nexura.core.auth.SessionService;
+import de.mwmrs.nexura.core.cache.SiteChanged;
 import de.mwmrs.nexura.core.content.ContentAcl.PrincipalType;
 import de.mwmrs.nexura.core.editing.InvalidInputException;
 import de.mwmrs.nexura.core.editing.Slugs;
@@ -20,6 +21,7 @@ import de.mwmrs.nexura.core.user.AppUser;
 import de.mwmrs.nexura.core.user.EmailAddresses;
 import de.mwmrs.nexura.core.user.UserGroup;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Event;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import jakarta.transaction.Transactional;
@@ -55,9 +57,12 @@ public class UserManager {
     private final SecurityEvents events;
     private final IpHasher ipHasher;
     private final Clock clock;
+    private final Event<SiteChanged> siteChanged;
 
     UserManager(EntityManager entityManager, AuthService auth, InvitationService invitations,
-            SessionService sessions, OneTimeTokens tokens, SecurityEvents events, IpHasher ipHasher, Clock clock) {
+            SessionService sessions, OneTimeTokens tokens, SecurityEvents events, IpHasher ipHasher, Clock clock,
+            Event<SiteChanged> siteChanged) {
+        this.siteChanged = siteChanged;
         this.entityManager = entityManager;
         this.auth = auth;
         this.invitations = invitations;
@@ -200,6 +205,7 @@ public class UserManager {
         user.active = input.active();
         user.version++;
         entityManager.flush();
+        siteChanged.fire(new SiteChanged("user updated"));
 
         if (emailChanged) {
             for (Purpose purpose : List.of(Purpose.INVITE, Purpose.PASSWORD_RESET, Purpose.EMAIL_CHANGE)) {
@@ -321,6 +327,7 @@ public class UserManager {
         Acls.removePrincipal(entityManager, PrincipalType.USER, id);
         entityManager.remove(user);
         entityManager.flush();
+        siteChanged.fire(new SiteChanged("user deleted"));
 
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("by", actor.userId());
