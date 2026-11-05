@@ -36,7 +36,7 @@
         <compiler-plugin.version>3.16.0</compiler-plugin.version>
         <surefire-plugin.version>3.6.1</surefire-plugin.version>
         <jandex-plugin.version>3.6.0</jandex-plugin.version>
-        <enforcer-plugin.version>3.6.3</enforcer-plugin.version>
+        <enforcer-plugin.version>3.7.0</enforcer-plugin.version>
         <jar-plugin.version>3.5.1</jar-plugin.version>
         <cyclonedx-plugin.version>2.9.3</cyclonedx-plugin.version>
         <antrun-plugin.version>3.2.0</antrun-plugin.version>
