@@ -11,7 +11,9 @@ import de.mwmrs.nexura.core.content.SearchPage;
 import de.mwmrs.nexura.core.content.Visibility;
 import de.mwmrs.nexura.core.html.UrlPolicy;
 import de.mwmrs.nexura.core.link.Permalinks;
+import de.mwmrs.nexura.core.link.SiteUrls;
 import de.mwmrs.nexura.core.media.MediaImages;
+import de.mwmrs.nexura.core.media.ShareImage;
 import de.mwmrs.nexura.core.menu.MenuEntry;
 import de.mwmrs.nexura.core.render.BlockRenderer;
 import de.mwmrs.nexura.core.setting.SiteSettings;
@@ -44,19 +46,24 @@ public class ViewMapper {
     private final BlockRenderer blockRenderer;
     private final AccessControl accessControl;
     private final MediaImages mediaImages;
+    private final SiteUrls urls;
 
     ViewMapper(Permalinks permalinks, UserService userService, TermService termService, BlockRenderer blockRenderer,
-            AccessControl accessControl, MediaImages mediaImages) {
+            AccessControl accessControl, MediaImages mediaImages, SiteUrls urls) {
         this.permalinks = permalinks;
         this.userService = userService;
         this.termService = termService;
         this.blockRenderer = blockRenderer;
         this.accessControl = accessControl;
         this.mediaImages = mediaImages;
+        this.urls = urls;
     }
 
     public static SiteView site(SiteSettings site) {
-        return new SiteView(site.title(), site.tagline(), site.locale().toLanguageTag(), "/");
+        Locale locale = site.locale();
+        String ogLocale = locale.getCountry().isEmpty() ? locale.getLanguage()
+                : locale.getLanguage() + "_" + locale.getCountry();
+        return new SiteView(site.title(), site.tagline(), locale.toLanguageTag(), "/", ogLocale, Permalinks.FEED);
     }
 
     public static ViewerView viewer(Viewer viewer) {
@@ -90,7 +97,15 @@ public class ViewMapper {
         boolean isPublic = accessControl.effectiveVisibility(content.id).orElse(null) == Visibility.PUBLIC;
         String url = permalinks.of(content, site);
         JsonNode seo = content.seo;
-        String canonical = seo == null ? null : UrlPolicy.check(seo.path("canonical").asText(null)).orElse(null);
+        String canonical = explicitCanonical(content);
+        if (canonical == null) {
+            // The page shown at / is canonical there, not under its own path (and only / is in the sitemap).
+            canonical = isFrontPage(content, site) ? "/" : url;
+        }
+        boolean post = content.type == ContentType.POST;
+        ShareImage image = content.featuredMediaId == null || !isPublic || preview ? null
+                : mediaImages.shareable(content.featuredMediaId).map(i -> i.withUrl(urls.absolute(i.url())))
+                        .orElse(null);
         return new ContentView(
                 content.type.name().toLowerCase(Locale.ROOT),
                 content.title,
@@ -108,10 +123,36 @@ public class ViewMapper {
                 content.layout,
                 new SeoView(
                         text(seo, "title", content.title),
-                        text(seo, "description", excerpt(content)),
-                        canonical == null ? url : canonical,
-                        preview || !isPublic || (seo != null && seo.path("noindex").asBoolean(false))),
+                        description(content),
+                        urls.absolute(canonical),
+                        preview || !isPublic || (seo != null && seo.path("noindex").asBoolean(false)),
+                        post ? "article" : "website",
+                        image,
+                        post ? iso(content.publishedAt) : null,
+                        post ? iso(content.updatedAt) : null),
                 isPublic);
+    }
+
+    /** SEO data of a page that is not a single post or page; {@code path} null: no canonical. */
+    public SeoView page(String title, String description, String path, boolean noindex) {
+        return SeoView.page(title, description, path == null ? null : urls.absolute(path), noindex);
+    }
+
+    /** The meta description: {@code seo.description}, else the excerpt (also used by feeds). */
+    public static String description(Content content) {
+        return text(content.seo, "description", excerpt(content));
+    }
+
+    /** {@code seo.canonical} if set and allowed by the URL policy, else null. */
+    public static String explicitCanonical(Content content) {
+        JsonNode seo = content.seo;
+        return seo == null ? null : UrlPolicy.check(seo.path("canonical").asText(null)).orElse(null);
+    }
+
+    /** Whether the content is the static page shown to anonymous visitors at {@code /}. */
+    public static boolean isFrontPage(Content content, SiteSettings site) {
+        return content.type == ContentType.PAGE && content.id != null
+                && site.frontPagePublic().equals(String.valueOf(content.id));
     }
 
     public static PaginationView pagination(ContentPage page, String base) {
@@ -142,7 +183,8 @@ public class ViewMapper {
     }
 
     public static TermView term(Term term, long count) {
-        return new TermView(term.taxonomy.name().toLowerCase(Locale.ROOT), term.name, term.slug, Permalinks.term(term), term.description, count);
+        return new TermView(term.taxonomy.name().toLowerCase(Locale.ROOT), term.name, term.slug, Permalinks.term(term),
+                term.description, count, term.taxonomy == Taxonomy.CATEGORY ? Permalinks.feed(term) : null);
     }
 
     public static AuthorView author(AppUser user) {

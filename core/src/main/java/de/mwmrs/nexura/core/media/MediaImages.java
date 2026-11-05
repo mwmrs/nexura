@@ -6,6 +6,7 @@ import jakarta.persistence.EntityManager;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.StringJoiner;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -52,6 +53,21 @@ public class MediaImages {
                 .setParameter("pdf", MediaFormat.PDF)
                 .getResultStream()
                 .collect(Collectors.toMap(m -> m.id, this::view));
+    }
+
+    /**
+     * The original of a public, not deleted image as link preview; empty for protected media,
+     * PDFs and missing IDs (protected media would only show a broken preview elsewhere).
+     */
+    public Optional<ShareImage> shareable(long id) {
+        return entityManager.createQuery("from Media m where m.id = :id and m.deletedAt is null"
+                        + " and m.format <> :pdf and m.visibility = :public", Media.class)
+                .setParameter("id", id)
+                .setParameter("pdf", MediaFormat.PDF)
+                .setParameter("public", MediaVisibility.PUBLIC)
+                .getResultStream()
+                .findFirst()
+                .map(m -> new ShareImage(originalUrl(m), m.width, m.height, m.altText == null ? "" : m.altText));
     }
 
     /** Where the stored file is delivered (SPEC §11). */

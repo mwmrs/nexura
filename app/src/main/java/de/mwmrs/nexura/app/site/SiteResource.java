@@ -1,6 +1,7 @@
 package de.mwmrs.nexura.app.site;
 
 import de.mwmrs.nexura.core.editing.ContentPreviews;
+import de.mwmrs.nexura.core.site.SiteDocuments;
 import de.mwmrs.nexura.core.site.SiteResult;
 import de.mwmrs.nexura.core.site.SiteService;
 import de.mwmrs.nexura.core.term.Taxonomy;
@@ -18,6 +19,7 @@ import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriInfo;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
 import org.jboss.logging.Logger;
@@ -38,6 +40,7 @@ public class SiteResource {
     private final ContentPreviews previews;
     private final ViewerResolver viewers;
     private final SiteResponses responses;
+    private final SiteDocuments documents;
 
     @Context
     UriInfo uri;
@@ -45,8 +48,10 @@ public class SiteResource {
     @Context
     Request request;
 
-    SiteResource(SiteService site, ContentPreviews previews, ViewerResolver viewers, SiteResponses responses) {
+    SiteResource(SiteService site, ContentPreviews previews, ViewerResolver viewers, SiteResponses responses,
+            SiteDocuments documents) {
         this.site = site;
+        this.documents = documents;
         this.previews = previews;
         this.viewers = viewers;
         this.responses = responses;
@@ -135,6 +140,45 @@ public class SiteResource {
                 .build();
     }
 
+    /**
+     * RSS feed of the newest public posts; the same for every viewer and never indexed. The
+     * generated files answer any {@code Accept} header, their type is fixed.
+     */
+    @GET
+    @Path("feed")
+    @Produces(MediaType.WILDCARD)
+    public Response feed() {
+        return noindex(responses.document(Optional.of(documents.feed()), viewers.viewer().isAuthenticated(), request));
+    }
+
+    @GET
+    @Path("category/{slug}/feed")
+    @Produces(MediaType.WILDCARD)
+    public Response categoryFeed(@PathParam("slug") String slug) {
+        return noindex(responses.document(documents.categoryFeed(slug), viewers.viewer().isAuthenticated(), request));
+    }
+
+    @GET
+    @Path("sitemap.xml")
+    @Produces(MediaType.WILDCARD)
+    public Response sitemap() {
+        return responses.document(Optional.of(documents.sitemap()), viewers.viewer().isAuthenticated(), request);
+    }
+
+    @GET
+    @Path("robots.txt")
+    @Produces(MediaType.WILDCARD)
+    public Response robots() {
+        return responses.document(Optional.of(documents.robots()), viewers.viewer().isAuthenticated(), request);
+    }
+
+    @GET
+    @Path(".well-known/security.txt")
+    @Produces(MediaType.WILDCARD)
+    public Response securityTxt() {
+        return responses.document(documents.securityTxt(), viewers.viewer().isAuthenticated(), request);
+    }
+
     /** Posts under the permalink pattern and hierarchical pages (trailing slashes: {@link RedirectFilter}). */
     @GET
     @Path("{path: .+}")
@@ -157,6 +201,10 @@ public class SiteResource {
             result = site.error(viewers.viewer(), path());
         }
         return responses.of(result, request);
+    }
+
+    private static Response noindex(Response response) {
+        return Response.fromResponse(response).header("X-Robots-Tag", "noindex").build();
     }
 
     private Response permanent(String location) {

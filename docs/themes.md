@@ -66,7 +66,8 @@ Zugriffskontrolle bereits für den Betrachter gefiltert.
 
 | Name | Inhalt |
 |---|---|
-| `site` | `title`, `tagline`, `language` (für `<html lang>`), `homeUrl` |
+| `site` | `title`, `tagline`, `language` (für `<html lang>`), `homeUrl`, `ogLocale` (für `og:locale`, z. B. `de_DE`), `feedUrl` (RSS-Feed aller öffentlichen Beiträge) |
+| `seo` | Metadaten der Seite für `<head>` mit allen Fallbacks: `title`, `description` (oder leer), `canonical` (absolute Adresse, leer bei Suche und Fehlerseiten), `noindex`, `type` (`article` oder `website`), `image` (Vorschaubild mit `url`, `width`, `height`, `alt`; nur bei öffentlichen Medien an öffentlichen Inhalten, sonst leer), `publishedIso` und `modifiedIso` (nur bei Beiträgen). Jede Seite hat es; Suche, 404, Fehler- und Konto-Seiten sind `noindex` |
 | `theme` | `name`, `version`, `assets` (URL-Präfix), `stylesheet` (URL oder leer), `settings` |
 | `viewer` | `authenticated`, `displayName`, `role`. Keine IDs, keine E-Mail-Adressen |
 | `request` | `path` |
@@ -74,10 +75,10 @@ Zugriffskontrolle bereits für den Betrachter gefiltert.
 | `regions` | `regions.<bereich>` ist wahr, wenn der Bereich für diesen Betrachter Widgets enthält |
 | `layout` | aktive Layout-Variante oder leer |
 | `template` | Name des gewählten Templates (z. B. für eine Klasse am `<body>`) |
-| `content` | Beitrag oder Seite: `type`, `title`, `slug`, `url`, `excerpt`, `body` (fertiges HTML), `featuredImage` (Beitragsbild als Bild-Objekt, sonst leer), `author` (`name`, `url`), `publishedIso`, `publishedLabel`, `categories`, `tags`, `layout`, `seo` (`title`, `description`, `canonical`, `noindex`), `isPublic` |
+| `content` | Beitrag oder Seite: `type`, `title`, `slug`, `url`, `excerpt`, `body` (fertiges HTML), `featuredImage` (Beitragsbild als Bild-Objekt, sonst leer), `author` (`name`, `url`), `publishedIso`, `publishedLabel`, `categories`, `tags`, `layout`, `seo` (wie oben), `isPublic` |
 | `posts` | Beitragsliste: `items` (je `title`, `url`, `excerpt`, `publishedIso`, `publishedLabel`, `author`, `categories`) und `pagination` (`page`, `pageCount`, `total`, `previousUrl`, `nextUrl`) |
 | `previous`, `next` | Nachbarbeiträge in der Einzelansicht (oder leer) |
-| `term` | Kategorie oder Schlagwort im Archiv: `taxonomy`, `name`, `slug`, `url`, `description` |
+| `term` | Kategorie oder Schlagwort im Archiv: `taxonomy`, `name`, `slug`, `url`, `description`, `feedUrl` (RSS-Feed der Kategorie, bei Schlagwörtern leer) |
 | `author` | Autor im Archiv: `name`, `url` |
 | `front` | Art der Startseite: `posts`, `widgets` oder die ID der statischen Seite |
 | `search` | nur auf der Suchseite: `query` (der gesuchte Text, leer ohne Suche), `hits` (je `title`, `url`, `type` (`post` oder `page`), `publishedIso` und `publishedLabel` (bei Seiten leer), `snippet`) und `pagination` wie bei `posts`. `snippet` ist eine Liste von Textteilen (`text`, `match`); gefundene Begriffe haben `match` gesetzt, z. B. `{#for part in hit.snippet}{#if part.match}<mark>{part.text}</mark>{#else}{part.text}{/if}{/for}`. Zusätzlich stehen die Treffer als `posts` bereit, damit Themes ohne `search`-Template sie mit `index` als Liste zeigen |
@@ -85,6 +86,12 @@ Zugriffskontrolle bereits für den Betrachter gefiltert.
 | `preview` | wahr in der Vorschau (`/preview/{token}`) mit dem Zwischenstand aus dem Editor, sonst falsch. Das Standard-Theme zeigt dann einen Hinweis oben auf der Seite |
 
 Nicht zutreffende Objekte sind vorhanden, aber leer. `{#if content}` ist deshalb immer erlaubt.
+
+Das Standard-Theme gibt die Metadaten im Partial `partials/meta` aus (Description, `robots`,
+Canonical, OpenGraph, Twitter-Card, `article:*`); sein Layout bindet es ein, wenn ein Template
+keinen eigenen `{#meta}`-Block setzt, und verweist mit `<link rel="alternate">` auf die Feeds.
+JSON-LD gibt es nicht, weil die CSP kein inline `<script>` erlaubt. Feeds, Sitemap, `robots.txt`
+und `security.txt` erzeugt Nexura selbst; Themes haben darauf keinen Einfluss.
 
 Alle Ausgaben mit `{…}` werden HTML-escaped. `content.body` ist bereits sicheres HTML aus dem
 Renderer und wird unverändert ausgegeben.
@@ -118,10 +125,11 @@ Die Formulare selbst liegen als Partials in Nexura und lassen sich wie Widget-Pa
 ```html
 {#include partials/layout sidebar=false wide=false}
 {#title}Anmelden – {site.title}{/title}
-{#meta}<meta name="robots" content="noindex">{/meta}
 {#main}{#include partials/auth-login /}{/main}
 {/include}
 ```
+
+Konto-Seiten sind immer `noindex` (`seo.noindex`).
 
 | Partial | Template | Schritte (`auth.step`) |
 |---|---|---|

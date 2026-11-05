@@ -2,6 +2,7 @@ package de.mwmrs.nexura.app.web;
 
 import de.mwmrs.nexura.core.auth.KeyRing;
 import de.mwmrs.nexura.core.config.NexuraConfig;
+import de.mwmrs.nexura.core.site.SecurityTxt;
 import io.quarkus.runtime.LaunchMode;
 import io.quarkus.runtime.StartupEvent;
 import io.quarkus.runtime.configuration.MemorySize;
@@ -12,6 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.jboss.logging.Logger;
 
 /**
  * Refuses to start the web app in production without the settings that login, e-mails, sessions
@@ -23,6 +25,8 @@ public class WebConfigGuard {
     /** Room for the multipart envelope and the text fields of an upload. */
     static final long MULTIPART_ENVELOPE = 64 * 1024;
 
+    private static final Logger LOG = Logger.getLogger(WebConfigGuard.class);
+
     private final NexuraConfig config;
     private final long maxBodySize;
 
@@ -33,8 +37,16 @@ public class WebConfigGuard {
     }
 
     void onStart(@Observes StartupEvent event) {
+        // A malformed security.txt is refused in every mode, so it never reaches production.
+        List<String> securityTxt = SecurityTxt.check(config.securityTxt());
+        if (!securityTxt.isEmpty()) {
+            throw new IllegalStateException("Invalid configuration: " + String.join("; ", securityTxt));
+        }
         if (LaunchMode.current() != LaunchMode.NORMAL) {
             return;
+        }
+        if (config.securityTxt().contact().isEmpty()) {
+            LOG.warn("nexura.security-txt.contact is not set, /.well-known/security.txt answers 404");
         }
         List<String> violations = check(config, maxBodySize);
         if (!violations.isEmpty()) {

@@ -76,6 +76,55 @@ class PublicSiteTest {
                 .body(not(containsString(">Vorstand</a>")));
     }
 
+    /** SPEC §8.3: absolute canonical, OpenGraph and Twitter card, feed links. */
+    @Test
+    void postCarriesSeoMetadata() {
+        String url = "https://nexura.test" + post("willkommen-bei-nexura");
+        get(post("willkommen-bei-nexura")).statusCode(200)
+                .body(containsString("<meta property=\"og:type\" content=\"article\">"))
+                .body(containsString("<meta property=\"og:title\" content=\"Willkommen bei Nexura\">"))
+                .body(containsString("<meta property=\"og:url\" content=\"" + url + "\">"))
+                .body(containsString("<meta property=\"og:locale\" content=\"de_DE\">"))
+                .body(containsString("<meta property=\"og:site_name\" content=\"Nexura\">"))
+                .body(containsString("<meta property=\"article:published_time\" content=\""))
+                .body(containsString("<meta property=\"article:modified_time\" content=\""))
+                .body(containsString("<meta name=\"twitter:card\" content=\"summary\">"))
+                .body(not(containsString("og:image")))
+                .body(containsString("<link rel=\"alternate\" type=\"application/rss+xml\" title=\"Nexura\" href=\"/feed\">"));
+    }
+
+    @Test
+    void frontPageAndArchivesCarrySeoMetadata() {
+        get("/").statusCode(200)
+                .body(containsString("<link rel=\"canonical\" href=\"https://nexura.test/\">"))
+                .body(containsString("<meta name=\"description\" content=\"Ein sicheres, schlankes CMS\">"))
+                .body(containsString("<meta property=\"og:type\" content=\"website\">"))
+                .body(not(containsString("noindex")))
+                .body(not(containsString("article:published_time")));
+        get("/category/vereinsleben").statusCode(200)
+                .body(containsString("<link rel=\"canonical\" href=\"https://nexura.test/category/vereinsleben\">"))
+                .body(containsString("<meta property=\"og:title\" content=\"Vereinsleben\">"))
+                .body(containsString("href=\"/category/vereinsleben/feed\">"))
+                .body(not(containsString("noindex")));
+        get("/category/vereinsleben/page/2").statusCode(200)
+                .body(containsString("<link rel=\"canonical\" href=\"https://nexura.test/category/vereinsleben/page/2\">"));
+        get("/tag/anleitung").statusCode(200)
+                .body(containsString("<link rel=\"canonical\" href=\"https://nexura.test/tag/anleitung\">"))
+                .body(not(containsString("/tag/anleitung/feed")));
+        get("/author/anna-autorin").statusCode(200)
+                .body(containsString("<link rel=\"canonical\" href=\"https://nexura.test/author/anna-autorin\">"));
+        get("/gibt-es-nicht").statusCode(404)
+                .body(containsString("<meta name=\"robots\" content=\"noindex\">"))
+                .body(not(containsString("rel=\"canonical\"")));
+    }
+
+    @Test
+    @TestSecurity(user = "mitglied")
+    void membersContentIsNotIndexed() {
+        get(post("neuigkeiten-fuer-mitglieder")).statusCode(200)
+                .body(containsString("<meta name=\"robots\" content=\"noindex\">"));
+    }
+
     @Test
     void unchangedPageAnswersNotModified() {
         String etag = get("/").extract().header("ETag");
@@ -88,7 +137,8 @@ class PublicSiteTest {
                 .header("Cache-Control", PUBLIC_CACHE)
                 .body(containsString("nx-template-single\""))
                 .body(containsString("<h1 class=\"entry-title\">Willkommen bei Nexura</h1>"))
-                .body(containsString("<link rel=\"canonical\" href=\"" + post("willkommen-bei-nexura") + "\">"))
+                .body(containsString("<link rel=\"canonical\" href=\"https://nexura.test" + post("willkommen-bei-nexura")
+                        + "\">"))
                 .body(containsString("has-sidebar"))
                 .body(containsString("nx-widget-recent-posts"))
                 .body(containsString("rel=\"tag\">Anleitung</a>"))

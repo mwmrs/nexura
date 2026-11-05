@@ -129,6 +129,26 @@ public class ContentService {
                 .getResultList();
     }
 
+    /** Live posts and pages the viewer may read, most recently updated first (for the sitemap). */
+    public List<Content> liveContent(Viewer viewer, int limit) {
+        Condition readable = accessControl.readable(viewer, "c");
+        return readable.bind(entityManager.createQuery("from Content c where c.type in :types and "
+                        + LIVE + " and " + readable.hql() + " order by c.updatedAt desc, c.id desc", Content.class))
+                .setParameter("types", List.of(ContentType.POST, ContentType.PAGE))
+                .setParameter("live", ContentStatus.PUBLISHED)
+                .setParameter("now", now())
+                .setMaxResults(limit)
+                .getResultList();
+    }
+
+    /** IDs of the authors with at least one live post the viewer may read. */
+    public List<Long> authorsWithPosts(Viewer viewer) {
+        Query where = postsWhere(viewer, ContentFilter.NONE);
+        return where.bind(entityManager.createQuery(
+                        "select distinct c.authorId from Content c where " + where.hql, Long.class))
+                .getResultList();
+    }
+
     /** Slug path of a page from the root, e.g. {@code [ueber-uns, team]}. */
     public List<String> pagePath(Content page) {
         @SuppressWarnings("unchecked")

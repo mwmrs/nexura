@@ -206,6 +206,19 @@ Die CLI wird beim ersten Build heruntergeladen (gepinnte Version, SHA-256 geprü
 `~/.m2/repository/.cache/nexura/` abgelegt. Nach Änderungen an `themes/default` baut
 `mvn -pl themes/default install` neu; siehe [Themes](themes.md).
 
+## security.txt
+
+`/.well-known/security.txt` (RFC 9116) nennt, wohin Sicherheitslücken gemeldet werden. Ohne
+Kontakt gibt es die Datei nicht (404, beim Start eine Warnung im Log). Ungültige Werte verhindern
+den Start, auch in der Entwicklung.
+
+| Variable | Standard | Bedeutung |
+|---|---|---|
+| `NEXURA_SECURITY_TXT_CONTACT` | leer | `mailto:`- oder `https:`-Adressen, durch Kommas getrennt |
+| `NEXURA_SECURITY_TXT_POLICY` | leer | `https:`-Adresse der Richtlinie zur Meldung von Lücken |
+| `NEXURA_SECURITY_TXT_PREFERRED_LANGUAGES` | `de, en` | Sprachen für Meldungen |
+| `NEXURA_SECURITY_TXT_EXPIRES_DAYS` | `180` | `Expires` liegt so viele Tage in der Zukunft (1–365); die Datei wird täglich neu datiert |
+
 ## Caching
 
 Öffentliche Seiten für nicht angemeldete Besucher dürfen zwischengespeichert werden, alles andere
@@ -215,6 +228,10 @@ erhält `Cache-Control: private, no-store`:
 |---|---|---|
 | `NEXURA_SITE_CACHE_MAX_AGE` | `60` | Browser-Cache in Sekunden |
 | `NEXURA_SITE_CACHE_SHARED_MAX_AGE` | `300` | Cache in Proxy/CDN (`s-maxage`) in Sekunden |
+
+Feeds (`/feed`, `/category/<slug>/feed`), `/sitemap.xml`, `/robots.txt` und
+`/.well-known/security.txt` sind für alle Besucher gleich und werden für nicht angemeldete Besucher mit denselben Werten
+öffentlich gecacht.
 
 Theme-Assets unter `/theme-assets/<theme>/<version>/` werden ein Jahr lang gecacht; die Version
 steht in der URL, das Stylesheet hat zusätzlich einen Inhalts-Hash im Dateinamen.

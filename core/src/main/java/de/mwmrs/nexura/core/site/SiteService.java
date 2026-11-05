@@ -92,11 +92,14 @@ public class SiteService {
                     && found.content().type == ContentType.PAGE) {
                 ContentView content = viewMapper.content(found.content(), request.site);
                 data.put("content", content);
+                data.put("seo", content.seo());
                 return render(request, chain, 200, content.isPublic());
             }
             mode = "posts";
             data.put("front", mode);
         }
+        data.put("seo", viewMapper.page(request.site.title(), request.site.tagline(), Permalinks.paged("/", page),
+                false));
         if (mode.equals("widgets")) {
             return page == 1 ? render(request, chain, 200, true) : notFound(request);
         }
@@ -142,9 +145,14 @@ public class SiteService {
             return notFound(request);
         }
         request.data().put("term", ViewMapper.term(term.get(), 0));
+        String base = Permalinks.term(term.get());
+        String description = term.get().description;
+        request.data().put("seo", viewMapper.page(term.get().name,
+                description == null || description.isBlank() ? term.get().name : description,
+                Permalinks.paged(base, page), false));
         List<String> chain = taxonomy == Taxonomy.CATEGORY
                 ? TemplateResolver.category(slug) : TemplateResolver.tag(slug);
-        return postList(request, chain, ContentFilter.term(term.get().id), page, Permalinks.term(term.get()));
+        return postList(request, chain, ContentFilter.term(term.get().id), page, base);
     }
 
     /** {@code /author/{slug}}, paginated. */
@@ -155,6 +163,8 @@ public class SiteService {
             return notFound(request);
         }
         request.data().put("author", ViewMapper.author(author.get()));
+        request.data().put("seo", viewMapper.page(author.get().displayName, "Beiträge von " + author.get().displayName,
+                Permalinks.paged(Permalinks.author(author.get()), page), false));
         return postList(request, TemplateResolver.author(), ContentFilter.author(author.get().id), page,
                 Permalinks.author(author.get()));
     }
@@ -172,6 +182,7 @@ public class SiteService {
             return notFound(request);
         }
         PaginationView pagination = ViewMapper.searchPagination(hits, normalized);
+        request.data().put("seo", viewMapper.page("Suche", null, null, true));
         request.data().put("search", new SearchView(normalized, viewMapper.searchHits(hits.hits(), request.site),
                 pagination));
         request.data().put("posts", new PostsView(viewMapper.summaries(
@@ -225,6 +236,7 @@ public class SiteService {
     private SiteResult single(Request request, Content content, boolean preview) {
         ContentView view = viewMapper.content(content, request.site, preview);
         request.data().put("content", view);
+        request.data().put("seo", view.seo());
         request.data().put("layout", view.layout() == null ? "" : view.layout());
         List<String> chain;
         if (content.type == ContentType.POST) {
@@ -254,6 +266,7 @@ public class SiteService {
     }
 
     private SiteResult notFound(Request request) {
+        request.data().put("seo", viewMapper.page(request.site.title(), null, null, true));
         return render(request, TemplateResolver.notFound(), 404, true);
     }
 
@@ -287,6 +300,8 @@ public class SiteService {
         }
         data.put("layout", "");
         data.put("preview", false);
+        // Errors, account pages and anything else without its own metadata: never indexed.
+        data.put("seo", viewMapper.page(site.title(), null, null, true));
         Map<String, Object> widgetData = Map.copyOf(Map.of("site", data.get("site"), "theme", data.get("theme"),
                 "viewer", data.get("viewer")));
         data.put("regions", new RegionsView(theme, new WidgetContext(viewer, site, path), engine, widgetData));
