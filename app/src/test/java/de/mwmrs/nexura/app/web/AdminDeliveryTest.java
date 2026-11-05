@@ -29,6 +29,14 @@ class AdminDeliveryTest {
     }
 
     @Test
+    void adminWithoutSlashRedirectsToTheShell() {
+        given().redirects().follow(false).get("/admin")
+                .then()
+                .statusCode(301)
+                .header("Location", "/admin/");
+    }
+
+    @Test
     void missingAssetsAreNotAnsweredWithTheShell() {
         given().get("/admin/assets/missing.js").then().statusCode(404);
     }
