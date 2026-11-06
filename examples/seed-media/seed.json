@@ -1,0 +1,46 @@
+{
+  "media": [
+    {"file": "schreibtisch.jpg", "alt": "Aufgeräumter Schreibtisch mit Bildschirm, Tastatur und Kaffeetasse"},
+    {"file": "sommerwiese.jpg", "alt": "Frau mit Sonnenbrille und Blumen auf einer sommerlichen Wiese"},
+    {"file": "erdbeeren.jpg", "alt": "Frische Erdbeeren in einer Kiste", "caption": "Erdbeeren vom Hof nebenan"},
+    {"file": "trauben.jpg", "alt": "Dunkle Weintrauben am Rebstock", "caption": "Trauben für die Bowle"},
+    {"file": "kochen.jpg", "alt": "Zwiebeln, Kräuter und Pfeffer auf einem Holzbrett", "caption": "Vorbereitung am Grillstand"},
+    {"file": "parkbank.jpg", "alt": "Zwei Menschen auf einer Bank am Meer bei Sonnenuntergang"},
+    {"file": "huegel.jpg", "alt": "Grüne Hügel mit einer Straße im Nebel"},
+    {"file": "fjord.jpg", "alt": "Blick von einer Felskante auf einen Fjord"},
+    {"file": "cafe.jpg", "alt": "Holztisch mit Kaffeetasse in einem hellen Café", "visibility": "protected"},
+    {"file": "kanu.jpg", "alt": "Frau im Kanu auf einem Bergsee"},
+    {"file": "wald.jpg", "alt": "Wald und Felswände an einem Fluss"},
+    {"file": "kanal.jpg", "alt": "Bunte Häuser an einem Kanal mit Booten"},
+    {"file": "wanderung.jpg", "alt": "Wanderer mit Rucksack vor einem Bergtal"},
+    {"file": "kaffee.jpg", "alt": "Cappuccino neben einer Tischglocke"},
+    {"file": "wasserfall.jpg", "alt": "Wasserfall in einem moosgrünen Wald"},
+    {"file": "stadt.jpg", "alt": "Belebte Straße mit Rollern und Bussen"},
+    {"file": "tee.jpg", "alt": "Teekanne und Blumen auf einem Tisch"}
+  ],
+  "contents": [
+    {"type": "post", "slug": "willkommen-bei-nexura", "featured": "schreibtisch.jpg"},
+    {"type": "post", "slug": "alle-blocktypen", "blocks": [
+      {"type": "image", "file": "fjord.jpg", "caption": "Ein Bild mit Bildunterschrift", "align": "wide"},
+      {"type": "gallery", "files": ["kanu.jpg", "wald.jpg", "wasserfall.jpg", "wanderung.jpg"], "columns": 2}
+    ]},
+    {"type": "post", "slug": "sommerfest", "featured": "sommerwiese.jpg", "blocks": [
+      {"type": "gallery", "files": ["erdbeeren.jpg", "trauben.jpg", "kochen.jpg"], "columns": 3}
+    ]},
+    {"type": "post", "slug": "ohne-seitenleiste", "featured": "huegel.jpg", "blocks": [
+      {"type": "image", "file": "fjord.jpg", "caption": "Weite Blicke brauchen keine Seitenleiste."}
+    ]},
+    {"type": "post", "slug": "neuigkeiten-fuer-mitglieder", "featured": "cafe.jpg"},
+    {"type": "post", "slug": "vereinsnachricht-1", "featured": "kanu.jpg"},
+    {"type": "post", "slug": "vereinsnachricht-2", "featured": "wald.jpg"},
+    {"type": "post", "slug": "vereinsnachricht-3", "featured": "kanal.jpg"},
+    {"type": "post", "slug": "vereinsnachricht-4", "featured": "wanderung.jpg"},
+    {"type": "post", "slug": "vereinsnachricht-5", "featured": "kaffee.jpg"},
+    {"type": "post", "slug": "vereinsnachricht-6", "featured": "wasserfall.jpg"},
+    {"type": "post", "slug": "vereinsnachricht-7", "featured": "stadt.jpg"},
+    {"type": "post", "slug": "vereinsnachricht-8", "featured": "tee.jpg"},
+    {"type": "page", "slug": "ueber-uns", "blocks": [
+      {"type": "image", "file": "parkbank.jpg", "caption": "Gemeinsam statt allein."}
+    ]}
+  ]
+}

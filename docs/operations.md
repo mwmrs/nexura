@@ -241,6 +241,13 @@ oben). Das geschieht nur auf einer leeren Datenbank. Um die Beispieldaten neu ei
 Datenbank zurücksetzen: `./dev.sh --reset` oder `docker compose -f deploy/compose.dev.yaml down -v`. Die Liste der Migrationsorte wird beim Build
 festgelegt; das Produktions-Image enthält `db/seed` daher nie als Migrationsort.
 
+**Beispielbilder:** Beim ersten Start nach frisch eingespielten Beispieldaten lädt der Dev-Modus die
+Fotos aus `examples/seed-media/` über die normale Medienverarbeitung (vips, Garage) als `admin` hoch
+und hängt sie laut `seed.json` an Beiträge und Seiten (Beitragsbilder, Bild- und Galerieblöcke, ein
+geschütztes Bild beim Mitgliederbeitrag). Sobald es Medien gibt, passiert nichts mehr; um die
+Bilder neu zu bekommen, ebenfalls `./dev.sh --reset`. Garage muss dafür eingerichtet sein
+(`./dev.sh` erledigt das), sonst erscheint nur eine Warnung im Log.
+
 **Theme:** Das Stylesheet des Standard-Themes baut die Tailwind-Standalone-CLI im Maven-Build.
 Die CLI wird beim ersten Build heruntergeladen (gepinnte Version, SHA-256 geprüft) und unter
 `~/.m2/repository/.cache/nexura/` abgelegt. Nach Änderungen an `themes/default` baut
