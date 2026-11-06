@@ -698,7 +698,7 @@ java -jar nexura-importer.jar \
   --wp-table-prefix=wp_ \
   --wp-uploads-dir=/pfad/zu/wp-content/uploads \
   --wp-site-url=https://alte-domain.de \
-  [--dry-run] [--only=users,terms,media,content,comments,menus,settings]
+  [--dry-run] [--media-originals] [--only=users,terms,media,content,comments,menus,settings]
 ```
 
 Ziel-Datenbank und S3-Zugang kommen aus derselben Konfiguration wie die App. Passwörter werden nicht als Kommandozeilenargument übergeben, sondern aus Dateien bzw. Umgebungsvariablen gelesen. Der Importer verbindet sich zur WordPress-Datenbank nur lesend (Empfehlung: eigener Nur-Lese-Benutzer).
@@ -708,6 +708,7 @@ Ziel-Datenbank und S3-Zugang kommen aus derselben Konfiguration wie die App. Pas
 1. **Benutzer:** `wp_users` + Rolle aus `wp_usermeta` (`{prefix}capabilities`, PHP-serialisiert). administrator → admin, editor → editor, author → author, contributor → contributor, subscriber → member. Importierte Konten mit Rolle oberhalb von `member` erhalten `must_change_password` (siehe 13.5).
 2. **Taxonomien:** `wp_terms`, `wp_term_taxonomy` (nur `category`, `post_tag`), Hierarchie der Kategorien.
 3. **Medien:** Attachments aus `wp_posts`, Datei über `_wp_attached_file`, Alt-Text aus `_wp_attachment_image_alt`. Dateien durchlaufen dieselbe Prüfung und Neukodierung wie Uploads (Abschnitt 11). Nur Originale, keine WP-Thumbnails. SVG-Dateien werden nicht importiert, sondern im Bericht aufgeführt.
+   *Präzisiert vor M7:* „Original“ ist die Datei aus `_wp_attached_file`, also die Hauptdatei, die WordPress selbst ausliefert. Das ist bei im WordPress-Editor bearbeiteten Bildern die bearbeitete Fassung (`-e<zeitstempel>`), bei großen Uploads seit WordPress 5.3 die verkleinerte Fassung (`-scaled`). Mit `--media-originals` nimmt der Importer stattdessen das unverkleinerte Original aus `_wp_attachment_metadata.original_image`, sofern es vorhanden ist und unter `nexura.media.max-upload-size` bleibt; sonst bleibt es bei der Hauptdatei, und der Bericht nennt das Medium. Dateien, die auch als Hauptdatei zu groß sind oder die Prüfung nicht bestehen, werden nicht importiert, sondern im Bericht aufgeführt. Größenvarianten (`-<breite>x<höhe>`) werden nie importiert.
 4. **Inhalte:** `post` und `page` mit Status publish, draft, pending, private, future. Keine Revisionen, keine Auto-Drafts. Abbildung der Sichtbarkeit:
    - öffentlich → `public`,
    - `private` → `restricted` ohne ACL-Einträge (nur Eigentümer und Admins),
