@@ -2,6 +2,7 @@ package de.mwmrs.nexura.core.plugin;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import de.mwmrs.nexura.core.access.Role;
 import de.mwmrs.nexura.core.cache.SiteChanged;
 import de.mwmrs.nexura.core.schema.SettingsSchema;
 import de.mwmrs.nexura.plugin.PluginSettings;
@@ -59,6 +60,17 @@ public class PluginStates implements PluginSettings {
             throw new IllegalArgumentException("Unknown plugin " + pluginId);
         }
         return state;
+    }
+
+    /** Admin pages of the enabled plugins that the role may see, ordered by plugin ID. */
+    public List<PluginPage> adminPages(Role role) {
+        return registry.all().stream()
+                .filter(plugin -> enabled(plugin.id()))
+                .flatMap(plugin -> plugin.adminPages().stream()
+                        .filter(page -> page.roles().contains(role))
+                        .map(page -> new PluginPage(plugin.id(), page.path(), page.title(), page.component(),
+                                page.tile())))
+                .toList();
     }
 
     @Override

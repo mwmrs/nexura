@@ -6,6 +6,8 @@ import de.mwmrs.nexura.core.auth.AuthService;
 import de.mwmrs.nexura.core.auth.Client;
 import de.mwmrs.nexura.core.auth.CsrfTokens;
 import de.mwmrs.nexura.core.auth.CurrentSession;
+import de.mwmrs.nexura.core.plugin.PluginPage;
+import de.mwmrs.nexura.core.plugin.PluginStates;
 import de.mwmrs.nexura.core.user.AppUser;
 import de.mwmrs.nexura.core.user.UserService;
 import io.quarkus.security.Authenticated;
@@ -19,7 +21,7 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
-import java.util.Locale;
+import java.util.List;
 
 /**
  * The signed-in user for the admin. Login, second factor and re-authentication stay on the
@@ -30,9 +32,12 @@ import java.util.Locale;
 @Produces(MediaType.APPLICATION_JSON)
 public class AuthApi {
 
-    /** The current user and the token that state-changing API requests send as {@value ApiCsrfFilter#HEADER}. */
+    /**
+     * The current user, the token that state-changing API requests send as {@value ApiCsrfFilter#HEADER},
+     * and the admin pages of enabled plugins for the user's role.
+     */
     public record Me(@NotNull Long id, @NotNull String username, @NotNull String displayName, @NotNull String role,
-            @NotNull String csrfToken) {
+            @NotNull String csrfToken, @NotNull List<PluginPage> pluginPages) {
     }
 
     private final SecurityIdentity identity;
@@ -41,9 +46,11 @@ public class AuthApi {
     private final CsrfTokens csrf;
     private final ClientAddress clientAddress;
     private final RoutingContext routing;
+    private final PluginStates plugins;
 
     AuthApi(SecurityIdentity identity, UserService users, AuthService auth, CsrfTokens csrf,
-            ClientAddress clientAddress, RoutingContext routing) {
+            ClientAddress clientAddress, RoutingContext routing, PluginStates plugins) {
+        this.plugins = plugins;
         this.identity = identity;
         this.users = users;
         this.auth = auth;
@@ -57,8 +64,9 @@ public class AuthApi {
     public Me me() {
         CurrentSession session = session();
         AppUser user = users.findById(session.userId()).orElseThrow(() -> new NotAuthorizedException("Session"));
-        return new Me(user.id, user.username, user.displayName, session.role().name().toLowerCase(Locale.ROOT),
-                csrf.forSession(session.idHash()));
+        List<PluginPage> pages = session.role().isStaff() ? plugins.adminPages(session.role()) : List.of();
+        return new Me(user.id, user.username, user.displayName, session.role().code(),
+                csrf.forSession(session.idHash()), pages);
     }
 
     @POST

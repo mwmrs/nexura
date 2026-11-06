@@ -3,6 +3,7 @@ package de.mwmrs.nexura.app.plugin;
 import de.mwmrs.nexura.app.site.ViewerResolver;
 import de.mwmrs.nexura.app.web.ClientAddress;
 import de.mwmrs.nexura.core.access.Viewer;
+import de.mwmrs.nexura.core.admin.PluginEditorial;
 import de.mwmrs.nexura.core.auth.CsrfTokens;
 import de.mwmrs.nexura.core.auth.CurrentSession;
 import de.mwmrs.nexura.core.auth.IpHasher;
@@ -13,14 +14,18 @@ import de.mwmrs.nexura.plugin.PluginUser;
 import de.mwmrs.nexura.plugin.Visitor;
 import de.mwmrs.nexura.plugin.content.ContentAccess;
 import de.mwmrs.nexura.plugin.content.ContentInfo;
+import de.mwmrs.nexura.plugin.content.EditorialAccess;
+import de.mwmrs.nexura.plugin.content.EditorialInfo;
 import de.mwmrs.nexura.plugin.security.FormSecurity;
 import de.mwmrs.nexura.plugin.security.SecurityLog;
 import io.quarkus.security.identity.SecurityIdentity;
 import io.vertx.ext.web.RoutingContext;
 import jakarta.enterprise.context.RequestScoped;
 import java.time.Duration;
+import java.util.Collection;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * The request-bound services of {@code plugin-api} (SPEC §12): who is asking, content with their
@@ -28,7 +33,7 @@ import java.util.Optional;
  * get a proxy that resolves to the current request.
  */
 @RequestScoped
-public class PluginRequestServices implements Visitor, ContentAccess, FormSecurity, SecurityLog {
+public class PluginRequestServices implements Visitor, ContentAccess, EditorialAccess, FormSecurity, SecurityLog {
 
     private final ViewerResolver viewers;
     private final SecurityIdentity identity;
@@ -38,11 +43,13 @@ public class PluginRequestServices implements Visitor, ContentAccess, FormSecuri
     private final CsrfTokens csrf;
     private final PluginContentAccess contents;
     private final SecurityEvents events;
+    private final PluginEditorial editorial;
     private String ipHash;
 
     PluginRequestServices(ViewerResolver viewers, SecurityIdentity identity, RoutingContext routing,
             ClientAddress clientAddress, IpHasher ipHasher, CsrfTokens csrf, PluginContentAccess contents,
-            SecurityEvents events) {
+            SecurityEvents events, PluginEditorial editorial) {
+        this.editorial = editorial;
         this.viewers = viewers;
         this.identity = identity;
         this.routing = routing;
@@ -73,6 +80,21 @@ public class PluginRequestServices implements Visitor, ContentAccess, FormSecuri
     @Override
     public Optional<ContentInfo> readable(long id) {
         return contents.readable(viewers.viewer(), id);
+    }
+
+    @Override
+    public Set<Long> visibleIds() {
+        return editorial.visibleIds(viewers.viewer());
+    }
+
+    @Override
+    public Set<Long> ownIds() {
+        return editorial.ownIds(viewers.viewer());
+    }
+
+    @Override
+    public Map<Long, EditorialInfo> describe(Collection<Long> ids) {
+        return editorial.describe(viewers.viewer(), ids);
     }
 
     @Override
