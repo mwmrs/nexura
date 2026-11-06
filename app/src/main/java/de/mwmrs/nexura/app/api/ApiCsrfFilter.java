@@ -15,6 +15,7 @@ import java.util.Deque;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 import org.jboss.resteasy.reactive.server.ServerRequestFilter;
 import org.jboss.resteasy.reactive.server.WithFormRead;
 import org.jboss.resteasy.reactive.server.core.ResteasyReactiveRequestContext;
@@ -29,9 +30,10 @@ import org.jboss.resteasy.reactive.server.spi.ResteasyReactiveContainerRequestCo
  *
  * <p>Plugin endpoints marked {@link FormPost} receive plain HTML forms from the site instead; they
  * must be {@code application/x-www-form-urlencoded} and carry the token in the form field
- * {@value FormPost#FIELD}. {@link WithFormRead} makes RESTEasy Reactive read form bodies before
- * this filter (only for endpoints that take forms); the endpoint gets the same parsed form, so the
- * body is read once.
+ * {@value FormPost#FIELD}. They are checked by a second filter method with {@link WithFormRead},
+ * which runs after RESTEasy Reactive has read the form (the endpoint gets the same parsed form, so
+ * the body is read once). The header check runs before any body is read, so uploads and other
+ * requests without a valid header are refused without buffering them.
  */
 @Singleton
 public class ApiCsrfFilter {
@@ -50,9 +52,26 @@ public class ApiCsrfFilter {
         this.csrf = csrf;
     }
 
+    /** All state-changing API requests except {@link FormPost} endpoints: token in the header. */
+    @ServerRequestFilter
+    public Optional<Response> checkHeader(ResteasyReactiveContainerRequestContext request, ResourceInfo resource) {
+        if (isFormPost(resource)) {
+            return Optional.empty();
+        }
+        return check(request, () -> request.getHeaderString(HEADER));
+    }
+
+    /** {@link FormPost} endpoints: token in the form field, read after the form has been parsed. */
     @ServerRequestFilter
     @WithFormRead
-    public Optional<Response> checkToken(ResteasyReactiveContainerRequestContext request, ResourceInfo resource) {
+    public Optional<Response> checkFormField(ResteasyReactiveContainerRequestContext request, ResourceInfo resource) {
+        if (!isFormPost(resource)) {
+            return Optional.empty();
+        }
+        return check(request, () -> formToken(request));
+    }
+
+    private Optional<Response> check(ResteasyReactiveContainerRequestContext request, Supplier<String> token) {
         if (SAFE_METHODS.contains(request.getMethod()) || !request.getUriInfo().getPath().startsWith("/api/")) {
             return Optional.empty();
         }
@@ -60,8 +79,7 @@ public class ApiCsrfFilter {
         if (session == null) {
             return Optional.empty();
         }
-        String token = isFormPost(resource) ? formToken(request) : request.getHeaderString(HEADER);
-        return csrf.get().validForSession(session.idHash(), token) ? Optional.empty() : Optional.of(forbidden());
+        return csrf.get().validForSession(session.idHash(), token.get()) ? Optional.empty() : Optional.of(forbidden());
     }
 
     private boolean isFormPost(ResourceInfo resource) {

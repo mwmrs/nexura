@@ -24,6 +24,8 @@ import io.restassured.response.ExtractableResponse;
 import io.restassured.response.Response;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
+import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -297,6 +299,61 @@ class CommentsTest {
         assertEquals(1, count(restricted));
     }
 
+    /**
+     * Every role against every kind of content (SPEC §6.2, §9, §18): commenting needs reading
+     * live content. The oracle is written out here, independently of {@code AccessControl}.
+     */
+    @Test
+    void commentingFollowsTheReadMatrix() {
+        List<Role> roles = List.of(Role.MEMBER, Role.CONTRIBUTOR, Role.AUTHOR, Role.EDITOR, Role.ADMIN);
+        for (Role role : roles) {
+            Reader reader = reader(role);
+            long group = fixtures.group(name("gruppe"), reader.id);
+            long publicPage = page(Visibility.PUBLIC);
+            long membersPage = page(Visibility.MEMBERS);
+            long restricted = page(Visibility.RESTRICTED);
+            long viaUser = page(Visibility.RESTRICTED);
+            fixtures.acl(viaUser, PrincipalType.USER, reader.id, AclPermission.READ);
+            long viaGroup = page(Visibility.RESTRICTED);
+            fixtures.acl(viaGroup, PrincipalType.GROUP, group, AclPermission.READ);
+            long own = fixtures.content(ContentType.PAGE, name("eigen"), Visibility.RESTRICTED, reader.id, null, false,
+                    null);
+            long draft = fixtures.content(ContentType.PAGE, name("entwurf"), Visibility.PUBLIC, reader.id, null, false,
+                    null, ContentStatus.DRAFT, null);
+            long scheduled = fixtures.content(ContentType.PAGE, name("geplant"), Visibility.PUBLIC, authorId, null,
+                    false, null, ContentStatus.SCHEDULED, OffsetDateTime.now().plusDays(1));
+
+            List<Object[]> cells = List.of(
+                    new Object[] {"public", publicPage, true},
+                    new Object[] {"members", membersPage, true},
+                    new Object[] {"restricted", restricted, role == Role.ADMIN},
+                    new Object[] {"restricted via user ACL", viaUser, true},
+                    new Object[] {"restricted via group ACL", viaGroup, true},
+                    new Object[] {"restricted own", own, true},
+                    new Object[] {"own draft", draft, false},
+                    new Object[] {"scheduled", scheduled, false});
+            reader.browser.get(url(publicPage));
+            String stamp = stampFor(reader, publicPage);
+            for (Object[] cell : cells) {
+                long contentId = (long) cell[1];
+                boolean allowed = (boolean) cell[2];
+                // The stamp is bound to the content; a stale one still proves access, it only
+                // turns an allowed submission into "form expired", which is still a 303.
+                ExtractableResponse<Response> response = reader.browser.post(ACTION, "content", Long.toString(contentId),
+                        "body", "Matrix", "stamp", stamp);
+                assertEquals(allowed ? 303 : 404, response.statusCode(), role + " × " + cell[0]);
+            }
+        }
+    }
+
+    private String stampFor(Reader reader, long contentId) {
+        Matcher matcher = STAMP.matcher(reader.browser.get(url(contentId)).body().asString());
+        if (!matcher.find()) {
+            throw new AssertionError("no form");
+        }
+        return matcher.group(1);
+    }
+
     @Test
     void textIsEscapedAndLinksAreMarkedAsUserContent() {
         long page = page(Visibility.PUBLIC);
@@ -309,6 +366,20 @@ class CommentsTest {
                 + "https://example.org/a?b=1&amp;c=2</a>.<br>Zeile zwei"), guest);
         assertTrue(guest.contains("id=\"comment-" + id + "\""));
         assertFalse(guest.contains("style="), "no inline styles under the CSP");
+    }
+
+    @Test
+    void commentsGoWithTheirContentAndOutliveTheirAuthor() {
+        long page = page(Visibility.PUBLIC);
+        long userId = fixtures.user(name("weg"), Role.MEMBER);
+        long id = insert(page, null, "Bleibt", "approved");
+        sql("UPDATE plg_comments_comment SET user_id = " + userId + " WHERE id = ?1", id);
+        // as the application role, like the services
+        sql("DELETE FROM app_user WHERE id = ?1", userId);
+        assertEquals("Gast", row(id)[1], "the name stays");
+        assertEquals(1, count(page));
+        sql("DELETE FROM content WHERE id = ?1", page);
+        assertEquals(0, count(page));
     }
 
     @Test
