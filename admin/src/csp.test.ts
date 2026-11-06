@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -18,8 +18,19 @@ function sources(dir: string): string[] {
   });
 }
 
+/** Admin pages of the built-in plugins are built into the admin and must follow the same rules. */
+function pluginSources(): string[] {
+  return readdirSync('../plugins', { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && existsSync(join('../plugins', entry.name, 'admin')))
+    .flatMap((entry) => sources(join('../plugins', entry.name, 'admin')));
+}
+
 describe('CSP-safe components', () => {
-  const files = sources('src');
+  const files = [...sources('src'), ...pluginSources()];
+
+  it('includes the admin pages of plugins', () => {
+    expect(files.some((file) => file.includes('plugins/comments/admin/'))).toBe(true);
+  });
 
   it('finds the components', () => {
     expect(files.length).toBeGreaterThan(3);

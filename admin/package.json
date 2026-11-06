@@ -8,7 +8,7 @@
     "start": "npm run gen:api && vite",
     "build": "npm run gen:api && svelte-check --fail-on-warnings && vite build",
     "test": "npm run gen:api && vitest run",
-    "format": "prettier --write ."
+    "format": "prettier --write . && prettier --write --config .prettierrc ../plugins/*/admin"
   },
   "dependencies": {
     "@tiptap/core": "3.32.1",

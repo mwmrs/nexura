@@ -32,7 +32,7 @@ public class CommentModeration {
     private static final Set<String> DELETABLE = Set.of("spam", "trash");
 
     /** A comment in the moderation list. */
-    public record Item(@NotNull Long id, @NotNull Long contentId, @NotNull String contentTitle,
+    public record CommentItem(@NotNull Long id, @NotNull Long contentId, @NotNull String contentTitle,
             @NotNull String contentType, @NotNull String contentStatus, @NotNull String contentUrl,
             Long parentId, @NotNull Integer depth, @NotNull String authorName, @NotNull String body,
             @NotNull String status, @NotNull Instant createdAt, Instant moderatedAt) {
@@ -44,12 +44,12 @@ public class CommentModeration {
      * @param counts    comments per status in the viewer's scope, every status included
      * @param canDelete whether the viewer may delete spam and trash
      */
-    public record Page(@NotNull List<Item> items, @NotNull Long total, @NotNull Integer page,
+    public record CommentPage(@NotNull List<CommentItem> items, @NotNull Long total, @NotNull Integer page,
             @NotNull Integer pageSize, @NotNull Map<String, Long> counts, @NotNull Boolean canDelete) {
     }
 
     /** New status of a comment. */
-    public record StatusInput(String status) {
+    public record CommentStatusInput(String status) {
     }
 
     private final Visitor visitor;
@@ -67,7 +67,7 @@ public class CommentModeration {
         this.securityLog = securityLog;
     }
 
-    public Page list(String status, int page) {
+    public CommentPage list(String status, int page) {
         PluginUser user = moderator();
         String wanted = status == null || status.isEmpty() ? "pending" : status;
         if (!STATUSES.contains(wanted)) {
@@ -84,15 +84,15 @@ public class CommentModeration {
                 : repository.page(scope, wanted, (current - 1) * PAGE_SIZE, PAGE_SIZE);
         Map<Long, EditorialInfo> contents = editorial.describe(
                 rows.stream().map(CommentRepository.Moderated::contentId).distinct().toList());
-        List<Item> items = rows.stream()
+        List<CommentItem> items = rows.stream()
                 .filter(row -> contents.containsKey(row.contentId()))
                 .map(row -> item(row, contents.get(row.contentId())))
                 .toList();
-        return new Page(items, counts.get(wanted), current, PAGE_SIZE, counts, mayDelete(user));
+        return new CommentPage(items, counts.get(wanted), current, PAGE_SIZE, counts, mayDelete(user));
     }
 
     @Transactional
-    public Item moderate(long id, StatusInput input) {
+    public CommentItem moderate(long id, CommentStatusInput input) {
         PluginUser user = moderator();
         String status = input == null ? null : input.status();
         if (status == null || !STATUSES.contains(status)) {
@@ -155,9 +155,9 @@ public class CommentModeration {
         return Comments.MODERATOR_ROLES.contains(user.role());
     }
 
-    private static Item item(CommentRepository.Moderated row, EditorialInfo content) {
+    private static CommentItem item(CommentRepository.Moderated row, EditorialInfo content) {
         Objects.requireNonNull(content);
-        return new Item(row.id(), row.contentId(), content.title(), content.type(), content.status(), content.url(),
+        return new CommentItem(row.id(), row.contentId(), content.title(), content.type(), content.status(), content.url(),
                 row.parentId(), row.depth(), row.authorName(), row.body(), row.status(), row.createdAt(),
                 row.moderatedAt());
     }

@@ -29,7 +29,7 @@ public class CommentModerationResource {
     }
 
     @GET
-    public CommentModeration.Page list(@QueryParam("status") @DefaultValue("pending") String status,
+    public CommentModeration.CommentPage list(@QueryParam("status") @DefaultValue("pending") String status,
             @QueryParam("page") @DefaultValue("1") int page) {
         return moderation.list(status, page);
     }
@@ -37,7 +37,8 @@ public class CommentModerationResource {
     @PUT
     @Path("{id}")
     @Consumes(MediaType.APPLICATION_JSON)
-    public CommentModeration.Item moderate(@PathParam("id") long id, CommentModeration.StatusInput input) {
+    public CommentModeration.CommentItem moderate(@PathParam("id") long id,
+            CommentModeration.CommentStatusInput input) {
         return moderation.moderate(id, input);
     }
 
