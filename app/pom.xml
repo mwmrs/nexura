@@ -29,6 +29,10 @@
             <artifactId>nexura-plugin-reading-time</artifactId>
         </dependency>
         <dependency>
+            <groupId>de.mwmrs.nexura</groupId>
+            <artifactId>nexura-plugin-comments</artifactId>
+        </dependency>
+        <dependency>
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-rest-jackson</artifactId>
         </dependency>

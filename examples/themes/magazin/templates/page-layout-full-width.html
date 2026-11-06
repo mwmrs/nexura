@@ -1,5 +1,5 @@
 {! Layout variant full-width: the page without sidebar, text column centred. !}
 {#include partials/layout aside=false}
 {#title}{content.seo.title} – {site.title}{/title}
-{#main}<div class="full-width">{#include partials/entry /}</div>{/main}
+{#main}<div class="full-width">{#include partials/entry /}{#include partials/comments /}</div>{/main}
 {/include}

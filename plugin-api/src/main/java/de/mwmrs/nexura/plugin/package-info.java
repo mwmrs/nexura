@@ -13,5 +13,10 @@
  * {@link de.mwmrs.nexura.plugin.widget.WidgetType}, and observers of the events in
  * {@link de.mwmrs.nexura.plugin.event} qualified with {@link ForPlugin}. While a plugin is
  * disabled, none of them is called.
+ *
+ * <p>The application provides services that plugins inject: {@link PluginSettings},
+ * {@link Visitor}, {@link SiteSettingsInfo}, {@link SiteCache},
+ * {@link de.mwmrs.nexura.plugin.content.ContentAccess} and the form building blocks in
+ * {@link de.mwmrs.nexura.plugin.security}.
  */
 package de.mwmrs.nexura.plugin;

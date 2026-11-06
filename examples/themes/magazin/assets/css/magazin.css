@@ -737,3 +737,19 @@ button:hover, .nx-button:hover { background: var(--heading); border-color: var(-
 .nx-session { padding: 0.75rem 0; border-bottom: 1px solid var(--line); }
 .nx-totp-secret code, .nx-recovery-codes code { font-size: 1rem; }
 .nx-recovery-codes { columns: 2; }
+
+/* Comments (plugin comments) */
+.nx-comments { margin-top: 3rem; padding-top: 2rem; border-top: 1px solid var(--line); }
+.nx-comments-title { margin: 0 0 1.25rem; color: var(--heading); }
+.nx-comment-list, .nx-comment-replies { list-style: none; margin: 0; padding: 0; }
+.nx-comment { margin: 0 0 1.75rem; }
+.nx-comment-replies { margin-top: 1.25rem; padding-left: 1.5rem; border-left: 2px solid var(--line); }
+.nx-comment-meta { display: flex; flex-wrap: wrap; gap: 0 0.75rem; font-size: 0.875rem; color: var(--meta); }
+.nx-comment-author { font-weight: 700; color: var(--heading); }
+.nx-comment-date { color: inherit; }
+.nx-comment-badge { background: var(--surface); border-radius: var(--radius); padding: 0 0.5rem; font-size: 0.8rem; }
+.nx-comment-text p { margin: 0.5rem 0; overflow-wrap: anywhere; }
+.nx-comment-reply summary { cursor: pointer; font-size: 0.875rem; font-weight: 700; color: var(--accent); }
+.nx-comment-form { display: flex; flex-direction: column; gap: 0.75rem; margin-top: 0.75rem; }
+.nx-comment-form textarea { width: 100%; }
+.nx-comment-hint { margin: 0; font-size: 0.85rem; color: var(--meta); }

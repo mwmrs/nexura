@@ -16,6 +16,7 @@
         <module>core</module>
         <module>themes/default</module>
         <module>plugins/reading-time</module>
+        <module>plugins/comments</module>
         <module>app</module>
         <module>importer</module>
     </modules>
@@ -84,6 +85,11 @@
             <dependency>
                 <groupId>de.mwmrs.nexura</groupId>
                 <artifactId>nexura-plugin-reading-time</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>de.mwmrs.nexura</groupId>
+                <artifactId>nexura-plugin-comments</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

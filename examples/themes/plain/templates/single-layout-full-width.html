@@ -1,5 +1,5 @@
 {! Layout variant full-width: no aside column, the text uses the whole frame. !}
 {#include partials/layout aside=false}
 {#title}{content.seo.title} – {site.title}{/title}
-{#main}{#include partials/entry footer=true /}{/main}
+{#main}{#include partials/entry footer=true /}{#include partials/comments /}{/main}
 {/include}

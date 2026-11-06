@@ -142,6 +142,10 @@ class PublicSiteTest {
                 .body(containsString("has-sidebar"))
                 .body(containsString("nx-widget-recent-posts"))
                 .body(containsString("rel=\"tag\">Anleitung</a>"))
+                // Comments (plugin comments): guests are asked to sign in, never get a form.
+                .body(containsString("<section id=\"comments\""))
+                .body(containsString("/login?next="))
+                .body(not(containsString("/api/v1/plugins/comments/comments")))
                 .body(not(containsString("noindex")))
                 // Sidebar lists and counters only contain readable posts.
                 .body(not(containsString("Neuigkeiten für Mitglieder")))
@@ -159,6 +163,7 @@ class PublicSiteTest {
                 .body(not(containsString("has-sidebar")));
         get("/angebot").statusCode(200)
                 .body(containsString("nx-template-page-layout-landing"))
+                .body(not(containsString("id=\"comments\"")))
                 .body(containsString("nx-block-columns nx-columns-3 nx-align-wide"));
     }
 
