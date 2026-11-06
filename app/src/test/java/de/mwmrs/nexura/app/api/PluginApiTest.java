@@ -58,10 +58,10 @@ class PluginApiTest {
     void adminsSeeAllPlugins() {
         ExtractableResponse<Response> list = admin.get(PLUGINS);
         assertEquals(200, list.statusCode());
-        assertEquals(List.of("fixture", "reading-time"), list.jsonPath().getList("items.id"));
-        assertEquals(200, list.jsonPath().getInt("items[1].settings.wordsPerMinute"));
-        assertEquals("integer", list.jsonPath().getString("items[1].settingsSchema.properties.wordsPerMinute.type"));
-        assertEquals("1.0.0", list.jsonPath().getString("items[1].pluginVersion"));
+        assertEquals(List.of("comments", "fixture", "reading-time"), list.jsonPath().getList("items.id"));
+        assertEquals(200, list.jsonPath().getInt("items[2].settings.wordsPerMinute"));
+        assertEquals("integer", list.jsonPath().getString("items[2].settingsSchema.properties.wordsPerMinute.type"));
+        assertEquals("1.0.0", list.jsonPath().getString("items[2].pluginVersion"));
 
         ExtractableResponse<Response> fixture = admin.get(FIXTURE);
         assertEquals(200, fixture.statusCode());

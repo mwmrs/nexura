@@ -51,7 +51,7 @@ Sicherheit ist eine Querschnittsanforderung, kein eigener Meilenstein. Jede Funk
 - **Zentrale Zugriffsprüfung:** Berechtigungen werden an genau einer Stelle ausgewertet (siehe Abschnitt 6) und bei Listenabfragen bereits in der Datenbankabfrage angewendet, nicht nachträglich gefiltert.
 - **Sichere Voreinstellungen:** Neue Inhalte sind Entwürfe, neue Kommentare sind `pending`, Registrierung ist aus, 2FA ist für alle Rollen mit Schreibrechten Pflicht.
 - **Minimale Rechte überall:** Datenbankbenutzer, S3-Schlüssel, Container, Rollen.
-- **Keine ausgehenden Verbindungen** außer explizit erlaubten (Turnstile-Verifikation, SMTP). Keine Server-seitigen Abrufe von URLs aus Benutzereingaben (kein oEmbed-Fetch, keine Remote-Bilder), damit keine SSRF möglich ist.
+- **Keine ausgehenden Verbindungen** außer explizit erlaubten (SMTP; *seit M6.3:* Turnstile entfällt in v1, siehe 9 und 20). Keine Server-seitigen Abrufe von URLs aus Benutzereingaben (kein oEmbed-Fetch, keine Remote-Bilder), damit keine SSRF möglich ist.
 - **Keine Informationspreisgabe:** Keine Stacktraces nach außen, identische Fehlermeldungen bei falschem Benutzer oder falschem Passwort, nicht berechtigte Zugriffe auf geschützte Inhalte liefern 404.
 
 ### 2.2 Anwendung
@@ -216,6 +216,7 @@ Unique: (`type`, `parent_id`, `slug`) für Pages, (`type`, `slug`) für Posts.
 
 **`plg_comments_comment`** (Tabelle des Plugins `comments`, siehe Abschnitt 9)
 `id`, `content_id`, `parent_id`, `user_id` (nullable), `author_name`, `author_email`, `author_url`, `body` (Plaintext), `status` (`pending` | `approved` | `spam` | `trash`), `ip_hash`, `created_at`, `moderated_by`, `moderated_at`.
+*Präzisiert in M6.3:* zusätzlich `depth` (0 für Kommentare, eine Ebene tiefer für jede Antwort). `author_name` ist der Anzeigename beim Schreiben (bleibt bei Umbenennung und Löschung des Benutzers erhalten); `author_email` und `author_url` sind nur für importierte Kommentare (M7). Kommentare werden mit dem Inhalt und mit ihrem Elternkommentar gelöscht; beim Löschen eines Benutzers werden `user_id` und `moderated_by` geleert.
 
 **`menu`** / **`menu_item`**
 `menu`: `id`, `name`, `location` (vom Theme deklariert).
@@ -380,12 +381,15 @@ Das erste vorhandene Template gewinnt:
 
 Die Kommentarfunktion ist ein mitgeliefertes, standardmäßig aktives Plugin `comments` (Abschnitt 12). Sie ist zugleich das Referenz-Plugin für die Plugin-Schnittstellen. Tabelle, REST-Endpunkte, Einstellungen (`comments.*` als Plugin-Einstellungen), Partials und Admin-Oberfläche gehören zum Plugin. Ist es deaktiviert, werden keine Kommentare angezeigt oder angenommen; Inhalte bleiben unverändert.
 
-- Kommentare sind erlaubt; global (`comments.enabled`) und pro Inhalt (`comments_enabled`) abschaltbar.
-- Kommentieren dürfen alle, die den Inhalt lesen dürfen; das Plugin prüft das über den berechtigungsprüfenden Content-Service. Ob anonyme Kommentare erlaubt sind, regelt `comments.allow_anonymous` (Standard: ja für `public`-Inhalte).
-- Anonyme Kommentare sind immer zunächst `pending`. Kommentare angemeldeter Benutzer können per Einstellung automatisch freigegeben werden (Standard: nein).
-- Spam-Schutz: Cloudflare Turnstile (konfigurierbar, für anonyme Kommentare standardmäßig an), Honeypot-Feld, Mindestzeit zwischen Seitenaufruf und Absenden, Rate-Limit pro IP-Hash, maximale Länge, maximale Anzahl Links.
-- Kommentare sind Plaintext; beim Rendern werden URLs verlinkt mit `rel="nofollow ugc noopener"`. Kein HTML, kein Markdown.
-- Antworten bis zu einer konfigurierbaren Tiefe (Standard: 3).
+*Geändert in M6.3:* Anonyme Kommentare und Turnstile gibt es in v1 nicht (siehe 20).
+
+- Kommentare sind erlaubt; global (`comments.enabled`) und pro Inhalt (`comments_enabled`) abschaltbar. Abgeschaltet heißt: kein Formular, keine neuen Kommentare; freigegebene Kommentare bleiben sichtbar.
+- Kommentieren dürfen nur **angemeldete** Benutzer (jede Rolle, auch `member`), die den Inhalt lesen dürfen, und nur bei live Inhalten; das Plugin prüft das über den berechtigungsprüfenden Content-Service. Gäste sehen die freigegebenen Kommentare und einen Link zur Anmeldung.
+- Neue Kommentare sind `pending`. Kommentare von Admins und Editoren sind sofort freigegeben, die aller anderen per Einstellung `comments.autoApprove` (Standard: nein). Wer kommentiert hat, sieht die eigenen wartenden Kommentare mit dem Hinweis „Wartet auf Freigabe“; andere sehen sie nicht.
+- Spam-Schutz: Rate-Limit pro Benutzer und pro IP-Hash (Standard: 10 bzw. 30 je Stunde), Mindestzeit zwischen Seitenaufruf und Absenden (signierter Zeitstempel im Formular, Standard: 3 s, höchstens 12 h alt), Honeypot-Feld, maximale Länge (Standard: 5000 Zeichen), maximale Anzahl Links (Standard: 2). Ein ausgefülltes Honeypot-Feld und die erste Überschreitung eines Rate-Limits stehen im Auditlog.
+- Kommentare sind Plaintext (Zeilenumbrüche normalisiert, Steuer- und Bidi-Steuerzeichen entfernt); beim Rendern werden `http(s)`-URLs verlinkt mit `rel="nofollow ugc noopener"`. Kein HTML, kein Markdown.
+- Antworten bis zu einer konfigurierbaren Tiefe (`comments.maxDepth`, Standard: 3 Ebenen einschließlich des ersten Kommentars). Geantwortet werden kann nur auf freigegebene Kommentare desselben Inhalts; Antworten unter nicht sichtbaren Kommentaren werden nicht angezeigt.
+- Das Formular ist ein normales HTML-Formular ohne JavaScript (`POST /api/v1/plugins/comments/comments` mit CSRF-Feld, siehe 12); die Antwort leitet mit 303 zurück zur Seite, der Hinweis erscheint einmal beim nächsten Aufruf. Ist die Sitzung abgelaufen, führt das Absenden zur Anmeldung (der Text geht verloren). In der Vorschau gibt es keine Kommentare.
 - Moderation im Admin (freigeben, Spam, Papierkorb) für Editoren und Admins sowie für Autoren bei eigenen Beiträgen.
 - Optional E-Mail-Benachrichtigung an Moderatoren bei neuen Kommentaren.
 
@@ -557,7 +561,7 @@ Plugins sind vertrauenswürdiger Code, der zur Build-Zeit eingebunden und vorher
 - Einstellungen per JSON-Schema deklarieren;
 - eigene Block-Partials (Server-Seite) registrieren. Editor-seitige Erweiterungen (eigene Blöcke im Editor) sind nicht Teil von v1;
 - eigene Admin-Seiten mitbringen: eine lazy-geladene Admin-Route (Svelte-Komponente), die zur Build-Zeit ins Admin eingebunden wird, mit Menüeintrag (nach Rolle) und optional einer Kachel für die Übersicht. Die Prüfung der Berechtigungen erfolgt wie immer im Backend;
-- öffentliche Formulare über Services der `plugin-api` absichern: CSRF-Token, gehashte Client-IP, Rate-Limit, Turnstile und Sicherheitsereignisse. Plugins implementieren diese Bausteine nicht selbst;
+- öffentliche Formulare über Services der `plugin-api` absichern: CSRF-Token, gehashte Client-IP, Rate-Limit und Sicherheitsereignisse (*seit M6.3* ohne Turnstile, siehe 20). Plugins implementieren diese Bausteine nicht selbst;
 - einen Importschritt für den WordPress-Importer bereitstellen (Abschnitt 16);
 - eigene Widget-Typen registrieren (`WidgetType`: Datenlieferant, Partial, Einstellungs-Schema; siehe 10.6).
 
@@ -577,8 +581,13 @@ Beispiel-Plugin `reading-time`: berechnet die Lesezeit beim Speichern und stellt
 - **`ContentRenderFilter`** erhält eine Kopie des Dokuments; das Ergebnis durchläuft dieselbe Allowlist wie gespeicherte Inhalte. Importiertes Legacy-HTML wird nicht gefiltert.
 - **Block-Partials:** Plugins können die Partials vorhandener Blocktypen ersetzen (`nexura/plugins/<id>/blocks/<typ>.html`; ein Theme hat Vorrang, zwei Plugins für denselben Typ verhindern den Start). Neue Knotentypen gibt es in v1 nicht.
 - **Widgets** eines Plugins heißen wie das Plugin oder beginnen mit `<id>-`; ihre Partials liegen in `nexura/plugins/<id>/widgets/`. Eigene Partials heißen ebenso (`partials/<id>…`).
-- **Endpunkte** liegen unter `/api/v1/plugins/<id>/<segment>…` (mindestens ein Segment nach der ID, damit die Verwaltung unter `/api/v1/plugins/{id}` frei bleibt) und brauchen wie alle anderen eine Anmeldung. Anonyme Endpunkte für Kommentare werden in M6.3 geklärt.
+- **Endpunkte** liegen unter `/api/v1/plugins/<id>/<segment>…` (mindestens ein Segment nach der ID, damit die Verwaltung unter `/api/v1/plugins/{id}` frei bleibt) und brauchen wie alle anderen eine Anmeldung. *Entschieden in M6.3:* Es gibt keine anonymen Plugin-Endpunkte.
 - **Architektur:** Plugins hängen nur von `plugin-api` ab (und von Quarkus- und Jakarta-APIs), nicht voneinander; ArchUnit prüft das. Sie teilen sich die Datenbankrolle der Anwendung; dass sie Inhalte nicht mit eigenem SQL an `AccessControl` vorbei lesen, sichert das Review.
+
+*Präzisiert in M6.3:*
+- **Dienste für Plugins** (von der Anwendung bereitgestellt, per CDI injiziert): `Visitor` (angemeldeter Benutzer mit ID, Anzeigename und Rolle; IP-Hash), `ContentAccess` (Inhalt nach ID, nur live und für den aktuellen Besucher lesbar, mit URL und `comments_enabled`), `SiteSettingsInfo` (Zeitzone, Sprache), `SiteCache` (meldet eine für Gäste sichtbare Änderung; der Render-Cache leert sich nach dem Commit). Formularbausteine in `de.mwmrs.nexura.plugin.security`: `FormSecurity` (CSRF-Token der Sitzung, signierter Zeitstempel je Zweck), `RateLimiter` (feste Zeitfenster im Speicher), `SecurityLog` (Auditlog-Typ `plugin` mit Plugin-ID und Ereignis).
+- **Formulare:** Ein Endpunkt mit `@FormPost` nimmt ein normales HTML-Formular (`application/x-www-form-urlencoded`) an; das CSRF-Token kommt dann aus dem Formularfeld `csrf` statt aus dem Header `X-CSRF-Token` (geprüft zentral im CSRF-Filter, falsches Token oder anderer Content-Type: 403). Formulare mit Token werden nur angemeldeten Besuchern gezeigt, deren Seiten nie gecacht werden. Ohne Sitzung leitet ein solcher POST zur Anmeldung zurück zur sendenden Seite.
+- **Daten von Plugins** schreibt das Plugin mit eigenem SQL in seine Tabellen, nicht mit JPA-Entities: Plugin-Migrationen laufen erst nach der Schema-Validierung von Hibernate.
 
 ---
 
@@ -782,7 +791,7 @@ Menüs, Suche, Feeds, Sitemap, robots.txt, security.txt, SEO-Metadaten, Weiterle
 *Abnahme:* Feeds und Sitemap enthalten nur öffentliche Inhalte; Lighthouse-Werte des Standard-Themes für SEO und Barrierefreiheit ≥ 90 auf Mobil und Desktop. *Geprüft in M5.4* mit `deploy/scripts/lighthouse.sh` (Ergebnisse in `docs/themes.md`).
 
 **M6 – Plugins, Themes und Kommentare**
-`plugin-api` (inkl. `WidgetType`, Admin-Seiten, Sicherheitsbausteine für Formulare), Plugin-Verwaltung, Beispiel-Plugin `reading-time`, Plugin `comments` gemäß Abschnitt 9 inkl. Turnstile und Moderation, Themes aus `/data/themes`, Theme-Einstellungen, Dev-Mode, `docs/themes.md` (inkl. Bereiche, Widgets, Layout-Varianten) und `docs/plugins.md`.
+`plugin-api` (inkl. `WidgetType`, Admin-Seiten, Sicherheitsbausteine für Formulare), Plugin-Verwaltung, Beispiel-Plugin `reading-time`, Plugin `comments` gemäß Abschnitt 9 inkl. Moderation, Themes aus `/data/themes`, Theme-Einstellungen, Dev-Mode, `docs/themes.md` (inkl. Bereiche, Widgets, Layout-Varianten) und `docs/plugins.md`.
 *Abnahme:* Ein zweites Theme (ohne Tailwind, mit eigenen Bereichen und Layout-Varianten) lässt sich aktivieren; Inhalte mit einer Layout-Variante, die das neue Theme nicht kennt, werden mit dem Standard-Template angezeigt; beide Plugins funktionieren und lassen sich deaktivieren, ohne dass Inhalte brechen; der Spam-Schutz für Kommentare greift.
 
 **M7 – WordPress-Importer**
@@ -805,6 +814,7 @@ Verschlüsseltes Backup und getestete Wiederherstellung, Multi-Arch-Images, opti
 - SVG-Uploads mit strenger Sanitisierung.
 - Audio und Video (z. B. MP3, MP4, WebM): Signaturprüfung, unverändert gespeichert, Auslieferung mit Range-Requests, eigener Block im Editor. In M4 bewusst nicht enthalten.
 - Selbstregistrierung mit Freigabe durch Admins.
+- Anonyme Kommentare mit Cloudflare Turnstile (in M6.3 bewusst nicht umgesetzt): bräuchte anonyme Plugin-Endpunkte, ein Formular-Token ohne Sitzung trotz Render-Cache und `challenges.cloudflare.com` in der CSP.
 - Datenexport und Kontolöschung für Benutzer (DSGVO-Auskunft).
 
 ---

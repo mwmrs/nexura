@@ -188,6 +188,39 @@ deaktiviert, sind sie leer, auch die Fassung des Themes. Plugins können außerd
 Block-Partials vorhandener Blocktypen ersetzen; ein Theme mit eigenem `blocks/<typ>.html` hat
 Vorrang.
 
+### Kommentare
+
+Das mitgelieferte Plugin `comments` liefert in der Einzelansicht von Beiträgen und Seiten das
+Objekt `comments` und das Partial `partials/comments`. Themes binden es nach dem Artikel ein:
+
+```html
+{#include partials/comments /}
+```
+
+Das Partial ist leer, wenn das Plugin deaktiviert ist, in der Vorschau und wenn es nichts zu
+zeigen gibt (keine Kommentare und Kommentare geschlossen). Die drei mitgelieferten Themes binden
+es in `single*` und `page*` ein (nicht in der Landing-Variante des Standard-Themes). Wer eine
+eigene Darstellung will, überschreibt `partials/comments`, `partials/comments-item` (ein Kommentar
+mit Antworten, rekursiv) oder `partials/comments-form` im Theme.
+
+| Feld | Inhalt |
+|---|---|
+| `comments.count` | Anzahl der angezeigten Kommentare |
+| `comments.items` | Kommentare der obersten Ebene: `id`, `anchor` (`comment-<id>`), `authorName`, `createdIso`, `createdLabel`, `paragraphs` (Absätze aus Zeilen aus Segmenten mit `text` und, bei Links, `href`), `pending` (nur bei eigenen wartenden Kommentaren), `own`, `canReply`, `replyDraft`, `replies` |
+| `comments.open` | ob Kommentare angenommen werden |
+| `comments.loginUrl` | für Gäste, solange Kommentare offen sind: Anmeldung mit Rückkehr zu `#comments` |
+| `comments.form` | für Angemeldete, solange Kommentare offen sind: `action`, `contentId`, `csrf`, `stamp`, `maxLength`, `draft` |
+| `comments.notice` | Ergebnis des letzten Absendens (`kind`: `success`/`error`, `message`), einmalig |
+
+Das Formular ist ein normales `POST` ohne JavaScript und muss die Felder `csrf`, `stamp`,
+`content`, `body`, bei Antworten `parent`, und das versteckte Honeypot-Feld `website` senden.
+Links in Kommentaren gibt das Partial mit `rel="nofollow ugc noopener"` aus. Die Klassen für
+eigenes CSS beginnen mit `nx-comment` (`nx-comments`, `nx-comment-list`, `nx-comment`,
+`is-pending`, `is-own`, `nx-comment-meta`, `nx-comment-badge`, `nx-comment-text`,
+`nx-comment-reply`, `nx-comment-replies`, `nx-comment-form`, `nx-comment-hint`); Hinweise nutzen
+`nx-alert`. Das Standard-Theme baut diese Klassen mit Tailwind, die Plugin-Partials selbst
+enthalten keine Tailwind-Klassen.
+
 Das Standard-Theme gibt die Metadaten im Partial `partials/meta` aus (Description, `robots`,
 Canonical, OpenGraph, Twitter-Card, `article:*`); sein Layout bindet es ein, wenn ein Template
 keinen eigenen `{#meta}`-Block setzt, und verweist mit `<link rel="alternate">` auf die Feeds.

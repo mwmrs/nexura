@@ -2143,6 +2143,44 @@ paths:
       security:
       - SecurityScheme:
         - admin
+  /api/v1/plugins/comments/comments:
+    post:
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                content:
+                  type: string
+                parent:
+                  type: string
+                body:
+                  type: string
+                stamp:
+                  type: string
+                website:
+                  type: string
+                csrf:
+                  type: string
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {}
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+        "400":
+          description: Bad Request
+      summary: Submit
+      tags:
+      - Comment Resource
+      security:
+      - SecurityScheme: []
   /api/v1/plugins/{id}:
     put:
       parameters:

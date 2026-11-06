@@ -94,6 +94,7 @@ class PlainThemeSiteTest {
         get("/plain-schmal").statusCode(200)
                 .body(containsString("nx-template-page-layout-narrow nx-layout-narrow"))
                 .body(containsString("<div class=\"narrow\">"))
+                .body(containsString("<section id=\"comments\""))
                 .body(not(containsString("with-aside")));
     }
 
@@ -106,6 +107,8 @@ class PlainThemeSiteTest {
                 .executeUpdate());
         get(post("plain-breit")).statusCode(200)
                 .body(containsString("nx-template-single-layout-full-width nx-layout-full-width"))
+                .body(containsString("<section id=\"comments\""))
+                .body(containsString("/login?next="))
                 .body(not(containsString("with-aside")));
     }
 

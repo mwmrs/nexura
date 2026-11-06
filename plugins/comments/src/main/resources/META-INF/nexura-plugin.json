@@ -1,0 +1,72 @@
+{
+  "id": "comments",
+  "name": "Kommentare",
+  "version": "1.0.0",
+  "description": "Kommentare angemeldeter Benutzer unter Beiträgen und Seiten, mit Antworten, Freigabe und Spam-Schutz (partials/comments).",
+  "enabledByDefault": true,
+  "settings": {
+    "type": "object",
+    "properties": {
+      "enabled": {
+        "type": "boolean",
+        "title": "Kommentare annehmen",
+        "description": "Aus: Das Formular verschwindet überall, freigegebene Kommentare bleiben sichtbar.",
+        "default": true
+      },
+      "autoApprove": {
+        "type": "boolean",
+        "title": "Automatisch freigeben",
+        "description": "Kommentare angemeldeter Benutzer sofort veröffentlichen. Kommentare von Admins und Editoren sind immer sofort sichtbar.",
+        "default": false
+      },
+      "maxDepth": {
+        "type": "integer",
+        "title": "Maximale Tiefe",
+        "description": "Ebenen einschließlich der Antworten; 1 erlaubt keine Antworten.",
+        "default": 3,
+        "minimum": 1,
+        "maximum": 10
+      },
+      "maxLength": {
+        "type": "integer",
+        "title": "Maximale Länge",
+        "description": "Zeichen pro Kommentar.",
+        "default": 5000,
+        "minimum": 100,
+        "maximum": 20000
+      },
+      "maxLinks": {
+        "type": "integer",
+        "title": "Maximale Anzahl Links",
+        "default": 2,
+        "minimum": 0,
+        "maximum": 20
+      },
+      "minSeconds": {
+        "type": "integer",
+        "title": "Mindestzeit in Sekunden",
+        "description": "So lange muss das Formular offen sein, bevor es abgeschickt werden kann.",
+        "default": 3,
+        "minimum": 0,
+        "maximum": 600
+      },
+      "perUserPerHour": {
+        "type": "integer",
+        "title": "Kommentare pro Benutzer und Stunde",
+        "default": 10,
+        "minimum": 1,
+        "maximum": 1000
+      },
+      "perIpPerHour": {
+        "type": "integer",
+        "title": "Kommentare pro IP-Adresse und Stunde",
+        "default": 30,
+        "minimum": 1,
+        "maximum": 5000
+      }
+    },
+    "additionalProperties": false
+  },
+  "migrations": ["V1__comments.sql"],
+  "templateKeys": ["comments"]
+}

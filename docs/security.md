@@ -18,20 +18,20 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 |---|---|---|---|
 | V1 Encoding and Sanitization | L2 | 🟡 | M1 (Renderer, Sanitizer ✅), M3 (Editor ✅), M7 (Import) |
 | V2 Validation and Business Logic | L2 | 🟡 | M1 (Dokument- und Einstellungs-Schema), M3 (Inhalte-API ✅, Taxonomien, Benutzer, Gruppen ✅, weitere Ressourcen), M5 (Menüs, Weiterleitungen ✅, Suche ✅) |
-| V3 Web Frontend Security | L2 | 🟡 | M0, M1 (öffentliche Seite), M5, M6 (Kommentar-Plugin) |
+| V3 Web Frontend Security | L2 | 🟡 | M0, M1 (öffentliche Seite), M5, M6 (Kommentar-Plugin ✅) |
 | V4 API and Web Service | L2 | 🟡 | M0, M3 |
 | V5 File Handling | L2 | ✅ | M4 (Upload-Prüfung und Neukodierung, Auslieferung, Mediathek) |
 | V6 Authentication | L3 | 🟡 | M2 ✅ (Passwort, TOTP, Recovery-Codes, Reset, Einladung), M7 (importierte Hashes), später Passkeys |
 | V7 Session Management | L3 | ✅ | M2 |
-| V8 Authorization | L3 | 🟡 | M0 (Deny by default), M1 (Lesen ✅), M2 (angemeldete Benutzer ✅), M3 (Schreiben, Löschen ✅; Benutzer, Gruppen, Taxonomien ✅), M5 (Menüs, Weiterleitungen ✅, Suche ✅), M6 (Plugin-Verwaltung und -Endpunkte ✅, Theme-Verwaltung ✅) |
+| V8 Authorization | L3 | 🟡 | M0 (Deny by default), M1 (Lesen ✅), M2 (angemeldete Benutzer ✅), M3 (Schreiben, Löschen ✅; Benutzer, Gruppen, Taxonomien ✅), M5 (Menüs, Weiterleitungen ✅, Suche ✅), M6 (Plugin-Verwaltung und -Endpunkte ✅, Theme-Verwaltung ✅, Kommentare ✅) |
 | V9 Self-contained Tokens | – | ➖ | keine JWTs; Tokens sind zufällig und serverseitig gehasht |
 | V10 OAuth and OIDC | – | ➖ | nicht Teil von v1 |
 | V11 Cryptography | L2 | ✅ | M2 (Argon2id, AES-GCM für TOTP-Secrets, HMAC, keine eigene Kryptografie) |
 | V12 Secure Communication | L2 | 🟡 | M0 (HSTS), TLS am Reverse Proxy |
 | V13 Configuration | L2 | 🟡 | M0, M8 |
-| V14 Data Protection | L2 | 🟡 | M0, M2 (IP-Hashes ✅), M5, M6 (Kommentar-Plugin) |
+| V14 Data Protection | L2 | 🟡 | M0, M2 (IP-Hashes ✅), M5, M6 (Kommentar-Plugin ✅) |
 | V15 Secure Coding and Architecture | L2 | 🟡 | M0, M6 (Plugin-Grenzen ✅) |
-| V16 Security Logging and Error Handling | L2 | 🟡 | M0, M2 (Auditlog für Authentifizierung ✅), M3 (Rechteänderungen an Inhalten ✅, Benutzer- und Gruppenänderungen ✅, E-Mail-Änderung ✅; Einstellungsänderungen), M4 (abgewiesene Uploads, gelöschte Medien ✅), M6 (Plugin-Änderungen ✅, Theme-Wechsel und -Einstellungen ✅) |
+| V16 Security Logging and Error Handling | L2 | 🟡 | M0, M2 (Auditlog für Authentifizierung ✅), M3 (Rechteänderungen an Inhalten ✅, Benutzer- und Gruppenänderungen ✅, E-Mail-Änderung ✅; Einstellungsänderungen), M4 (abgewiesene Uploads, gelöschte Medien ✅), M6 (Plugin-Änderungen ✅, Theme-Wechsel und -Einstellungen ✅, Spam-Abwehr bei Kommentaren ✅) |
 | V17 WebRTC | – | ➖ | nicht verwendet |
 
 ## Umgesetzte Maßnahmen (M0)
@@ -354,6 +354,21 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 | Plugins verwalten nur Admins (`@RolesAllowed` und Prüfung im Service); Aktivieren und Deaktivieren verlangen eine frische Re-Authentifizierung, Einstellungen werden gegen das Schema des Plugins geprüft (422 mit Feldnamen) (M6.1) | [PluginApi](../app/src/main/java/de/mwmrs/nexura/app/api/PluginApi.java), [PluginManager](../core/src/main/java/de/mwmrs/nexura/core/admin/PluginManager.java) | `PluginApiTest.onlyAdminsManagePlugins`, `disablingNeedsAFreshConfirmationAndClosesTheEndpoints`, `settingsAreValidatedAndAudited` |
 | Endpunkte von Plugins brauchen wie alle eine Berechtigungsannotation (ArchUnit) und eine Anmeldung (`/api/v1/*`). Sie antworten 404, solange das Plugin deaktiviert ist oder ihr Pfad nicht unter `/api/v1/plugins/<eigene id>/` liegt; das Plugin wird über die Klasse der Ressource bestimmt, nicht über den Pfad (M6.1) | [PluginGateFilter](../app/src/main/java/de/mwmrs/nexura/app/plugin/PluginGateFilter.java), `NexuraArchRules`, `PluginConformance` | `PluginApiTest.disablingNeedsAFreshConfirmationAndClosesTheEndpoints`, `ArchitectureTest` je Plugin |
 
+| Kommentieren dürfen nur angemeldete Benutzer, die den Inhalt lesen dürfen, und nur bei live Inhalten: das Plugin lädt Inhalte über `ContentAccess` (`ContentService.findById` mit `AccessControl` in der Abfrage); fremde, nicht lesbare, nicht live und fehlende Inhalte sind gleich (404). Antworten nur auf freigegebene Kommentare desselben Inhalts. Wartende Kommentare sieht nur, wer sie geschrieben hat; Kommentare stehen nur auf Seiten, die der Betrachter ohnehin lesen darf, nie in der Vorschau (M6.3) | [CommentService](../plugins/comments/src/main/java/de/mwmrs/nexura/plugins/comments/CommentService.java), [CommentsData](../plugins/comments/src/main/java/de/mwmrs/nexura/plugins/comments/CommentsData.java), [PluginContentAccess](../core/src/main/java/de/mwmrs/nexura/core/plugin/PluginContentAccess.java) | `CommentsTest.onlyReadersOfLiveContentMayComment`, `memberCommentWaitsForApprovalAndOnlyItsAuthorSeesIt`, `repliesFollowTheThreadRules`, `previewShowsNoComments` |
+
+### V3 Web Frontend Security
+
+| Maßnahme | Umsetzung | Test |
+|---|---|---|
+| Kommentare sind Plaintext: normalisiert (Zeilenumbrüche, NFC, ohne Steuer- und Bidi-Steuerzeichen), beim Rendern escaped; Links nur für `http(s)`-Adressen mit Host, mit `rel="nofollow ugc noopener"`, als Text-/Link-Segmente aus Java (kein `RawString`). Partials ohne Inline-Styles und -Skripte (M6.3) | [CommentText](../plugins/comments/src/main/java/de/mwmrs/nexura/plugins/comments/CommentText.java), [Linkifier](../plugins/comments/src/main/java/de/mwmrs/nexura/plugins/comments/Linkifier.java), `partials/comments-item.html` | `CommentTextTest`, `LinkifierTest`, `CommentsTest.textIsEscapedAndLinksAreMarkedAsUserContent` |
+| CSRF für Formulare von Plugins: Endpunkte mit `@FormPost` prüfen das Token der Sitzung im Formularfeld `csrf` (nur `application/x-www-form-urlencoded`, genau ein Feld), alle anderen weiter im Header; dazu Origin-Prüfung und `SameSite=Strict`. Formulare mit Token bekommen nur Angemeldete, deren Seiten nie gecacht werden; der Hinweis nach dem Absenden liegt auf dem Server, nicht in der URL (M6.3) | [ApiCsrfFilter](../app/src/main/java/de/mwmrs/nexura/app/api/ApiCsrfFilter.java), [FormPost](../plugin-api/src/main/java/de/mwmrs/nexura/plugin/security/FormPost.java) | `CommentsTest.formNeedsTheSessionTokenAndTheSameOrigin`, `withoutSessionTheFormLeadsToTheLogin`, `RenderCacheSiteTest.publishedCommentsEmptyTheCachePendingOnesDoNot` |
+
+### V2 Validation and Business Logic
+
+| Maßnahme | Umsetzung | Test |
+|---|---|---|
+| Spam-Abwehr bei Kommentaren: Rate-Limit je Benutzer und je IP-Hash (jeder Versuch zählt, vor der Inhaltsprüfung), signierter Zeitstempel im Formular (an Sitzung und Inhalt gebunden, Mindestzeit, höchstens 12 h alt), Honeypot-Feld (stilles Verwerfen), maximale Länge und Anzahl Links. Neue Kommentare sind `pending`, außer von Admins/Editoren oder mit `autoApprove` (M6.3) | `CommentService`, [CsrfTokens](../core/src/main/java/de/mwmrs/nexura/core/auth/CsrfTokens.java) (`stamp`), [PluginRateLimiter](../core/src/main/java/de/mwmrs/nexura/core/plugin/PluginRateLimiter.java) | `CommentsTest.honeypotTooFastAndInvalidTextsAreRejected`, `commentsAreLimitedPerUserAndPerAddress`, `CsrfStampTest`, `PluginRateLimiterTest` |
+
 ### V15 Secure Coding and Architecture
 
 | Maßnahme | Umsetzung | Test |
@@ -370,6 +385,7 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 | Themes verwalten nur Admins (`@RolesAllowed` und Prüfung im Service); das Aktivieren verlangt eine frische Re-Authentifizierung, fehlerhafte Themes werden abgewiesen (422), Einstellungen gegen das Schema des Themes geprüft (422 mit Feldnamen) und mit `If-Match` gespeichert. Das Lesen des aktiven Themes bleibt für alle Redaktionsrollen (M6.2) | [ThemeApi](../app/src/main/java/de/mwmrs/nexura/app/api/ThemeApi.java), [ThemeManager](../core/src/main/java/de/mwmrs/nexura/core/admin/ThemeManager.java) | `ThemeApiTest` |
 | Auditlog: Aktivieren eines Themes (`theme_activated` mit altem und neuem Namen) und geänderte Theme-Einstellungen (`theme_settings_changed` mit den Namen, ohne Werte) (M6.2) | `ThemeManager`, `SecurityEvents` | `ThemeApiTest.activatingNeedsAFreshConfirmation`, `settingsAreValidatedAuditedAndRendered` |
 | Auditlog: Aktivieren, Deaktivieren und geänderte Einstellungen eines Plugins (`plugin_enabled`, `plugin_disabled`, `plugin_settings_changed` mit den Namen der geänderten Einstellungen, ohne Werte) (M6.1) | `PluginManager`, `SecurityEvents` | `PluginApiTest.settingsAreValidatedAndAudited`, `disablingNeedsAFreshConfirmationAndClosesTheEndpoints` |
+| Auditlog für Plugins: Typ `plugin` mit Plugin-ID, Ereignis (`[a-z][a-z0-9_]{0,39}`), Benutzer und IP-Hash; das Kommentar-Plugin schreibt ausgefüllte Honeypots und die erste Überschreitung eines Rate-Limits je Zeitfenster (ohne Text). Kommentare speichern die IP nur als Hash (M6.3) | [PluginRequestServices](../app/src/main/java/de/mwmrs/nexura/app/plugin/PluginRequestServices.java), `SecurityEvents.recordPlugin` | `CommentsTest.honeypotTooFastAndInvalidTextsAreRejected`, `commentsAreLimitedPerUserAndPerAddress` |
 
 ## DAST (OWASP ZAP Baseline)
 
@@ -464,9 +480,12 @@ In M0 brechen nur FAIL-Regeln den Build (`-I`); ab M8 sollen auch Befunde der St
 - **Template-Daten im Render-Cache:** Was ein `TemplateDataContributor` für Gäste liefert, wird mit der Seite gecacht. Er darf deshalb nur von der Seite abhängen, nicht von Zeit oder Anfrage (dokumentiert in der Schnittstelle, nicht geprüft) (M6.1).
 - **Nachberechnung im Hintergrund:** Bis sie nach dem Aktivieren eines Plugins durchgelaufen ist, fehlen dessen Werte bei älteren Inhalten (z. B. die Lesezeit). Sie läuft in einer Instanz und beginnt nach einem Neustart von vorn für alles, was noch fehlt (M6.1).
 - **Zustand im Speicher:** Zustand und Einstellungen der Plugins hält jede Instanz selbst und lädt sie nach eigenen Änderungen neu; mehrere Instanzen sehen Änderungen der anderen erst nach einem Neustart (wie der Render-Cache) (M6.1).
-- **Kein berechtigungsprüfender Inhalts-Service in `plugin-api`:** SPEC §12 und §9 verlangen, dass Plugins Inhalte nur über Services laden, die die Rechte des Betrachters anwenden (Kommentare prüfen damit das Leserecht). `reading-time` braucht keinen; die Schnittstelle folgt mit M6.3 (M6.1).
+- ~~**Kein berechtigungsprüfender Inhalts-Service in `plugin-api`**~~ *Erledigt in M6.3:* `ContentAccess`.
 - **Abschalten wirkt nur an den Erweiterungsstellen:** Deaktiviert ruhen Ereignisse, Analysen, Filter, Template-Daten, Widgets, Partials und Endpunkte unter `/api/v1/plugins/<id>/`. Eigene `@Scheduled`-Methoden, Vert.x-Routen, Request-Filter oder Beobachter anderer Ereignisse (`SiteChanged`, `StartupEvent`) eines Plugins liefen weiter; Plugins dürfen sie nicht verwenden oder müssen selbst `PluginSettings`/den Zustand prüfen. Das sichert das Review (M6.1).
-- **Anonyme Plugin-Endpunkte:** Unter `/api/v1/*` braucht jeder Endpunkt eine Anmeldung. Kommentare von Gästen (M6.3) brauchen einen eigenen Weg (M6.1).
+- ~~**Anonyme Plugin-Endpunkte**~~ *Entschieden in M6.3:* Es gibt keine; nur Angemeldete kommentieren, Turnstile entfällt (SPEC §20).
+- **Kommentar-Hinweise und Limits im Speicher:** Rate-Limits und der Hinweis nach dem Absenden (samt abgewiesenem Text) liegen in jeder Instanz im Speicher und beginnen nach einem Neustart neu, wie die Login-Drosselung (M6.3).
+- **Text geht bei abgelaufener Sitzung verloren:** Ein falsches CSRF-Token (403) oder eine abgelaufene Sitzung (Weiterleitung zur Anmeldung) verwirft den Kommentar; andere Fehler bringen den Text zurück (M6.3).
+- **Keine Seitenaufteilung bei Kommentaren:** Unter einem Inhalt erscheinen höchstens 1000 Kommentare (M6.3).
 - **Themes sind vertrauenswürdig:** Wer in das Theme-Verzeichnis schreiben kann, bestimmt das HTML der Website und kann über Qute-Ausdrücke alle Template-Daten ausgeben (aber kein `RawString` erzeugen und keinen Java-Code mitbringen). Der Schutz ist das schreibgeschützte Einbinden und die Warnung beim Start; Templates werden nie im Admin bearbeitet (SPEC §10.6) (M6.2).
 - **Theme-Wechsel und mehrere Instanzen:** Wie Plugin-Zustand und Render-Cache lädt jede Instanz das aktive Theme nur nach eigenen Änderungen neu (M6.2).
 - **Theme-Dateien zur Laufzeit geändert:** Ohne Dev-Modus bleiben gecachte Templates bis zum nächsten Aktivieren oder Neustart; Assets werden ein Jahr unter derselben Versions-URL gecacht. Theme-Autoren müssen die Version erhöhen (dokumentiert in `docs/themes.md`) (M6.2).

@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import de.mwmrs.nexura.app.testing.Accounts;
 import de.mwmrs.nexura.app.testing.Browser;
 import de.mwmrs.nexura.app.testing.Fixtures;
+import de.mwmrs.nexura.app.testing.Plugins;
 import de.mwmrs.nexura.core.access.Role;
 import de.mwmrs.nexura.core.access.Viewer;
 import de.mwmrs.nexura.core.admin.MenuDetail;
@@ -81,6 +82,9 @@ class RenderCacheSiteTest {
     @Inject
     ThemeRegistry themes;
 
+    @Inject
+    Plugins plugins;
+
     private long admin;
 
     @BeforeEach
@@ -127,6 +131,51 @@ class RenderCacheSiteTest {
         retitle("cache-guest-after-member", "Erster Gast-Abruf");
 
         get(path).statusCode(200).body(containsString("Erster Gast-Abruf"));
+    }
+
+    @Test
+    void publishedCommentsEmptyTheCachePendingOnesDoNot() {
+        plugins.settings("comments", "{\"minSeconds\": 0}");
+        try {
+            String slug = page("cache-comments");
+            String path = "/" + slug;
+            long id = contentId(slug);
+            get(path).statusCode(200).body(not(containsString("Per SQL")));
+            QuarkusTransaction.requiringNew().run(() -> entityManager.createNativeQuery(
+                            "INSERT INTO plg_comments_comment (content_id, author_name, body, status)"
+                                    + " VALUES (?1, 'Gast', 'Per SQL', 'approved')")
+                    .setParameter(1, id).executeUpdate());
+
+            String memberName = "cache-commenter-" + System.nanoTime();
+            comment(accounts.signedIn(memberName, accounts.create(memberName, Role.MEMBER, true)), path, id, "Wartet");
+            get(path).statusCode(200).body(not(containsString("Per SQL")));
+
+            String editorName = "cache-editor-" + System.nanoTime();
+            comment(accounts.signedIn(editorName, accounts.create(editorName, Role.EDITOR, true)), path, id, "Sofort");
+            get(path).statusCode(200)
+                    .body(containsString("Per SQL"))
+                    .body(containsString("Sofort"))
+                    .body(not(containsString("Wartet")));
+        } finally {
+            plugins.reset("comments");
+        }
+    }
+
+    private static void comment(Browser browser, String path, long contentId, String text) {
+        String html = browser.get(path).body().asString();
+        java.util.regex.Matcher stamp = java.util.regex.Pattern.compile("name=\"stamp\" value=\"([^\"]*)\"")
+                .matcher(html);
+        if (!stamp.find()) {
+            throw new AssertionError("no comment form: " + html);
+        }
+        assertEquals(303, browser.post("/api/v1/plugins/comments/comments", "content", Long.toString(contentId),
+                "body", text, "stamp", stamp.group(1)).statusCode());
+    }
+
+    private long contentId(String slug) {
+        return QuarkusTransaction.requiringNew().call(() -> ((Number) entityManager
+                .createNativeQuery("SELECT id FROM content WHERE slug = ?1").setParameter(1, slug)
+                .getSingleResult()).longValue());
     }
 
     @Test

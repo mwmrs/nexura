@@ -1,0 +1,28 @@
+{!
+  Comments below a post or page (plugin comments, SPEC §9). Empty while the plugin is disabled,
+  in previews and where there is nothing to show. Themes include it after the article:
+  {#include partials/comments /}
+!}
+{#if comments?? && !preview}
+<section id="comments" class="nx-comments" aria-labelledby="comments-title">
+  <h2 id="comments-title" class="nx-comments-title">{#if comments.count == 0}Kommentare{#else if comments.count == 1}1 Kommentar{#else}{comments.count} Kommentare{/if}</h2>
+  {#if comments.notice??}
+  <p class="nx-alert nx-alert-{comments.notice.kind}" role="{#if comments.notice.kind == 'error'}alert{#else}status{/if}">{comments.notice.message}</p>
+  {/if}
+  {#if comments.items}
+  <ol class="nx-comment-list">
+    {#for c in comments.items}{#include partials/comments-item c=c /}{/for}
+  </ol>
+  {/if}
+  {#if comments.form??}
+  <div id="comment-form" class="nx-comment-respond">
+    <h3 class="nx-comment-respond-title">Kommentar schreiben</h3>
+    {#include partials/comments-form reply=false parent=0 draft=comments.form.draft /}
+  </div>
+  {#else if comments.loginUrl??}
+  <p class="nx-comments-login"><a href="{comments.loginUrl}">Melde dich an</a>, um zu kommentieren.</p>
+  {#else if !comments.open}
+  <p class="nx-comments-closed">Die Kommentare sind geschlossen.</p>
+  {/if}
+</section>
+{/if}

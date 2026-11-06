@@ -1,5 +1,5 @@
 {! Layout variant narrow: a narrow text column without aside, e.g. for legal pages. !}
 {#include partials/layout aside=false}
 {#title}{content.seo.title} – {site.title}{/title}
-{#main}<div class="narrow">{#include partials/entry /}</div>{/main}
+{#main}<div class="narrow">{#include partials/entry /}{#include partials/comments /}</div>{/main}
 {/include}

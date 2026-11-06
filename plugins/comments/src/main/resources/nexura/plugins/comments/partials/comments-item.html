@@ -1,0 +1,24 @@
+{! One comment with its replies; included recursively by partials/comments. !}
+<li id="{c.anchor}" class="nx-comment{#if c.pending} is-pending{/if}{#if c.own} is-own{/if}">
+  <article class="nx-comment-body">
+    <header class="nx-comment-meta">
+      <span class="nx-comment-author">{c.authorName}</span>
+      <a class="nx-comment-date" href="#{c.anchor}"><time datetime="{c.createdIso}">{c.createdLabel}</time></a>
+      {#if c.pending}<span class="nx-comment-badge">Wartet auf Freigabe</span>{/if}
+    </header>
+    <div class="nx-comment-text">
+      {#for p in c.paragraphs}<p>{#for l in p.lines}{#for s in l.segments}{#if s.href??}<a href="{s.href}" rel="nofollow ugc noopener">{s.text}</a>{#else}{s.text}{/if}{/for}{#if l_hasNext}<br>{/if}{/for}</p>{/for}
+    </div>
+    {#if c.canReply}
+    <details id="reply-{c.id}" class="nx-comment-reply"{#if c.replyDraft != null} open{/if}>
+      <summary>Antworten</summary>
+      {#include partials/comments-form reply=true parent=c.id draft=c.replyDraft /}
+    </details>
+    {/if}
+  </article>
+  {#if c.replies}
+  <ol class="nx-comment-replies">
+    {#for r in c.replies}{#include partials/comments-item c=r /}{/for}
+  </ol>
+  {/if}
+</li>

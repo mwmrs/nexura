@@ -608,6 +608,81 @@ a {
 .nx-alert-success { border-color: var(--color-success); }
 .nx-alert-info { border-color: var(--color-info); }
 
+/* Comments (plugin comments, partials/comments*) */
+
+.nx-field textarea {
+  @apply w-full rounded-md border px-3 py-2;
+  border-color: var(--color-muted);
+  background: var(--color-background);
+  color: inherit;
+  font: inherit;
+}
+
+.nx-comments {
+  @apply mt-12 flex flex-col gap-6 border-t pt-8;
+  border-color: var(--color-border);
+}
+
+.nx-comments-title {
+  @apply m-0 text-2xl font-bold tracking-tight;
+}
+
+.nx-comment-list,
+.nx-comment-replies {
+  @apply m-0 flex list-none flex-col gap-6 p-0;
+}
+
+.nx-comment-replies {
+  @apply mt-6 border-l-2 pl-4 sm:pl-6;
+  border-color: var(--color-border);
+}
+
+.nx-comment-meta {
+  @apply flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm;
+  color: var(--color-muted);
+}
+
+.nx-comment-author {
+  @apply font-semibold;
+  color: var(--color-text);
+}
+
+.nx-comment-date {
+  color: inherit;
+}
+
+.nx-comment-badge {
+  @apply rounded-full px-2 py-0.5 text-xs font-semibold;
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 1px var(--color-warning);
+}
+
+.nx-comment.is-pending > .nx-comment-body .nx-comment-text {
+  color: var(--color-muted);
+}
+
+.nx-comment-text p {
+  @apply my-2 break-words;
+}
+
+.nx-comment-reply summary {
+  @apply cursor-pointer text-sm font-semibold;
+  color: var(--color-primary);
+}
+
+.nx-comment-reply[open] summary {
+  @apply mb-3;
+}
+
+.nx-comment-respond-title {
+  @apply m-0 mb-3 text-xl font-semibold;
+}
+
+.nx-comment-hint {
+  @apply m-0 text-sm;
+  color: var(--color-muted);
+}
+
 .nx-totp-qr {
   @apply m-0 w-56 max-w-full self-center;
 }

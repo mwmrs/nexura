@@ -5,8 +5,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
+import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /**
  * The security audit log (SPEC §2.2, table {@code security_event}, append-only for the app role).
@@ -29,7 +31,9 @@ public class SecurityEvents {
         GROUP_CREATED, GROUP_UPDATED, GROUP_MEMBERS_CHANGED, GROUP_DELETED,
         MEDIA_REJECTED, MEDIA_DELETED,
         PLUGIN_ENABLED, PLUGIN_DISABLED, PLUGIN_SETTINGS_CHANGED,
-        THEME_ACTIVATED, THEME_SETTINGS_CHANGED;
+        THEME_ACTIVATED, THEME_SETTINGS_CHANGED,
+        /** An event reported by a plugin; details carry {@code plugin} and {@code event}. */
+        PLUGIN;
 
         public String code() {
             return name().toLowerCase(Locale.ROOT);
@@ -37,6 +41,7 @@ public class SecurityEvents {
     }
 
     private static final ObjectMapper JSON = new ObjectMapper();
+    private static final Pattern PLUGIN_EVENT = Pattern.compile("[a-z][a-z0-9_]{0,39}");
 
     private final EntityManager entityManager;
 
@@ -46,6 +51,20 @@ public class SecurityEvents {
 
     public void record(Type type, Long userId, String ipHash) {
         record(type, userId, ipHash, Map.of());
+    }
+
+    /**
+     * Records an event of a plugin as type {@code plugin}. The event code must match
+     * {@code [a-z][a-z0-9_]{0,39}}; {@code plugin} and {@code event} win over equally named details.
+     */
+    public void recordPlugin(String pluginId, String event, Long userId, String ipHash, Map<String, ?> details) {
+        if (event == null || !PLUGIN_EVENT.matcher(event).matches()) {
+            throw new IllegalArgumentException("invalid plugin event: " + event);
+        }
+        Map<String, Object> all = new LinkedHashMap<>(details == null ? Map.of() : details);
+        all.put("plugin", pluginId);
+        all.put("event", event);
+        record(Type.PLUGIN, userId, ipHash, all);
     }
 
     public void record(Type type, Long userId, String ipHash, Map<String, ?> details) {

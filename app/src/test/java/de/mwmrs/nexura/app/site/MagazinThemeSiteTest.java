@@ -152,6 +152,7 @@ class MagazinThemeSiteTest {
                 .body(containsString("rel=\"tag\">Anleitung</a>"))
                 .body(containsString("class=\"post-navigation\""))
                 .body(containsString("frame with-sidebar"))
+                .body(containsString("<section id=\"comments\""))
                 .body(not(containsString("style=")));
     }
 
