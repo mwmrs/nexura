@@ -109,69 +109,78 @@
   <Alert message={t('common.loadFailed')} />
 {:else if list.value}
   {#each list.value.items as theme (theme.name)}
-    <section
-      class="mb-4 rounded border border-gray-200 bg-white p-4"
+    <details
+      class="group mb-4 rounded border border-gray-200 bg-white"
       aria-labelledby="theme-{theme.name}-title"
     >
-      <div class="mb-2 flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h2 id="theme-{theme.name}-title" class="text-lg font-semibold">
-            {theme.title}
-            {#if theme.themeVersion}
-              <span class="text-sm font-normal text-gray-600">{theme.themeVersion}</span>
-            {/if}
-          </h2>
-          <p class="flex gap-2 text-sm">
-            <span class="text-gray-600"
-              >{theme.name} · {theme.builtIn ? t('theme.builtIn') : t('theme.installed')}</span
-            >
-            {#if theme.active}
-              <span class="rounded bg-green-100 px-2 py-0.5 text-green-800"
-                >{t('theme.active')}</span
-              >
-            {/if}
+      <summary
+        class="flex cursor-pointer list-none [&::-webkit-details-marker]:hidden flex-wrap items-center gap-3 p-4"
+      >
+        <span class="text-gray-500 transition-transform group-open:rotate-90" aria-hidden="true"
+          >▶</span
+        >
+        <h2 id="theme-{theme.name}-title" class="text-lg font-semibold">
+          {theme.title}
+          {#if theme.themeVersion}
+            <span class="text-sm font-normal text-gray-600">{theme.themeVersion}</span>
+          {/if}
+        </h2>
+        <span class="ml-auto flex gap-2 text-sm">
+          {#if theme.active}
+            <span class="rounded bg-green-100 px-2 py-0.5 text-green-800">{t('theme.active')}</span>
+          {/if}
+          {#if theme.errors.length > 0}
+            <span class="rounded bg-red-100 px-2 py-0.5 text-red-800">{t('theme.faulty')}</span>
+          {/if}
+        </span>
+      </summary>
+      <div class="border-t border-gray-200 p-4">
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <p class="text-sm text-gray-600">
+            {theme.name} · {theme.builtIn ? t('theme.builtIn') : t('theme.installed')}
           </p>
+          {#if !theme.active && theme.errors.length === 0}
+            <button
+              type="button"
+              class="rounded border border-gray-300 px-3 py-1.5"
+              disabled={busy === theme.name}
+              aria-label="{t('theme.activate')}: {theme.title}"
+              onclick={() => activate(theme)}>{t('theme.activate')}</button
+            >
+          {/if}
         </div>
-        {#if !theme.active && theme.errors.length === 0}
-          <button
-            type="button"
-            class="rounded border border-gray-300 px-3 py-1.5"
-            disabled={busy === theme.name}
-            aria-label="{t('theme.activate')}: {theme.title}"
-            onclick={() => activate(theme)}>{t('theme.activate')}</button
-          >
+        {#if theme.errors.length > 0}
+          <div class="rounded border border-red-200 bg-red-50 p-3 text-red-800">
+            <p>{t('theme.invalid')}</p>
+            <ul class="list-disc pl-5">
+              {#each theme.errors as problem, index (index)}
+                <li><code>{problem}</code></li>
+              {/each}
+            </ul>
+          </div>
+        {:else if (fields[theme.name] ?? []).length > 0 && values[theme.name]}
+          <form onsubmit={(event) => submit(event, theme)} novalidate>
+            <h3 class="mb-2 font-medium">{t('theme.settings')}</h3>
+            {#if !theme.active}
+              <p class="mb-2 text-sm text-gray-600">{t('theme.inactiveSettings')}</p>
+            {/if}
+            <SchemaForm
+              fields={fields[theme.name] ?? []}
+              bind:values={values[theme.name]!}
+              errors={errorsOf(theme.name)}
+              idPrefix="theme-{theme.name}"
+            />
+            <button
+              type="submit"
+              class="rounded bg-primary px-3 py-1.5 text-white"
+              disabled={busy === theme.name}
+              aria-label="{t('theme.saveSettings')}: {theme.title}"
+              >{t('theme.saveSettings')}</button
+            >
+          </form>
         {/if}
       </div>
-      {#if theme.errors.length > 0}
-        <div class="rounded border border-red-200 bg-red-50 p-3 text-red-800">
-          <p>{t('theme.invalid')}</p>
-          <ul class="list-disc pl-5">
-            {#each theme.errors as problem, index (index)}
-              <li><code>{problem}</code></li>
-            {/each}
-          </ul>
-        </div>
-      {:else if (fields[theme.name] ?? []).length > 0 && values[theme.name]}
-        <form onsubmit={(event) => submit(event, theme)} novalidate>
-          <h3 class="mb-2 font-medium">{t('theme.settings')}</h3>
-          {#if !theme.active}
-            <p class="mb-2 text-sm text-gray-600">{t('theme.inactiveSettings')}</p>
-          {/if}
-          <SchemaForm
-            fields={fields[theme.name] ?? []}
-            bind:values={values[theme.name]!}
-            errors={errorsOf(theme.name)}
-            idPrefix="theme-{theme.name}"
-          />
-          <button
-            type="submit"
-            class="rounded bg-primary px-3 py-1.5 text-white"
-            disabled={busy === theme.name}
-            aria-label="{t('theme.saveSettings')}: {theme.title}">{t('theme.saveSettings')}</button
-          >
-        </form>
-      {/if}
-    </section>
+    </details>
   {/each}
 {:else}
   <p aria-busy="true">{t('app.loading')}</p>

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import de.mwmrs.nexura.core.access.Role;
 import de.mwmrs.nexura.core.schema.SettingsSchema;
 import java.io.IOException;
 import java.io.InputStream;
@@ -22,6 +23,7 @@ import java.util.regex.Pattern;
  *                       Flyway file list at build time
  * @param contentKeys    keys a {@code ContentDataContributor} adds to {@code content}
  * @param templateKeys   top-level keys a {@code TemplateDataContributor} adds to templates
+ * @param adminPages     pages the plugin adds to the admin, in menu order
  */
 public record PluginDescriptor(
         String id,
@@ -33,7 +35,8 @@ public record PluginDescriptor(
         SettingsSchema settings,
         List<String> migrations,
         Set<String> contentKeys,
-        Set<String> templateKeys) {
+        Set<String> templateKeys,
+        List<AdminPage> adminPages) {
 
     public static final String RESOURCE = "META-INF/nexura-plugin.json";
     public static final String PACKAGE_ROOT = "de.mwmrs.nexura.plugins.";
@@ -42,8 +45,11 @@ public record PluginDescriptor(
     static final int MAX_ID = 32;
     private static final Pattern MIGRATION = Pattern.compile("^V[0-9]+(_[0-9]+)*__[a-z0-9_]+\\.sql$");
     private static final Pattern KEY = Pattern.compile("^[a-z][a-zA-Z0-9]{0,39}$");
+    private static final Pattern PAGE_PATH = Pattern.compile("^[a-z][a-z0-9]*(-[a-z0-9]+)*$");
+    private static final Pattern COMPONENT = Pattern.compile("^[A-Z][A-Za-z0-9]{0,59}$");
     private static final Set<String> FIELDS = Set.of("id", "name", "version", "description", "enabledByDefault",
-            "settings", "migrations", "contentKeys", "templateKeys");
+            "settings", "migrations", "contentKeys", "templateKeys", "adminPages");
+    private static final Set<String> PAGE_FIELDS = Set.of("path", "title", "component", "roles", "tile");
     private static final ObjectMapper JSON = new ObjectMapper();
     /**
      * First segments of built-in partial and widget names ({@code partials/entry-header},
@@ -58,6 +64,7 @@ public record PluginDescriptor(
         migrations = List.copyOf(migrations);
         contentKeys = Set.copyOf(contentKeys);
         templateKeys = Set.copyOf(templateKeys);
+        adminPages = List.copyOf(adminPages);
     }
 
     /** {@code de.mwmrs.nexura.plugins.<id without hyphens>}. */
@@ -149,11 +156,92 @@ public record PluginDescriptor(
         }
         Set<String> contentKeys = keys(json, "contentKeys", errors);
         Set<String> templateKeys = keys(json, "templateKeys", errors);
+        List<AdminPage> adminPages = adminPages(json, errors);
         if (!errors.isEmpty()) {
             throw new PluginException("Invalid plugin descriptor " + source + ": " + String.join("; ", errors));
         }
         return new PluginDescriptor(id, name, version, description, enabled != null && enabled.asBoolean(),
-                schemaJson, schema, migrations, contentKeys, templateKeys);
+                schemaJson, schema, migrations, contentKeys, templateKeys, adminPages);
+    }
+
+    private static List<AdminPage> adminPages(JsonNode json, List<String> errors) {
+        JsonNode value = json.get("adminPages");
+        List<AdminPage> pages = new ArrayList<>();
+        if (value == null || value.isNull()) {
+            return pages;
+        }
+        if (!value.isArray()) {
+            errors.add("adminPages must be an array of objects");
+            return pages;
+        }
+        Set<String> paths = new LinkedHashSet<>();
+        Set<String> components = new LinkedHashSet<>();
+        for (JsonNode page : value) {
+            if (!page.isObject()) {
+                errors.add("adminPages must be an array of objects");
+                return List.of();
+            }
+            int before = errors.size();
+            page.fieldNames().forEachRemaining(name -> {
+                if (!PAGE_FIELDS.contains(name)) {
+                    errors.add("adminPages: unknown field " + name);
+                }
+            });
+            String path = page.path("path").asText("");
+            if (path.length() > MAX_ID || !PAGE_PATH.matcher(path).matches()) {
+                errors.add("adminPages: path must match " + PAGE_PATH.pattern());
+            } else if (!paths.add(path)) {
+                errors.add("adminPages: path " + path + " is listed twice");
+            }
+            String title = text(page, "title", 60, true, errors);
+            String component = component(page, "component", true, components, errors);
+            String tile = component(page, "tile", false, components, errors);
+            Set<Role> roles = new LinkedHashSet<>();
+            for (String code : strings(page, "roles", errors)) {
+                Role role = staffRole(code);
+                if (role == null) {
+                    errors.add("adminPages: role " + code + " must be admin, editor, author or contributor");
+                } else {
+                    roles.add(role);
+                }
+            }
+            if (roles.isEmpty()) {
+                errors.add("adminPages: roles must name at least one staff role");
+            }
+            if (errors.size() == before) {
+                pages.add(new AdminPage(path, title, component, roles, tile));
+            }
+        }
+        return pages;
+    }
+
+    private static String component(JsonNode page, String field, boolean required, Set<String> seen,
+            List<String> errors) {
+        JsonNode value = page.get(field);
+        if (value == null || value.isNull()) {
+            if (required) {
+                errors.add("adminPages: " + field + " is required");
+            }
+            return null;
+        }
+        String name = value.asText("");
+        if (!value.isTextual() || !COMPONENT.matcher(name).matches()) {
+            errors.add("adminPages: " + field + " must match " + COMPONENT.pattern());
+            return null;
+        }
+        if (!seen.add(name)) {
+            errors.add("adminPages: component " + name + " is used twice");
+        }
+        return name;
+    }
+
+    private static Role staffRole(String code) {
+        for (Role role : Role.values()) {
+            if (role.isStaff() && role.code().equals(code)) {
+                return role;
+            }
+        }
+        return null;
     }
 
     private static ObjectNode emptySchema() {

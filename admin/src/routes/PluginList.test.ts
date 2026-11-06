@@ -43,12 +43,28 @@ describe('PluginList', () => {
     stubApi(() => Response.json({ items: [readingTime, plain] }));
     render(PluginList);
 
-    const section = (await screen.findByRole('heading', { name: /Lesezeit/ })).closest('section')!;
+    const section = (await screen.findByRole('heading', { name: /Lesezeit/ })).closest('details')!;
     expect(within(section).getByText('Aktiv')).toBeInTheDocument();
     expect(within(section).getByLabelText('Wörter pro Minute')).toHaveValue(200);
-    const other = screen.getByRole('heading', { name: /Ohne Einstellungen/ }).closest('section')!;
+    const other = screen.getByRole('heading', { name: /Ohne Einstellungen/ }).closest('details')!;
     expect(within(other).getByText('Inaktiv')).toBeInTheDocument();
     expect(within(other).queryByRole('button', { name: /Einstellungen speichern/ })).toBeNull();
+  });
+
+  it('shows every plugin collapsed with its state in the summary', async () => {
+    stubApi(() => Response.json({ items: [readingTime, plain] }));
+    render(PluginList);
+
+    const heading = await screen.findByRole('heading', { name: /Lesezeit/ });
+    const details = heading.closest('details')!;
+    const summary = heading.closest('summary')!;
+    expect(details).not.toHaveAttribute('open');
+    expect(within(summary).getByText('1.0.0')).toBeInTheDocument();
+    expect(within(summary).getByText('Aktiv')).toBeInTheDocument();
+    expect(within(summary).queryByRole('button')).toBeNull();
+
+    await fireEvent.click(summary);
+    expect(details).toHaveAttribute('open');
   });
 
   it('toggles with the version and the stored settings', async () => {

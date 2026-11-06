@@ -21,8 +21,15 @@ export function stubApi(handler: Handler): Request[] {
 }
 
 /** Signs in a staff user for component tests. */
-export function signIn(role: string, id = 1): Me {
-  const me = { id, username: 'anna', displayName: 'Anna', role, csrfToken: 'token' };
+export function signIn(role: string, id = 1, pluginPages: Me['pluginPages'] = []): Me {
+  const me: Me = {
+    id,
+    username: 'anna',
+    displayName: 'Anna',
+    role,
+    csrfToken: 'token',
+    pluginPages,
+  };
   session.me = me;
   setCsrfToken(me.csrfToken);
   return me;

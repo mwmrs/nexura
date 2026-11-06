@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import de.mwmrs.nexura.core.access.Role;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -44,6 +45,37 @@ class PluginDescriptorTest {
         assertFalse(plugin.enabledByDefault());
         assertTrue(plugin.settings().validate(null).values().isEmpty());
         assertTrue(plugin.migrations().isEmpty());
+    }
+
+    @Test
+    void readsAdminPages() {
+        PluginDescriptor plugin = parse("""
+                {"id": "pages", "name": "P", "version": "1",
+                 "adminPages": [{"path": "moderation", "title": "Kommentare", "component": "Moderation",
+                                 "roles": ["admin", "author"], "tile": "ModerationTile"},
+                                {"path": "stats", "title": "Statistik", "component": "Stats", "roles": ["admin"]}]}
+                """);
+        assertEquals(List.of(
+                new AdminPage("moderation", "Kommentare", "Moderation", Set.of(Role.ADMIN, Role.AUTHOR), "ModerationTile"),
+                new AdminPage("stats", "Statistik", "Stats", Set.of(Role.ADMIN), null)), plugin.adminPages());
+        assertTrue(parse("{\"id\": \"none\", \"name\": \"M\", \"version\": \"1\"}").adminPages().isEmpty());
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "{}                                                                        | adminPages must be an array",
+            "[{\"path\": \"Bad\", \"title\": \"t\", \"component\": \"C\", \"roles\": [\"admin\"]}] | path must match",
+            "[{\"path\": \"a\", \"component\": \"C\", \"roles\": [\"admin\"]}]               | title is required",
+            "[{\"path\": \"a\", \"title\": \"t\", \"component\": \"../x\", \"roles\": [\"admin\"]}] | component must match",
+            "[{\"path\": \"a\", \"title\": \"t\", \"component\": \"C\", \"roles\": [\"member\"]}] | role member",
+            "[{\"path\": \"a\", \"title\": \"t\", \"component\": \"C\", \"roles\": []}]       | at least one staff role",
+            "[{\"path\": \"a\", \"title\": \"t\", \"component\": \"C\", \"roles\": [\"admin\"], \"x\": 1}] | unknown field x",
+            "[{\"path\": \"a\", \"title\": \"t\", \"component\": \"C\", \"roles\": [\"admin\"]}, {\"path\": \"a\", \"title\": \"t\", \"component\": \"D\", \"roles\": [\"admin\"]}] | path a is listed twice",
+            "[{\"path\": \"a\", \"title\": \"t\", \"component\": \"C\", \"roles\": [\"admin\"], \"tile\": \"C\"}] | component C is used twice"})
+    void rejectsInvalidAdminPages(String pages, String error) {
+        String json = "{\"id\": \"ok\", \"name\": \"n\", \"version\": \"1\", \"adminPages\": " + pages + "}";
+        PluginException e = assertThrows(PluginException.class, () -> parse(json));
+        assertTrue(e.getMessage().contains(error), e.getMessage());
     }
 
     @Test

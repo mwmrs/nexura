@@ -55,23 +55,39 @@ describe('ThemeList', () => {
   beforeEach(() => signIn('admin'));
   afterEach(() => vi.unstubAllGlobals());
 
+  it('shows every theme collapsed with its state in the summary', async () => {
+    stubApi(() => Response.json({ items: [standard, plain, broken] }));
+    render(ThemeList);
+
+    const heading = await screen.findByRole('heading', { name: /Nexura Default/ });
+    const details = heading.closest('details')!;
+    const summary = heading.closest('summary')!;
+    expect(details).not.toHaveAttribute('open');
+    expect(within(summary).getByText('Aktiv')).toBeInTheDocument();
+    const invalid = screen.getByRole('heading', { name: /broken/ }).closest('summary')!;
+    expect(within(invalid).getByText('Fehlerhaft')).toBeInTheDocument();
+
+    await fireEvent.click(summary);
+    expect(details).toHaveAttribute('open');
+  });
+
   it('lists themes with their state, settings and errors', async () => {
     stubApi(() => Response.json({ items: [standard, plain, broken] }));
     render(ThemeList);
 
     const active = (await screen.findByRole('heading', { name: /Nexura Default/ })).closest(
-      'section',
+      'details',
     )!;
     expect(within(active).getByText('Aktiv')).toBeInTheDocument();
     expect(within(active).queryByRole('button', { name: /Aktivieren/ })).toBeNull();
     expect(within(active).getByLabelText('Autorenbox anzeigen')).toBeChecked();
 
-    const installed = screen.getByRole('heading', { name: /Nexura Plain/ }).closest('section')!;
+    const installed = screen.getByRole('heading', { name: /Nexura Plain/ }).closest('details')!;
     expect(within(installed).getByText('plain · Installiert')).toBeInTheDocument();
     expect(within(installed).getByLabelText('Akzentfarbe')).toHaveValue('green');
     expect(within(installed).getByText(/sobald das Theme aktiv ist/)).toBeInTheDocument();
 
-    const invalid = screen.getByRole('heading', { name: /broken/ }).closest('section')!;
+    const invalid = screen.getByRole('heading', { name: /broken/ }).closest('details')!;
     expect(within(invalid).getByText('templates/index.html is missing')).toBeInTheDocument();
     expect(within(invalid).queryByRole('button')).toBeNull();
   });
@@ -92,7 +108,7 @@ describe('ThemeList', () => {
     const put = requests.find((r) => r.method === 'PUT')!;
     expect(new URL(put.url).pathname).toBe('/api/v1/themes/active');
     expect(await put.json()).toEqual({ name: 'plain' });
-    const previous = screen.getByRole('heading', { name: /Nexura Default/ }).closest('section')!;
+    const previous = screen.getByRole('heading', { name: /Nexura Default/ }).closest('details')!;
     expect(
       within(previous).getByRole('button', { name: 'Aktivieren: Nexura Default' }),
     ).toBeInTheDocument();

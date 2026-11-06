@@ -35,6 +35,11 @@
             <artifactId>quarkus-hibernate-orm</artifactId>
         </dependency>
         <dependency>
+            <!-- @NotNull on the moderation DTOs, so that the generated OpenAPI marks required fields -->
+            <groupId>jakarta.validation</groupId>
+            <artifactId>jakarta.validation-api</artifactId>
+        </dependency>
+        <dependency>
             <!-- @TemplateData on the view records -->
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-qute</artifactId>

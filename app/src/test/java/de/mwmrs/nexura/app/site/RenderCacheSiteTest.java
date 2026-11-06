@@ -151,11 +151,20 @@ class RenderCacheSiteTest {
             get(path).statusCode(200).body(not(containsString("Per SQL")));
 
             String editorName = "cache-editor-" + System.nanoTime();
-            comment(accounts.signedIn(editorName, accounts.create(editorName, Role.EDITOR, true)), path, id, "Sofort");
+            Browser editor = accounts.signedIn(editorName, accounts.create(editorName, Role.EDITOR, true));
+            comment(editor, path, id, "Sofort");
             get(path).statusCode(200)
                     .body(containsString("Per SQL"))
                     .body(containsString("Sofort"))
                     .body(not(containsString("Wartet")));
+
+            // Moderation: approving a pending comment empties the cache as well.
+            long pending = ((Number) QuarkusTransaction.requiringNew().call(() -> entityManager.createNativeQuery(
+                            "SELECT id FROM plg_comments_comment WHERE content_id = ?1 AND status = 'pending'")
+                    .setParameter(1, id).getSingleResult())).longValue();
+            assertEquals(200, editor.api("PUT", "/api/v1/plugins/comments/moderation/" + pending,
+                    Map.of("status", "approved"), null).statusCode());
+            get(path).statusCode(200).body(containsString("Wartet"));
         } finally {
             plugins.reset("comments");
         }

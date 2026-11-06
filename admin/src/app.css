@@ -1,4 +1,6 @@
 @import 'tailwindcss';
+/* Admin pages of plugins (plugins/<id>/admin) are built with the admin. */
+@source '../../plugins/*/admin';
 
 /* Same base tokens as the default theme (themes/default/.../theme.json). */
 @theme {

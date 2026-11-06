@@ -1,7 +1,7 @@
 <script lang="ts">
   import { DropdownMenu } from 'bits-ui';
   import { t } from './i18n';
-  import { isActive, navFor } from './nav';
+  import { activePath, isActive, navFor, pluginNav } from './nav';
   import { BASE, type Router } from './router.svelte';
   import { isStaff, logout, session } from './session.svelte';
   import LogoutError from './LogoutError.svelte';
@@ -10,7 +10,9 @@
   let { router }: { router: Router } = $props();
 
   const me = $derived(session.me!);
-  const items = $derived(isStaff(me.role) ? navFor(me.role) : []);
+  const items = $derived(
+    isStaff(me.role) ? [...navFor(me.role), ...pluginNav(me.pluginPages ?? [])] : [],
+  );
   const current = $derived(router.current);
 </script>
 
@@ -27,9 +29,9 @@
           <a
             {href}
             class="block rounded px-3 py-2 hover:bg-gray-100"
-            class:font-semibold={isActive(item, current?.route.path)}
-            aria-current={isActive(item, current?.route.path) ? 'page' : undefined}
-            >{t(item.label)}</a
+            class:font-semibold={isActive(item, activePath(current))}
+            aria-current={isActive(item, activePath(current)) ? 'page' : undefined}
+            >{item.text ?? t(item.label)}</a
           >
         </li>
       {/each}
