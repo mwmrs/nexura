@@ -1,7 +1,8 @@
 # Themes
 
-> **Stand M6.2.** Eigene Themes aus `/data/themes`, Theme-Einstellungen im Admin und der
-> Entwicklungsmodus sind beschrieben. Plugin-Partials folgen in `docs/plugins.md` (M6.4).
+> **Stand M6.4.** Eigene Themes aus `/data/themes`, Theme-Einstellungen im Admin, der
+> Entwicklungsmodus und die Partials der Plugins sind beschrieben. Wie man Plugins schreibt, steht
+> in [plugins.md](plugins.md).
 
 Ein Theme bestimmt Struktur und HTML der öffentlichen Website. Es enthält **keinen Java-Code**,
 nur Qute-Templates, eine `theme.json` und fertig gebaute Assets. Nexura selbst hängt nicht von
