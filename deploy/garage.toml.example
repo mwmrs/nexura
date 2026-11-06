@@ -5,6 +5,10 @@
 metadata_dir = "/var/lib/garage/meta"
 data_dir = "/var/lib/garage/data"
 db_engine = "lmdb"
+# Address space reserved for the metadata database. Garage's default on 64-bit systems (1 TiB)
+# does not fit the 39-bit address space of the Raspberry Pi kernel, and Garage would not start.
+# Only reserved, not allocated; raise it if the metadata ever grows beyond it.
+lmdb_map_size = "64G"
 metadata_auto_snapshot_interval = "6h"
 
 replication_factor = 1

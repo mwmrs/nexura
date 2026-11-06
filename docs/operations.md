@@ -109,6 +109,11 @@ nur auf `127.0.0.1` veröffentlicht, ausschließlich die Adresse des eigenen Pro
 `NEXURA_CLIENT_IP_HEADER` wählt den Header: `x-forwarded-for` (der rechteste nicht vertrauenswürdige
 Eintrag zählt) oder `cf-connecting-ip` hinter Cloudflare.
 
+Der Proxy muss `X-Forwarded-Proto` setzen. Läuft er nicht auf Port 443 (z. B.
+`https://rohan:8443`), muss er zusätzlich `X-Forwarded-Port` senden: Ohne ihn nimmt die App für
+`https` den Port 443 an, und Weiterleitungen (etwa nach der Anmeldung) verlieren den Port. In
+Caddy: `reverse_proxy nexura:8080 { header_up X-Forwarded-Port {http.request.port} }`.
+
 ### Fail2ban
 
 Fehlgeschlagene Anmeldungen erscheinen im Log in festem Format, mit der echten Client-IP (in der
@@ -157,6 +162,12 @@ Dateien liegen im privaten Garage-Bucket `media` und werden nur über die App au
 
 Die S3-Schlüssel kommen aus den Secrets `s3_access_key` und `s3_secret_key`; ohne sie startet
 die App nicht.
+
+Garage reserviert für seine Metadaten-Datenbank Adressraum (`lmdb_map_size` in `garage.toml`,
+vorgegeben 64 GiB). Der Kernel des Raspberry Pi bietet nur 39 Bit Adressraum, mit dem Standardwert
+von Garage (1 TiB) startet es dort nicht (`OutOfMemory error while trying to open LMDB database`).
+Eine vorhandene `garage.toml` aus älteren Ständen bekommt die Zeile von Hand; danach
+`docker compose restart garage`.
 
 ### Garage ansehen
 
