@@ -102,58 +102,63 @@
   <Alert message={t('common.loadFailed')} />
 {:else if list.value}
   {#each list.value.items as plugin (plugin.id)}
-    <section
-      class="mb-4 rounded border border-gray-200 bg-white p-4"
+    <details
+      class="group mb-4 rounded border border-gray-200 bg-white"
       aria-labelledby="plugin-{plugin.id}-title"
     >
-      <div class="mb-2 flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h2 id="plugin-{plugin.id}-title" class="text-lg font-semibold">
-            {plugin.name}
-            <span class="text-sm font-normal text-gray-600">{plugin.pluginVersion}</span>
-          </h2>
-          <p class="text-sm">
-            <span
-              class="rounded px-2 py-0.5"
-              class:bg-green-100={plugin.enabled}
-              class:text-green-800={plugin.enabled}
-              class:bg-gray-100={!plugin.enabled}
-              class:text-gray-700={!plugin.enabled}
-              >{plugin.enabled ? t('plugin.active') : t('plugin.inactive')}</span
-            >
-          </p>
-        </div>
-        <button
-          type="button"
-          class="rounded border border-gray-300 px-3 py-1.5"
-          disabled={busy === plugin.id}
-          aria-label="{plugin.enabled ? t('plugin.disable') : t('plugin.enable')}: {plugin.name}"
-          onclick={() => toggle(plugin)}
-          >{plugin.enabled ? t('plugin.disable') : t('plugin.enable')}</button
+      <summary
+        class="flex cursor-pointer list-none [&::-webkit-details-marker]:hidden items-center gap-3 p-4"
+      >
+        <span class="text-gray-500 transition-transform group-open:rotate-90" aria-hidden="true"
+          >▶</span
         >
-      </div>
-      {#if plugin.description}
-        <p class="mb-3 text-gray-700">{plugin.description}</p>
-      {/if}
-      {#if (fields[plugin.id] ?? []).length > 0 && values[plugin.id]}
-        <form onsubmit={(event) => submit(event, plugin)} novalidate>
-          <h3 class="mb-2 font-medium">{t('plugin.settings')}</h3>
-          <SchemaForm
-            fields={fields[plugin.id] ?? []}
-            bind:values={values[plugin.id]!}
-            errors={errorsOf(plugin.id)}
-            idPrefix="plugin-{plugin.id}"
-          />
+        <h2 id="plugin-{plugin.id}-title" class="text-lg font-semibold">
+          {plugin.name}
+          <span class="text-sm font-normal text-gray-600">{plugin.pluginVersion}</span>
+        </h2>
+        <span
+          class="ml-auto rounded px-2 py-0.5 text-sm"
+          class:bg-green-100={plugin.enabled}
+          class:text-green-800={plugin.enabled}
+          class:bg-gray-100={!plugin.enabled}
+          class:text-gray-700={!plugin.enabled}
+          >{plugin.enabled ? t('plugin.active') : t('plugin.inactive')}</span
+        >
+      </summary>
+      <div class="border-t border-gray-200 p-4">
+        <div class="mb-3 flex justify-end">
           <button
-            type="submit"
-            class="rounded bg-primary px-3 py-1.5 text-white"
+            type="button"
+            class="rounded border border-gray-300 px-3 py-1.5"
             disabled={busy === plugin.id}
-            aria-label="{t('plugin.saveSettings')}: {plugin.name}"
-            >{t('plugin.saveSettings')}</button
+            aria-label="{plugin.enabled ? t('plugin.disable') : t('plugin.enable')}: {plugin.name}"
+            onclick={() => toggle(plugin)}
+            >{plugin.enabled ? t('plugin.disable') : t('plugin.enable')}</button
           >
-        </form>
-      {/if}
-    </section>
+        </div>
+        {#if plugin.description}
+          <p class="mb-3 text-gray-700">{plugin.description}</p>
+        {/if}
+        {#if (fields[plugin.id] ?? []).length > 0 && values[plugin.id]}
+          <form onsubmit={(event) => submit(event, plugin)} novalidate>
+            <h3 class="mb-2 font-medium">{t('plugin.settings')}</h3>
+            <SchemaForm
+              fields={fields[plugin.id] ?? []}
+              bind:values={values[plugin.id]!}
+              errors={errorsOf(plugin.id)}
+              idPrefix="plugin-{plugin.id}"
+            />
+            <button
+              type="submit"
+              class="rounded bg-primary px-3 py-1.5 text-white"
+              disabled={busy === plugin.id}
+              aria-label="{t('plugin.saveSettings')}: {plugin.name}"
+              >{t('plugin.saveSettings')}</button
+            >
+          </form>
+        {/if}
+      </div>
+    </details>
   {:else}
     <p class="text-gray-600">{t('plugin.none')}</p>
   {/each}

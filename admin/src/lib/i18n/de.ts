@@ -462,6 +462,7 @@ export const de = {
   'theme.installed': 'Installiert',
   'theme.activate': 'Aktivieren',
   'theme.activated': '„{name}“ ist jetzt das aktive Theme.',
+  'theme.faulty': 'Fehlerhaft',
   'theme.invalid': 'Dieses Theme ist fehlerhaft und kann nicht aktiviert werden:',
   'theme.settings': 'Einstellungen',
   'theme.saveSettings': 'Einstellungen speichern',
