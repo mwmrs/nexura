@@ -312,6 +312,7 @@ Der Inhalt eines Beitrags ist ein ProseMirror-JSON-Dokument. Unterstützte Knote
 - Beim Speichern wird das Dokument gegen ein Schema validiert (erlaubte Knoten, Attribute, Verschachtelung, Rolle für `html`). Ungültige Dokumente → 422.
 - Embeds werden ohne Drittanbieter-Anfrage gerendert: ein neutraler Platzhalter mit Hinweis, erst nach Klick wird der Player geladen. Es werden keine Vorschaubilder vom Anbieter geladen.
 - Bilder werden mit `srcset`/`sizes` aus den Bildvarianten gerendert, mit `width`/`height` und `loading="lazy"` (außer dem ersten Bild).
+- **Keine eigene Adresse in der Datenbank** (*vorgesehen für M7*): Nexura speichert weder Host noch Schema der eigenen Website; absolute Adressen entstehen nur beim Ausliefern aus `nexura.site.base-url`, Medien und Menüeinträge auf Inhalte verweisen über IDs. Gibt jemand eine absolute `http(s)`-Adresse ein, deren Origin gleich `base-url` ist, wird sie beim Speichern auf den relativen Pfad (mit Query und Anker) gekürzt. Das gilt an einer zentralen Stelle für Link-Marks und Button-URLs im Inhalt, Menüeinträge vom Typ `url`, Weiterleitungsziele und `seo.canonical`; der Importer nutzt dieselbe Normalisierung (16.3). Ein Umzug auf eine andere Domain braucht so nur eine geänderte `base-url`.
 
 ### 7.3 Importierte Inhalte (Legacy-HTML)
 
@@ -722,7 +723,7 @@ Ziel-Datenbank und S3-Zugang kommen aus derselben Konfiguration wie die App. Pas
 - Gutenberg-Kommentare entfernen; bekannte Core-Blöcke (`core/image`, `core/gallery`, `core/embed`, `core/columns`, `core/quote`, `core/code`, `core/table`, `core/buttons`) so umschreiben, dass Tiptap sie später korrekt erkennt. `alignwide`/`alignfull` werden auf `align` übertragen.
 - Shortcodes: `[caption]` → Bild mit Bildunterschrift, `[gallery ids="…"]` → Galerie, `[embed]` → Embed. Unbekannte Shortcodes bleiben als Text und erscheinen im Bericht.
 - URLs auf `wp-content/uploads/…` (inkl. Größenvarianten wie `-300x200.jpg`) werden auf die neuen Medien-URLs umgeschrieben und in `content_media` eingetragen.
-- Interne Links auf die alte Domain werden in relative Pfade umgewandelt.
+- Interne Links auf die alte Domain (und auf `base-url`) werden in relative Pfade umgewandelt (Normalisierung aus 7.2); importierte Inhalte enthalten keine absolute Adresse der alten oder neuen Website.
 - Ergebnis wird sanitisiert in `body_legacy_html` gespeichert.
 
 ### 16.4 Anforderungen
@@ -806,8 +807,8 @@ Menüs, Suche, Feeds, Sitemap, robots.txt, security.txt, SEO-Metadaten, Weiterle
 *Abnahme:* Ein zweites Theme (ohne Tailwind, mit eigenen Bereichen und Layout-Varianten) lässt sich aktivieren; Inhalte mit einer Layout-Variante, die das neue Theme nicht kennt, werden mit dem Standard-Template angezeigt; beide Plugins funktionieren und lassen sich deaktivieren, ohne dass Inhalte brechen; der Spam-Schutz für Kommentare greift.
 
 **M7 – WordPress-Importer**
-Vollständiger Ablauf aus Abschnitt 16 inkl. Bericht, Dry-Run, Idempotenz und Sichtbarkeitsabbildung; Kommentare über den Importschritt des Plugins `comments`; Login mit importierten Passwörtern.
-*Abnahme:* Import der Beispieldatenbank ohne Fehler; zweiter Lauf ohne Duplikate; importierte Benutzer melden sich mit altem Passwort an und werden zu Passwortwechsel bzw. 2FA geführt; alte URLs leiten korrekt weiter.
+Vollständiger Ablauf aus Abschnitt 16 inkl. Bericht, Dry-Run, Idempotenz und Sichtbarkeitsabbildung; Kommentare über den Importschritt des Plugins `comments`; Login mit importierten Passwörtern; Normalisierung eigener absoluter Adressen beim Speichern (7.2).
+*Abnahme:* Import der Beispieldatenbank ohne Fehler; zweiter Lauf ohne Duplikate; importierte Benutzer melden sich mit altem Passwort an und werden zu Passwortwechsel bzw. 2FA geführt; alte URLs leiten korrekt weiter; nach dem Import enthält die Datenbank weder die alte Domain noch `base-url`.
 
 **M8 – Betrieb und abschließende Härtung**
 Verschlüsseltes Backup und getestete Wiederherstellung, Multi-Arch-Images, optionale IP-Beschränkung für den Admin, vollständiger ZAP-Scan ohne offene Befunde der Stufe Mittel oder höher, ASVS-Checkliste vollständig.
