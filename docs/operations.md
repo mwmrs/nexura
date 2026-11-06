@@ -158,6 +158,39 @@ Dateien liegen im privaten Garage-Bucket `media` und werden nur über die App au
 Die S3-Schlüssel kommen aus den Secrets `s3_access_key` und `s3_secret_key`; ohne sie startet
 die App nicht.
 
+### Garage ansehen
+
+Garage hat keine Anmeldeseite: Port 3900 ist nur die S3-API (im Browser erscheint eine
+XML-Fehlermeldung), die Admin-API auf Port 3903 ist nicht veröffentlicht. Für die Verwaltung
+dient die Garage-CLI im Container, die ohne weitere Zugangsdaten läuft (in `deploy/`):
+
+```sh
+docker compose exec garage /garage status
+docker compose exec garage /garage bucket info media    # Größe, Anzahl Objekte, Schlüssel
+docker compose exec garage /garage key info nexura-app  # Rechte des App-Schlüssels
+```
+
+In der Entwicklung dasselbe mit `docker compose -f deploy/compose.dev.yaml exec garage /garage …`.
+
+Die Objekte selbst listet ein S3-Client mit den Schlüsseln aus `dev-secrets/` bzw. `secrets/`
+(`s3_access_key`, `s3_secret_key`; sie dürfen nur den Bucket `media` lesen und schreiben),
+Endpoint `http://127.0.0.1:3900`, Region `garage`, Path-Style. Beispiel mit `rclone` in der
+Entwicklung, ohne Konfigurationsdatei:
+
+```sh
+R=":s3,provider=Other,endpoint='http://127.0.0.1:3900',region=garage,force_path_style=true,access_key_id=$(cat deploy/dev-secrets/s3_access_key),secret_access_key=$(cat deploy/dev-secrets/s3_secret_key):media"
+rclone ls "$R"                          # alle Objekte
+rclone copy "$R/<storage_key>" /tmp/x   # ein Objekt herunterladen
+```
+
+Die Adresse muss im Verbindungstext in Anführungszeichen stehen, sonst bricht `rclone` am
+Doppelpunkt ab. Die Objekte heißen `media/<public_id>/original.<ext>` (der Wert von
+`media.storage_key`, nicht der hochgeladene Dateiname); daneben liegen die WebP-Varianten
+`w<breite>.webp`, die beim ersten Abruf entstehen. Im Produktions-Stack ist der
+S3-Port nicht veröffentlicht; dort nur die CLI verwenden oder den Client im Docker-Netz starten.
+Objekte nie an der App vorbei ändern oder löschen: `media` und `content_media` in der Datenbank
+verweisen darauf.
+
 ## Themes
 
 Eigene Themes liegen je in einem Unterverzeichnis von `deploy/themes/` (oder dem Verzeichnis aus
