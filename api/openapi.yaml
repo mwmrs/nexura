@@ -88,6 +88,86 @@ components:
           type: string
         body:
           $ref: "#/components/schemas/JsonObject"
+    CommentItem:
+      type: object
+      required:
+      - id
+      - contentId
+      - contentTitle
+      - contentType
+      - contentStatus
+      - contentUrl
+      - depth
+      - authorName
+      - body
+      - status
+      - createdAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        contentId:
+          type: integer
+          format: int64
+        contentTitle:
+          type: string
+        contentType:
+          type: string
+        contentStatus:
+          type: string
+        contentUrl:
+          type: string
+        parentId:
+          type: integer
+          format: int64
+        depth:
+          type: integer
+          format: int32
+        authorName:
+          type: string
+        body:
+          type: string
+        status:
+          type: string
+        createdAt:
+          $ref: "#/components/schemas/Instant"
+        moderatedAt:
+          $ref: "#/components/schemas/Instant"
+    CommentPage:
+      type: object
+      required:
+      - items
+      - total
+      - page
+      - pageSize
+      - counts
+      - canDelete
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CommentItem"
+        total:
+          type: integer
+          format: int64
+        page:
+          type: integer
+          format: int32
+        pageSize:
+          type: integer
+          format: int32
+        counts:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+        canDelete:
+          type: boolean
+    CommentStatusInput:
+      type: object
+      properties:
+        status:
+          type: string
     ContentDetail:
       type: object
       required:
@@ -393,6 +473,11 @@ components:
         version:
           type: integer
           format: int64
+    Instant:
+      type: string
+      format: date-time
+      examples:
+      - 2022-03-10T16:15:50Z
     InviteInput:
       type: object
       properties:
@@ -423,6 +508,7 @@ components:
       - displayName
       - role
       - csrfToken
+      - pluginPages
       properties:
         id:
           type: integer
@@ -435,6 +521,10 @@ components:
           type: string
         csrfToken:
           type: string
+        pluginPages:
+          type: array
+          items:
+            $ref: "#/components/schemas/PluginPage"
     MediaDetail:
       type: object
       required:
@@ -777,6 +867,24 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PluginDetail"
+    PluginPage:
+      type: object
+      required:
+      - plugin
+      - path
+      - title
+      - component
+      properties:
+        plugin:
+          type: string
+        path:
+          type: string
+        title:
+          type: string
+        component:
+          type: string
+        tile:
+          type: string
     PreviewLink:
       type: object
       required:
@@ -2181,6 +2289,98 @@ paths:
       - Comment Resource
       security:
       - SecurityScheme: []
+  /api/v1/plugins/comments/moderation:
+    get:
+      parameters:
+      - name: page
+        in: query
+        schema:
+          type: integer
+          format: int32
+          default: 1
+      - name: status
+        in: query
+        schema:
+          type: string
+          default: pending
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommentPage"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      summary: List
+      tags:
+      - Comment Moderation Resource
+      security:
+      - SecurityScheme:
+        - admin
+        - editor
+        - author
+  /api/v1/plugins/comments/moderation/{id}:
+    put:
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommentStatusInput"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommentItem"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+        "400":
+          description: Bad Request
+      summary: Moderate
+      tags:
+      - Comment Moderation Resource
+      security:
+      - SecurityScheme:
+        - admin
+        - editor
+        - author
+    delete:
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      summary: Delete
+      tags:
+      - Comment Moderation Resource
+      security:
+      - SecurityScheme:
+        - admin
+        - editor
+        - author
   /api/v1/plugins/{id}:
     put:
       parameters:
