@@ -88,7 +88,7 @@ Sicherheit ist eine Querschnittsanforderung, kein eigener Meilenstein. Jede Funk
 
 | Bereich | Technologie |
 |---|---|
-| Sprache Backend | Java 21 LTS (oder neuer LTS, sofern von Quarkus unterstützt) |
+| Sprache Backend | Java 25 LTS (oder neuer LTS, sofern von Quarkus unterstützt) |
 | Backend-Framework | Quarkus (aktuelle stabile 3.x), Quarkus REST, Hibernate ORM mit Panache, Flyway, SmallRye OpenAPI, SmallRye Health, Quarkus Scheduler, Quarkus Mailer |
 | Templates (öffentliche Seite) | Qute |
 | Datenbank | PostgreSQL (aktuelle stabile Version) |

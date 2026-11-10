@@ -22,7 +22,7 @@ Spezifikation: [SPEC.md](SPEC.md).
 
 ## Bauen und testen
 
-Voraussetzungen: Java 21, Maven 3.9, Docker mit CLI (für Testcontainers und die Bildverarbeitung
+Voraussetzungen: Java 25, Maven 3.9, Docker mit CLI (für Testcontainers und die Bildverarbeitung
 in Tests). Node wird von Quinoa selbst installiert.
 
 ```sh

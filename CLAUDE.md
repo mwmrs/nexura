@@ -6,7 +6,7 @@ Nexura is a self-hosted, security-first CMS (Quarkus + Svelte), built milestone 
 
 ## Commands
 
-Requirements: Java 21, Maven 3.9, and Docker with its CLI: Testcontainers needs it for every `@QuarkusTest`, and the media tests call vips through `docker exec`. Quinoa installs Node itself.
+Requirements: Java 25, Maven 3.9, and Docker with its CLI: Testcontainers needs it for every `@QuarkusTest`, and the media tests call vips through `docker exec`. Quinoa installs Node itself.
 
 ```sh
 mvn verify                                   # everything: unit, Quarkus, ArchUnit and admin (Vitest) tests
