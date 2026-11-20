@@ -16,9 +16,19 @@ import java.util.regex.Pattern;
  */
 public final class Embeds {
 
-    /** A recognized video. {@code playerUrl} is loaded only after the visitor clicks. */
+    /**
+     * A recognized video or chart. {@code playerUrl} is loaded only after the visitor clicks.
+     *
+     * @param videoId the provider's ID of the video or chart (name kept for existing themes)
+     * @param kind    {@code video} or {@code chart}
+     */
     @TemplateData
-    public record Embed(String provider, String providerName, String videoId, String playerUrl, String watchUrl) {
+    public record Embed(String provider, String providerName, String videoId, String playerUrl, String watchUrl,
+            String kind) {
+
+        public boolean chart() {
+            return "chart".equals(kind);
+        }
     }
 
     private static final Set<String> SCHEMES = Set.of("http", "https");
@@ -26,6 +36,8 @@ public final class Embeds {
     private static final Pattern YOUTUBE_PATH = Pattern.compile("^/(?:embed|shorts|live)/([A-Za-z0-9_-]{11})/?$");
     private static final Pattern YOUTUBE_WATCH_QUERY = Pattern.compile("(?:^|&)v=([A-Za-z0-9_-]{11})(?:&|$)");
     private static final Pattern VIMEO_PATH = Pattern.compile("^/(?:video/)?([0-9]{1,12})/?$");
+    private static final Pattern DATAWRAPPER_PATH = Pattern.compile("^/([A-Za-z0-9]{5})(?:/([0-9]{1,4}))?/?$");
+    private static final Pattern DATAWRAPPER_SHARE = Pattern.compile("^/_/([A-Za-z0-9]{5})/?$");
 
     private Embeds() {
     }
@@ -64,6 +76,14 @@ public final class Embeds {
                 Matcher matcher = VIMEO_PATH.matcher(path);
                 yield matcher.matches() ? vimeo(matcher.group(1)) : Optional.empty();
             }
+            case "datawrapper.dwcdn.net" -> {
+                Matcher matcher = DATAWRAPPER_PATH.matcher(path);
+                yield matcher.matches() ? datawrapper(matcher.group(1), matcher.group(2)) : Optional.empty();
+            }
+            case "www.datawrapper.de", "datawrapper.de" -> {
+                Matcher matcher = DATAWRAPPER_SHARE.matcher(path);
+                yield matcher.matches() ? datawrapper(matcher.group(1), null) : Optional.empty();
+            }
             default -> Optional.empty();
         };
     }
@@ -71,12 +91,18 @@ public final class Embeds {
     private static Optional<Embed> youtube(String id) {
         return Optional.of(new Embed("youtube", "YouTube", id,
                 "https://www.youtube-nocookie.com/embed/" + id + "?autoplay=1",
-                "https://www.youtube.com/watch?v=" + id));
+                "https://www.youtube.com/watch?v=" + id, "video"));
     }
 
     private static Optional<Embed> vimeo(String id) {
         return Optional.of(new Embed("vimeo", "Vimeo", id,
                 "https://player.vimeo.com/video/" + id + "?dnt=1&autoplay=1",
-                "https://vimeo.com/" + id));
+                "https://vimeo.com/" + id, "video"));
+    }
+
+    /** A Datawrapper chart; without a version the latest published one is shown. */
+    private static Optional<Embed> datawrapper(String id, String version) {
+        String url = "https://datawrapper.dwcdn.net/" + id + "/" + (version == null ? "" : version + "/");
+        return Optional.of(new Embed("datawrapper", "Datawrapper", id, url, url, "chart"));
     }
 }

@@ -15,9 +15,10 @@
     });
   }
 
-  // Video embeds: load the player only after a click (SPEC §7.2). Only the two hosts allowed by
-  // the Content-Security-Policy are accepted.
-  const allowed = ['https://www.youtube-nocookie.com/embed/', 'https://player.vimeo.com/video/'];
+  // Video and chart embeds: load the player only after a click (SPEC §7.2). Only the hosts allowed
+  // by the Content-Security-Policy are accepted.
+  const allowed = ['https://www.youtube-nocookie.com/embed/', 'https://player.vimeo.com/video/',
+    'https://datawrapper.dwcdn.net/'];
   for (const embed of document.querySelectorAll('.nx-embed[data-nx-embed-src]')) {
     const src = embed.dataset.nxEmbedSrc;
     const button = embed.querySelector('.nx-embed-play');
@@ -25,7 +26,7 @@
     button.addEventListener('click', () => {
       const frame = document.createElement('iframe');
       frame.src = src;
-      frame.title = embed.dataset.nxEmbedTitle || 'Video';
+      frame.title = embed.dataset.nxEmbedTitle || 'Eingebetteter Inhalt';
       frame.allow = 'autoplay; fullscreen; picture-in-picture';
       frame.allowFullscreen = true;
       frame.referrerPolicy = 'strict-origin-when-cross-origin';

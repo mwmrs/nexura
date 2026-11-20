@@ -14,11 +14,10 @@ import de.mwmrs.nexura.core.editing.ContentEditor;
 import de.mwmrs.nexura.core.editing.InvalidInputException;
 import de.mwmrs.nexura.core.editing.StaleVersionException;
 import de.mwmrs.nexura.core.editing.Violation;
-import de.mwmrs.nexura.core.media.FileSignature;
-import de.mwmrs.nexura.core.media.ImageProcessor;
 import de.mwmrs.nexura.core.media.Media;
 import de.mwmrs.nexura.core.media.MediaFormat;
 import de.mwmrs.nexura.core.media.MediaImages;
+import de.mwmrs.nexura.core.media.MediaIngest;
 import de.mwmrs.nexura.core.media.MediaRules;
 import de.mwmrs.nexura.core.media.MediaStorage;
 import de.mwmrs.nexura.core.media.MediaVisibility;
@@ -34,13 +33,10 @@ import jakarta.enterprise.event.Event;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.OptimisticLockException;
 import jakarta.transaction.Transactional;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -69,7 +65,7 @@ public class MediaManager {
     static final int MAX_USAGE = 50;
 
     private final EntityManager entityManager;
-    private final ImageProcessor images;
+    private final MediaIngest ingest;
     private final MediaStorage storage;
     private final MediaImages urls;
     private final ContentEditor contents;
@@ -81,13 +77,13 @@ public class MediaManager {
     private final Event<SiteChanged> siteChanged;
     private final PluginEvents pluginEvents;
 
-    MediaManager(EntityManager entityManager, ImageProcessor images, MediaStorage storage, MediaImages urls,
+    MediaManager(EntityManager entityManager, MediaIngest ingest, MediaStorage storage, MediaImages urls,
             ContentEditor contents, UploadThrottle throttle, SecurityEvents events, IpHasher ipHasher,
             NexuraConfig config, Clock clock, Event<SiteChanged> siteChanged, PluginEvents pluginEvents) {
         this.siteChanged = siteChanged;
         this.pluginEvents = pluginEvents;
         this.entityManager = entityManager;
-        this.images = images;
+        this.ingest = ingest;
         this.storage = storage;
         this.urls = urls;
         this.contents = contents;
@@ -188,27 +184,22 @@ public class MediaManager {
         if (data.length > config.maxUploadSize()) {
             throw reject(viewer, client, Reason.TOO_LARGE);
         }
-        String sha256 = sha256(data);
+        String sha256 = MediaIngest.sha256(data);
         Optional<Media> duplicate = duplicate(viewer, sha256);
         if (duplicate.isPresent()) {
             return new UploadResult(detail(viewer, duplicate.get()), false);
         }
 
-        MediaFormat format = FileSignature.detect(data).orElseThrow(() -> reject(viewer, client,
-                Reason.UNSUPPORTED_TYPE));
-        byte[] stored = data;
-        Integer width = null;
-        Integer height = null;
-        if (format.isImage()) {
-            try {
-                ImageProcessor.Result image = images.process(format, data);
-                stored = image.data();
-                width = image.width();
-                height = image.height();
-            } catch (UnusableFileException e) {
-                throw reject(viewer, client, e.reason());
-            }
+        MediaIngest.Prepared prepared;
+        try {
+            prepared = ingest.prepare(data);
+        } catch (UnusableFileException e) {
+            throw reject(viewer, client, e.reason());
         }
+        MediaFormat format = prepared.format();
+        byte[] stored = prepared.data();
+        Integer width = prepared.width();
+        Integer height = prepared.height();
 
         Media media = new Media();
         media.publicId = UUID.randomUUID();
@@ -420,13 +411,6 @@ public class MediaManager {
         return name.length() > MAX_FILENAME ? name.substring(0, MAX_FILENAME) : name;
     }
 
-    private static String sha256(byte[] data) {
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(data));
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
-    }
 
     private Map<Long, String> uploaderNames(List<Media> media) {
         List<Long> ids = media.stream().map(m -> m.uploadedBy).filter(id -> id != null).distinct().toList();

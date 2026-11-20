@@ -22,6 +22,10 @@ class ImportMapping {
     /** The target existed before the import; the importer never changes it. */
     boolean linked;
 
+    /** Version of the target after the import, where untouched means "still this version". */
+    @Column(name = "target_version")
+    Long targetVersion;
+
     @Column(name = "imported_at")
     OffsetDateTime importedAt;
 

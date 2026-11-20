@@ -1,9 +1,17 @@
 {! No request to the provider until the visitor clicks; embed.js then inserts the player (SPEC §7.2). !}
 <figure class="{block.classes}">
+  {#if block.attrs.embed.chart}
+  <div class="nx-embed nx-embed-chart" data-nx-embed-src="{block.attrs.embed.playerUrl}" data-nx-embed-title="Diagramm bei {block.attrs.embed.providerName}">
+    <p class="nx-embed-notice">Dieses Diagramm wird von {block.attrs.embed.providerName} bereitgestellt. Beim Anzeigen werden Daten an {block.attrs.embed.providerName} übertragen.</p>
+    <button type="button" class="nx-embed-play">Diagramm anzeigen</button>
+    <a class="nx-embed-link" href="{block.attrs.embed.watchUrl}" rel="noopener noreferrer">Auf {block.attrs.embed.providerName} ansehen</a>
+  </div>
+  {#else}
   <div class="nx-embed" data-nx-embed-src="{block.attrs.embed.playerUrl}" data-nx-embed-title="Video bei {block.attrs.embed.providerName}">
     <p class="nx-embed-notice">Dieses Video wird von {block.attrs.embed.providerName} bereitgestellt. Beim Abspielen werden Daten an {block.attrs.embed.providerName} übertragen.</p>
     <button type="button" class="nx-embed-play">Video abspielen</button>
     <a class="nx-embed-link" href="{block.attrs.embed.watchUrl}" rel="noopener noreferrer">Auf {block.attrs.embed.providerName} ansehen</a>
   </div>
+  {/if}
   {#if block.attrs.caption??}<figcaption>{block.attrs.caption}</figcaption>{/if}
 </figure>

@@ -3,6 +3,7 @@ package de.mwmrs.nexura.importer;
 import de.mwmrs.nexura.importer.report.ImportReport;
 import de.mwmrs.nexura.importer.report.Step;
 import de.mwmrs.nexura.importer.steps.ImportStep;
+import de.mwmrs.nexura.importer.steps.RunOptions;
 import de.mwmrs.nexura.importer.steps.StepContext;
 import de.mwmrs.nexura.importer.wp.WpSource;
 import io.quarkus.narayana.jta.QuarkusTransaction;
@@ -20,9 +21,9 @@ import java.util.regex.Pattern;
 import org.jboss.logging.Logger;
 
 /**
- * Runs the selected steps in the order of SPEC §16.2. Each step has its own transaction; if one
- * fails, it is rolled back and the following steps are not run, because they build on its
- * mappings. A dry run runs all steps in one transaction that is rolled back at the end, so later
+ * Runs the selected steps in the order of SPEC §16.2. Each step has its own transaction (the media
+ * step one per file, {@link ImportStep#ownTransactions()}); if one fails, it is rolled back and the
+ * following steps are not run, because they build on its mappings. A dry run runs all steps in one transaction that is rolled back at the end, so later
  * steps see the mappings of earlier ones exactly as in a real run.
  */
 @ApplicationScoped
@@ -56,11 +57,13 @@ public class Importer {
                 .toList();
         try (WpSource source = WpSource.open(options.wpJdbcUrl(), options.wpUser(), options.wpPassword(),
                 options.tablePrefix())) {
+            RunOptions run = new RunOptions(options.uploadsDir(), options.siteUrl(), options.mediaOriginals(),
+                    options.dryRun());
             if (options.dryRun()) {
-                dryRun(selected, source, report);
+                dryRun(selected, source, report, run);
             } else {
                 for (ImportStep step : selected) {
-                    if (!runInOwnTransaction(step, source, report)) {
+                    if (!runInOwnTransaction(step, source, report, run)) {
                         break;
                     }
                 }
@@ -75,13 +78,17 @@ public class Importer {
         return report;
     }
 
-    private boolean runInOwnTransaction(ImportStep step, WpSource source, ImportReport report) {
-        StepContext context = new StepContext(source, report.section(step.step()));
+    private boolean runInOwnTransaction(ImportStep step, WpSource source, ImportReport report, RunOptions run) {
+        StepContext context = new StepContext(source, report.section(step.step()), run);
         try {
-            QuarkusTransaction.requiringNew().call(() -> {
+            if (step.ownTransactions()) {
                 step.run(context);
-                return null;
-            });
+            } else {
+                QuarkusTransaction.requiringNew().call(() -> {
+                    step.run(context);
+                    return null;
+                });
+            }
         } catch (Exception e) {
             fail(step, e, report);
             return false;
@@ -90,12 +97,12 @@ public class Importer {
         return true;
     }
 
-    private void dryRun(List<ImportStep> selected, WpSource source, ImportReport report) {
+    private void dryRun(List<ImportStep> selected, WpSource source, ImportReport report, RunOptions run) {
         QuarkusTransaction.begin();
         try {
             for (ImportStep step : selected) {
                 try {
-                    step.run(new StepContext(source, report.section(step.step())));
+                    step.run(new StepContext(source, report.section(step.step()), run));
                 } catch (Exception e) {
                     fail(step, e, report);
                     break;

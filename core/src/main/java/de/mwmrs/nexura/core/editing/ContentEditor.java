@@ -29,7 +29,6 @@ import de.mwmrs.nexura.core.plugin.PluginEvents;
 import de.mwmrs.nexura.core.render.DocumentLinks;
 import de.mwmrs.nexura.core.render.DocumentSchema;
 import de.mwmrs.nexura.core.render.DocumentText;
-import de.mwmrs.nexura.core.site.ReservedPaths;
 import de.mwmrs.nexura.core.term.ContentTerm;
 import de.mwmrs.nexura.core.user.AppUser;
 import de.mwmrs.nexura.core.user.UserGroup;
@@ -93,11 +92,14 @@ public class ContentEditor {
     private final Event<SiteChanged> siteChanged;
     private final PluginContent plugins;
     private final PluginEvents pluginEvents;
+    private final ContentSlugs slugs;
 
     ContentEditor(EntityManager entityManager, AccessControl accessControl, UserService users,
             SecurityEvents events, IpHasher ipHasher, OneTimeTokens tokens, Clock clock,
-            Event<SiteChanged> siteChanged, PluginContent plugins, PluginEvents pluginEvents, SiteUrls urls) {
+            Event<SiteChanged> siteChanged, PluginContent plugins, PluginEvents pluginEvents, SiteUrls urls,
+            ContentSlugs slugs) {
         this.urls = urls;
+        this.slugs = slugs;
         this.siteChanged = siteChanged;
         this.plugins = plugins;
         this.pluginEvents = pluginEvents;
@@ -727,43 +729,15 @@ public class ContentEditor {
                 violations.add(new Violation("slug",
                         "must consist of lower-case letters, digits and single hyphens (at most "
                                 + Slugs.MAX_LENGTH + " characters)"));
-            } else if (isReserved(content, given)) {
+            } else if (ContentSlugs.isReserved(content, given)) {
                 violations.add(new Violation("slug", "is reserved for a system path"));
-            } else if (isTaken(content, given)) {
+            } else if (slugs.isTaken(content, given)) {
                 violations.add(new Violation("slug", "is already used"));
             }
             content.slug = given;
             return;
         }
-        String base = Slugs.fromTitle(content.title == null ? "" : content.title);
-        if (base.isEmpty()) {
-            base = content.type == ContentType.PAGE ? "seite" : "beitrag";
-        }
-        base = base.substring(0, Math.min(base.length(), Slugs.MAX_LENGTH - 6));
-        String candidate = base;
-        for (int n = 2; isReserved(content, candidate) || isTaken(content, candidate); n++) {
-            candidate = base + "-" + n;
-        }
-        content.slug = candidate;
-    }
-
-    private static boolean isReserved(Content content, String slug) {
-        return content.type == ContentType.PAGE && content.parentId == null && ReservedPaths.isReserved(slug);
-    }
-
-    private boolean isTaken(Content content, String slug) {
-        String hql = content.type == ContentType.POST
-                ? "select count(c) from Content c where c.type = :type and c.slug = :slug and c.id <> :id"
-                : "select count(c) from Content c where c.type = :type and c.slug = :slug and c.id <> :id"
-                        + " and c.parentId is not distinct from :parent";
-        var query = entityManager.createQuery(hql, Long.class)
-                .setParameter("type", content.type)
-                .setParameter("slug", slug)
-                .setParameter("id", content.id == null ? -1L : content.id);
-        if (content.type == ContentType.PAGE) {
-            query.setParameter("parent", content.parentId);
-        }
-        return query.getSingleResult() > 0;
+        content.slug = slugs.unique(content, Slugs.fromTitle(content.title == null ? "" : content.title));
     }
 
     private List<Long> termIds(List<Long> value, List<Violation> violations) {

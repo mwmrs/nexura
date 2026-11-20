@@ -75,11 +75,15 @@ public record ImportOptions(
         if (!WpSource.PREFIX.matcher(prefix).matches()) {
             throw new UsageException("--wp-table-prefix may only contain letters, digits and _ (at most 32)");
         }
+        Set<Step> steps = steps(values.get("--only"));
+        if (steps.contains(Step.MEDIA) && values.get("--wp-uploads-dir") == null) {
+            throw new UsageException("--wp-uploads-dir is required for the step media (or leave it out with --only)");
+        }
         return new ImportOptions(url, user, password(values.get("--wp-password-file"), env), prefix,
                 Optional.ofNullable(values.get("--wp-uploads-dir")).map(Path::of),
                 siteUrl(values.get("--wp-site-url")),
                 flags.contains("--dry-run"), flags.contains("--media-originals"),
-                steps(values.get("--only")),
+                steps,
                 Path.of(values.getOrDefault("--report-dir", ".")));
     }
 

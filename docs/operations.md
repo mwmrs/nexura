@@ -347,8 +347,8 @@ steht in der URL, das Stylesheet hat zusätzlich einen Inhalts-Hash im Dateiname
 
 Der Importer (`importer/`) übernimmt eine WordPress-Website in Nexura (SPEC §16). Er nutzt dieselbe
 Datenbank- und S3-Konfiguration wie die App, schreibt mit der Rolle `nexura_app` und migriert nie:
-Die App muss mit derselben Version mindestens einmal gestartet sein. Bisher umgesetzt (M7.2):
-Benutzer, Kategorien und Schlagwörter, Einstellungen. Medien, Inhalte, Kommentare, Menüs und
+Die App muss mit derselben Version mindestens einmal gestartet sein. Bisher umgesetzt (M7.3):
+Benutzer, Kategorien und Schlagwörter, Medien, Inhalte und Einstellungen. Kommentare, Menüs und
 Weiterleitungen folgen; diese Schritte meldet der Bericht als „noch nicht verfügbar“.
 
 Für die WordPress-Datenbank einen eigenen Benutzer anlegen, der nur lesen darf:
@@ -365,8 +365,17 @@ mvn -pl importer -am package -DskipTests
 java -jar importer/target/quarkus-app/quarkus-run.jar \
   --wp-jdbc-url=jdbc:mariadb://wp-host:3306/wordpress \
   --wp-user=nexura_import --wp-password-file=/run/secrets/wp_db_password \
+  --wp-uploads-dir=/srv/wordpress/wp-content/uploads \
+  --wp-site-url=https://alte-domain.example \
   --dry-run --report-dir=/tmp
 ```
+
+`--wp-uploads-dir` ist das Upload-Verzeichnis von WordPress (nur lesend; ohne den Schritt `media`
+nicht nötig). Der Importer braucht dieselben S3-Zugangsdaten wie die App und für die Neukodierung
+von Bildern dasselbe libvips (`nexura.media.vips-launcher`). Adressen der alten Website erkennt er
+an `--wp-site-url` und den WordPress-Optionen `home`/`siteurl`; sie werden zu Pfaden. Inhalte
+werden in Nexura-Dokumente umgewandelt; was keine Entsprechung hat (dynamische Blöcke, Audio und
+Video, fremde Embeds), nennt der Bericht.
 
 Zuerst mit `--dry-run`: Er liest und wandelt alles um und schreibt nichts außer dem Bericht. Mit
 `--only=users,terms` laufen nur die genannten Schritte. Der Bericht (`import-report-<zeit>.md`, auch

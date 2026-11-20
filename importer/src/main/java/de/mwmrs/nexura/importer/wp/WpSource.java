@@ -106,6 +106,72 @@ public final class WpSource implements AutoCloseable {
         return terms;
     }
 
+    /** All attachments with file, alt text and metadata, ordered by ID. */
+    public List<WpAttachment> attachments() throws SQLException {
+        List<WpAttachment> attachments = new ArrayList<>();
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT p.ID, p.post_title, p.post_mime_type, f.meta_value, a.meta_value, p.post_excerpt,"
+                        + " p.post_author, CAST(p.post_date_gmt AS CHAR), m.meta_value"
+                        + " FROM " + table("posts") + " p"
+                        + " LEFT JOIN " + table("postmeta") + " f ON f.post_id = p.ID AND f.meta_key = '_wp_attached_file'"
+                        + " LEFT JOIN " + table("postmeta") + " a ON a.post_id = p.ID AND a.meta_key = '_wp_attachment_image_alt'"
+                        + " LEFT JOIN " + table("postmeta") + " m ON m.post_id = p.ID AND m.meta_key = '_wp_attachment_metadata'"
+                        + " WHERE p.post_type = 'attachment' ORDER BY p.ID");
+                ResultSet rs = statement.executeQuery()) {
+            while (rs.next()) {
+                attachments.add(new WpAttachment(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4),
+                        rs.getString(5), rs.getString(6), rs.getLong(7), rs.getString(8), rs.getString(9)));
+            }
+        }
+        return attachments;
+    }
+
+    /**
+     * Posts and pages with status publish, draft, pending, private or future (no revisions, no
+     * auto-drafts, nothing in the trash), ordered by ID.
+     */
+    public List<WpContent> contents() throws SQLException {
+        List<WpContent> contents = new ArrayList<>();
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT p.ID, p.post_type, p.post_status, p.post_title, p.post_name, p.post_content, p.post_excerpt,"
+                        + " p.post_author, p.post_parent, p.menu_order, p.post_password, p.comment_status,"
+                        + " CAST(p.post_date AS CHAR), CAST(p.post_date_gmt AS CHAR), t.meta_value"
+                        + " FROM " + table("posts") + " p"
+                        + " LEFT JOIN " + table("postmeta") + " t ON t.post_id = p.ID AND t.meta_key = '_thumbnail_id'"
+                        + " WHERE p.post_type IN ('post', 'page')"
+                        + " AND p.post_status IN ('publish', 'draft', 'pending', 'private', 'future') ORDER BY p.ID");
+                ResultSet rs = statement.executeQuery()) {
+            while (rs.next()) {
+                contents.add(new WpContent(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4),
+                        rs.getString(5), rs.getString(6), rs.getString(7), rs.getLong(8), rs.getLong(9), rs.getInt(10),
+                        rs.getString(11), rs.getString(12), rs.getString(13), rs.getString(14),
+                        number(rs.getString(15))));
+            }
+        }
+        return contents;
+    }
+
+    /** {@code term_taxonomy_id}s of every object (post, page) in {@code wp_term_relationships}. */
+    public Map<Long, List<Long>> termRelationships() throws SQLException {
+        Map<Long, List<Long>> relationships = new HashMap<>();
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT object_id, term_taxonomy_id FROM " + table("term_relationships") + " ORDER BY object_id, term_order");
+                ResultSet rs = statement.executeQuery()) {
+            while (rs.next()) {
+                relationships.computeIfAbsent(rs.getLong(1), id -> new ArrayList<>()).add(rs.getLong(2));
+            }
+        }
+        return relationships;
+    }
+
+    private static long number(String value) {
+        try {
+            return value == null ? 0 : Long.parseLong(value.strip());
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
     /** The given options; missing ones are absent from the result. */
     public Map<String, String> options(Collection<String> names) throws SQLException {
         Map<String, String> options = new LinkedHashMap<>();
