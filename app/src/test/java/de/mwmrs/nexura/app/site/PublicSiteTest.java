@@ -177,6 +177,22 @@ class PublicSiteTest {
     }
 
     @Test
+    void embedsLoadWithoutJavaScriptAfterTheClick() {
+        String path = post("alle-blocktypen");
+        // the link to load the player works without JavaScript: the same page with ?embeds=1
+        get(path).statusCode(200)
+                .body(containsString("id=\"nx-embed-youtube-dQw4w9WgXcQ\""))
+                .body(containsString("href=\"?embeds=1#nx-embed-youtube-dQw4w9WgXcQ\""))
+                .body(not(containsString("<iframe")));
+        // after the click the server renders the player, without autoplay
+        get(path + "?embeds=1").statusCode(200)
+                .body(containsString("<iframe class=\"nx-embed-frame\" src=\"https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ\""))
+                .body(not(containsString("autoplay=1")))
+                .body(not(containsString("style=")));
+        get(path + "?embeds=yes").statusCode(200).body(not(containsString("<iframe")));
+    }
+
+    @Test
     void membersContentRedirectsGuestsToLogin() {
         String path = post("neuigkeiten-fuer-mitglieder");
         get(path).statusCode(302)
@@ -268,7 +284,7 @@ class PublicSiteTest {
     void pagesLinkTheHashedStylesheet() {
         String html = get("/").extract().body().asString();
         String href = html.replaceAll("(?s).*<link rel=\"stylesheet\" href=\"([^\"]+)\">.*", "$1");
-        assertTrue(href.matches("/theme-assets/default/1\\.0\\.0/css/theme\\.[0-9a-f]{16}\\.css"), href);
+        assertTrue(href.matches("/theme-assets/default/1\\.2\\.0/css/theme\\.[0-9a-f]{16}\\.css"), href);
         get(href).statusCode(200)
                 .header("Content-Type", containsString("text/css"))
                 .header("Cache-Control", "public, max-age=31536000, immutable")
@@ -277,12 +293,12 @@ class PublicSiteTest {
 
     @Test
     void themeAssetsAreServedImmutable() {
-        get("/theme-assets/default/1.0.0/js/site.js").statusCode(200)
+        get("/theme-assets/default/1.2.0/js/site.js").statusCode(200)
                 .header("Cache-Control", "public, max-age=31536000, immutable")
                 .header("Content-Type", containsString("text/javascript"));
-        get("/theme-assets/default/1.0.0/../theme.json").statusCode(404);
-        get("/theme-assets/default/1.0.0/%2e%2e/theme.json").statusCode(404);
-        get("/theme-assets/default/1.0.0/theme.json").statusCode(404);
+        get("/theme-assets/default/1.2.0/../theme.json").statusCode(404);
+        get("/theme-assets/default/1.2.0/%2e%2e/theme.json").statusCode(404);
+        get("/theme-assets/default/1.2.0/theme.json").statusCode(404);
         get("/theme-assets/other/1.0.0/js/site.js").statusCode(404);
     }
 

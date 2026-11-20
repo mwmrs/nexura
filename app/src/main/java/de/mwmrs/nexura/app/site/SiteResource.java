@@ -2,6 +2,7 @@ package de.mwmrs.nexura.app.site;
 
 import de.mwmrs.nexura.core.cache.CachedPage;
 import de.mwmrs.nexura.core.cache.RenderCache;
+import de.mwmrs.nexura.core.render.EmbedConsent;
 import de.mwmrs.nexura.core.editing.ContentPreviews;
 import de.mwmrs.nexura.core.site.SiteDocument;
 import de.mwmrs.nexura.core.site.SiteDocuments;
@@ -47,6 +48,7 @@ public class SiteResource {
     private final SiteResponses responses;
     private final SiteDocuments documents;
     private final RenderCache cache;
+    private final EmbedConsent embedConsent;
 
     @Context
     UriInfo uri;
@@ -55,8 +57,9 @@ public class SiteResource {
     Request request;
 
     SiteResource(SiteService site, ContentPreviews previews, ViewerResolver viewers, SiteResponses responses,
-            SiteDocuments documents, RenderCache cache) {
+            SiteDocuments documents, RenderCache cache, EmbedConsent embedConsent) {
         this.cache = cache;
+        this.embedConsent = embedConsent;
         this.site = site;
         this.documents = documents;
         this.previews = previews;
@@ -200,10 +203,12 @@ public class SiteResource {
      * 404 and error pages are always rendered, so unknown addresses cannot fill the cache.
      */
     private Response cached(Supplier<SiteResult> page) {
+        boolean embeds = embedsRequested();
         if (viewers.viewer().isAuthenticated()) {
             return respond(page);
         }
-        String key = "page:" + path();
+        // With ?embeds=1 the page contains the players: a variant of its own in the cache.
+        String key = "page:" + path() + (embeds ? "?" + EmbedConsent.PARAMETER : "");
         Optional<CachedPage> hit = cache.lookup(key);
         if (hit.isPresent()) {
             return responses.shared(hit.get(), request);
@@ -231,7 +236,17 @@ public class SiteResource {
     }
 
     private Response respond(Supplier<SiteResult> page) {
+        embedsRequested();
         return responses.of(render(page), request);
+    }
+
+    /** {@code ?embeds=1}: the visitor clicked "Video abspielen" in a theme without JavaScript. */
+    private boolean embedsRequested() {
+        boolean requested = "1".equals(uri.getQueryParameters().getFirst(EmbedConsent.PARAMETER));
+        if (requested) {
+            embedConsent.give();
+        }
+        return requested;
     }
 
     /**

@@ -207,7 +207,13 @@ export const Gallery = Node.create({
 export const Embed = Node.create({
   ...atom('embed', (attrs) => `Video ${text(attrs.url)}`),
   addAttributes() {
-    return { url: data('url'), caption: data('caption'), align };
+    return {
+      url: data('url'),
+      caption: data('caption'),
+      height: data('height', null, true),
+      title: data('title'),
+      align,
+    };
   },
 });
 

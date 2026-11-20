@@ -230,6 +230,9 @@ class WordPressImportTest {
         assertTrue(body.contains("\"href\":\"/media/" + medium("flyer.pdf").publicId + "/original.pdf\""), body);
         assertTrue(body.contains("Audio „folge.mp3“ wurde nicht übernommen."), body);
         assertTrue(body.contains("datawrapper.dwcdn.net/AbC12/3/"), body);
+        // height and title of the chart from the cached oEmbed answer
+        assertTrue(body.contains("\"height\":476"), body);
+        assertTrue(body.contains("\"title\":\"Erfundenes Diagramm\""), body);
         assertFalse(body.contains("famz.test"), body);
         assertFalse(body.contains("wp-content"), body);
         assertEquals(List.of("image", "gallery", "embed", "columns"), types(post.body).stream()

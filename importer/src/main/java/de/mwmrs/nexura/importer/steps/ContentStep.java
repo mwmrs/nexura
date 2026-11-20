@@ -76,13 +76,14 @@ public class ContentStep implements ImportStep {
         WpLinks links = new WpLinks(mappings, media, WpLinks.origins(context.options().siteUrl(), options, baseUrl),
                 context.source().attachments());
         Map<Long, List<Long>> relationships = context.source().termRelationships();
+        Map<Long, List<String>> oembeds = context.source().oembeds();
         ZoneId zone = settings.site().timezone();
 
         for (WpContent item : order(context.source().contents(), report)) {
             String label = (item.type().equals("page") ? "Seite " : "Beitrag ") + item.id() + " („"
                     + WpText.decodeEntities(item.title()) + "“)";
             Remarks remarks = new Remarks();
-            DocumentBuilder builder = new DocumentBuilder(links, remarks);
+            DocumentBuilder builder = new DocumentBuilder(links, remarks, oembeds.getOrDefault(item.id(), List.of()));
             ObjectNode body = builder.document(item.content());
             boolean page = item.type().equals("page");
             boolean protectedByPassword = item.password() != null && !item.password().isEmpty();

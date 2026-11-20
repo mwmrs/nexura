@@ -10,6 +10,8 @@ import de.mwmrs.nexura.core.render.HtmlSanitizer;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -58,10 +60,45 @@ public final class DocumentBuilder {
 
     private final Links links;
     private final Remarks remarks;
+    private final Map<String, EmbedMeta> oembeds = new HashMap<>();
+
+    /** Height and title of an embed from the provider's iframe code. */
+    record EmbedMeta(Integer height, String title) {
+    }
 
     public DocumentBuilder(Links links, Remarks remarks) {
+        this(links, remarks, List.of());
+    }
+
+    /**
+     * @param oembeds the provider answers WordPress cached for this content (iframe HTML,
+     *                {@code _oembed_*} meta); they give charts their height and a title
+     */
+    public DocumentBuilder(Links links, Remarks remarks, List<String> oembeds) {
         this.links = links;
         this.remarks = remarks;
+        for (String html : oembeds) {
+            Element iframe = Jsoup.parseBodyFragment(html == null ? "" : html).body().selectFirst("iframe[src]");
+            if (iframe != null) {
+                Embeds.parse(iframe.attr("src")).ifPresent(embed ->
+                        this.oembeds.putIfAbsent(embed.playerUrl(), meta(iframe)));
+            }
+        }
+    }
+
+    /** Height (50–3000 px) and title (or aria-label) of a provider iframe. */
+    static EmbedMeta meta(Element iframe) {
+        Integer height = null;
+        try {
+            int value = Integer.parseInt(iframe.attr("height").strip());
+            if (value >= 50 && value <= 3000) {
+                height = value;
+            }
+        } catch (NumberFormatException ignored) {
+            // no height
+        }
+        String title = iframe.attr("title").isBlank() ? iframe.attr("aria-label") : iframe.attr("title");
+        return new EmbedMeta(height, title.isBlank() ? null : limit(title.strip(), 200));
     }
 
     /** The document for the content of a post or page; never empty (an empty paragraph at least). */
@@ -511,7 +548,7 @@ public final class DocumentBuilder {
         if (img != null && figure.select("img").size() == 1 && figure.selectFirst("table, blockquote") == null) {
             img(img, captionText, null, out);
         } else if (iframe != null) {
-            embedUrl(iframe.attr("src"), captionText, null, out);
+            embedUrl(iframe.attr("src"), captionText, null, meta(iframe), out);
         } else {
             if (caption != null) {
                 caption.remove();
@@ -547,7 +584,7 @@ public final class DocumentBuilder {
             }
             case "iframe" -> {
                 ArrayNode embeds = F.arrayNode();
-                embedUrl(e.attr("src"), null, null, embeds);
+                embedUrl(e.attr("src"), null, null, meta(e), embeds);
                 embeds.forEach(n -> lifted.add((ObjectNode) n));
             }
             case "a" -> link(e, marks, run, lifted);
@@ -698,14 +735,32 @@ public final class DocumentBuilder {
     }
 
     private void embedUrl(String url, String caption, String align, ArrayNode out) {
+        embedUrl(url, caption, align, null, out);
+    }
+
+    /** {@code meta}: from the iframe in the content itself; else from the cached oEmbed answer. */
+    private void embedUrl(String url, String caption, String align, EmbedMeta meta, ArrayNode out) {
         if (url == null || url.isBlank()) {
             return;
         }
         String value = url.strip().startsWith("//") ? "https:" + url.strip() : url.strip();
-        if (Embeds.parse(value).isPresent()) {
+        Optional<Embeds.Embed> embed = Embeds.parse(value);
+        if (embed.isPresent()) {
             ObjectNode attrs = F.objectNode().put("url", value);
             if (caption != null && !caption.isBlank()) {
                 attrs.put("caption", limit(caption.strip(), MAX_CAPTION));
+            }
+            EmbedMeta cached = oembeds.get(embed.get().playerUrl());
+            Integer height = meta != null && meta.height() != null ? meta.height()
+                    : cached == null ? null : cached.height();
+            String title = meta != null && meta.title() != null ? meta.title()
+                    : cached == null ? null : cached.title();
+            // Only charts: a video keeps its aspect ratio, whatever height WordPress stored.
+            if (height != null && embed.get().chart()) {
+                attrs.put("height", height);
+            }
+            if (title != null) {
+                attrs.put("title", title);
             }
             if (align != null) {
                 attrs.put("align", align);

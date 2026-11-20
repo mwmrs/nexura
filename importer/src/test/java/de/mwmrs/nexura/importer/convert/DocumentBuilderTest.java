@@ -171,6 +171,26 @@ class DocumentBuilderTest {
     }
 
     @Test
+    void chartsTakeTheirHeightFromTheOembedCacheOrTheIframe() {
+        String oembed = "<iframe title=\"Wahl in Hannover\" id=\"datawrapper-chart-AbC12\" "
+                + "src=\"https://datawrapper.dwcdn.net/AbC12/3/\" scrolling=\"no\" height=\"591\"></iframe>"
+                + "<script>window.addEventListener('message', function () {});</script>";
+        ObjectNode doc = new DocumentBuilder(new FakeLinks(), remarks, List.of(oembed, "{{unknown}}", "<p>kein iframe</p>")).document("""
+                <!-- wp:embed {"url":"https://datawrapper.dwcdn.net/AbC12/3/","providerNameSlug":"datawrapper"} -->
+                <figure class="wp-block-embed"><div class="wp-block-embed__wrapper">https://datawrapper.dwcdn.net/AbC12/3/</div></figure><!-- /wp:embed -->
+                <!-- wp:html --><iframe aria-label="Karte" src="https://datawrapper.dwcdn.net/XyZ98/1/" height="400"></iframe><!-- /wp:html -->
+                <!-- wp:embed {"url":"https://www.youtube.com/watch?v=dQw4w9WgXcQ"} --><figure><div class="wp-block-embed__wrapper">https://www.youtube.com/watch?v=dQw4w9WgXcQ</div></figure><!-- /wp:embed -->""");
+        assertTrue(DocumentSchema.check(doc, Role.ADMIN).isEmpty(), DocumentSchema.check(doc, Role.ADMIN).toString());
+        JsonNode content = doc.get("content");
+        assertEquals(591, content.get(0).at("/attrs/height").asInt());
+        assertEquals("Wahl in Hannover", content.get(0).at("/attrs/title").asText());
+        assertEquals(400, content.get(1).at("/attrs/height").asInt());
+        assertEquals("Karte", content.get(1).at("/attrs/title").asText());
+        // videos keep their aspect ratio
+        assertTrue(content.get(2).at("/attrs/height").isMissingNode());
+    }
+
+    @Test
     void emptyContentGivesAnEmptyParagraph() {
         assertEquals(List.of("paragraph"), types(convert("")));
         assertEquals(List.of("paragraph"), types(convert("<!-- wp:paragraph --><p></p><!-- /wp:paragraph -->")));

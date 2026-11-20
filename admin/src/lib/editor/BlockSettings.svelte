@@ -51,6 +51,12 @@
     return (event: Event) => set(name, (event.currentTarget as HTMLInputElement).value);
   }
 
+  // Embed height in pixels (charts): empty or out of range removes it, as the server would reject it.
+  function onHeight(event: Event) {
+    const value = Number.parseInt((event.currentTarget as HTMLInputElement).value, 10);
+    set('height', Number.isInteger(value) && value >= 50 && value <= 3000 ? value : null);
+  }
+
   // Columns: add or remove the last column (2 to 3).
   function setColumns(count: number) {
     const node = editor.state.doc.nodeAt(block.pos);
@@ -221,6 +227,18 @@
           class="w-56 rounded border border-gray-300 px-2 py-1"
           value={text('caption')}
           oninput={onInput('caption')}
+        />
+      </label>
+      <label class="flex flex-col text-sm">
+        {t('block.embedHeight')}
+        <input
+          class="w-24 rounded border border-gray-300 px-2 py-1"
+          type="number"
+          min="50"
+          max="3000"
+          step="1"
+          value={typeof attrs.height === 'number' ? String(attrs.height) : ''}
+          oninput={onHeight}
         />
       </label>
     {:else if type === 'callout'}

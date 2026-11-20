@@ -68,7 +68,7 @@ Admin unter **Design**, ohne Neustart.
 ### Beispiel: Theme ohne Tailwind
 
 [`examples/themes/plain`](../examples/themes/plain) ist ein vollständiges Theme ohne Build-Schritt:
-handgeschriebenes CSS, kein JavaScript, eigene Bereiche (`masthead`, `aside`, `colophon`,
+handgeschriebenes CSS, kein JavaScript (Embeds laden nach Klick über `?embeds=1`), eigene Bereiche (`masthead`, `aside`, `colophon`,
 `front-page`, `front-page-members`), eigene Layout-Varianten (`full-width` für Beiträge, `narrow`
 für Seiten) und zwei Einstellungen. Im Dev-Modus und in den Tests ist `examples/themes` das
 Theme-Verzeichnis; für einen Compose-Stack kopiert man es nach `deploy/themes/plain`.
@@ -76,7 +76,8 @@ Theme-Verzeichnis; für einen Compose-Stack kopiert man es nach `deploy/themes/p
 ### Beispiel: Magazin-Theme
 
 [`examples/themes/magazin`](../examples/themes/magazin) zeigt ein Nachrichtenmagazin, ebenfalls
-ohne Build-Schritt und ohne JavaScript:
+ohne Build-Schritt; JavaScript nur in `assets/js/magazin.js` für Embeds (an Ort und Stelle laden,
+Diagrammhöhe anpassen):
 
 - **Bereiche:** `ticker` (Laufband über dem Kopf), `header` (Titel, Hauptmenü, Suche), `lead`
   (Aufmacher über den Spalten der Startseite, nur bei der Startseite `widgets`), `front-page`,
@@ -312,8 +313,25 @@ nur schmaler als das Original) und das Original; `src` ist die größte Variante
 die Spaltenbreiten kennt. Ein gelöschtes Medium fehlt in der Ausgabe; eine Galerie ohne Bilder
 entfällt.
 
+Embeds (`blocks/embed.html`) erhalten `block.attrs.embed` mit `providerName`, `kind` (`video` oder
+`chart`, dazu `chart` als Wahrheitswert), `playerUrl` (mit Autoplay, für das Laden per Skript),
+`frameUrl` (ohne Autoplay), `watchUrl` und `anchor` (eindeutige ID), außerdem `block.attrs.load`.
+Ohne `load` zeigt das Partial einen Hinweis und den Link „Video abspielen“ bzw. „Diagramm
+anzeigen“ (`nx-embed-play`) auf dieselbe Seite mit `?embeds=1#<anchor>`; mit `load` (nach diesem
+Klick) rendert es das iframe (`nx-embed-frame`) direkt. So laden Embeds auch in Themes ohne
+JavaScript erst nach dem Klick. Ein Theme mit Skript kann den Klick abfangen und den Player an Ort
+und Stelle einsetzen (das Standard-Theme tut das mit `data-nx-embed-src`). Diagramme können
+`block.attrs.height` (Pixel bei Inhaltsbreite) und `block.attrs.title` haben; das Partial gibt die
+Höhe als `height`-Attribut des iframes bzw. als `data-nx-embed-height` aus. Ein Theme darf deshalb
+für iframes mit `height` keine CSS-Höhe setzen (sie überschriebe das Attribut). Datawrapper meldet
+die tatsächliche Höhe per `postMessage` (`datawrapper-height`); ein Theme-Skript prüft den Origin
+`https://datawrapper.dwcdn.net` und setzt die Höhe per CSSOM (`frame.style.height`). Vorlage:
+`assets/js/magazin.js`.
+
 ## Sicherheitsregeln für Themes
 
+- JavaScript nur als progressive Verbesserung: Die Seite muss ohne Skript vollständig funktionieren,
+  Skripte liegen als Dateien unter `assets/` und laden nichts von Dritten.
 - Keine Inline-Skripte, keine `<style>`-Elemente, keine `style`-Attribute: Die Content Security
   Policy blockiert sie. CSS und JavaScript gehören als Dateien nach `assets/`.
 - Keine Ressourcen von Drittanbietern (Schriften, Skripte, Bilder); alles liegt im Theme.

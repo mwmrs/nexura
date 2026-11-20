@@ -51,6 +51,8 @@ class DocumentSchemaTest {
             "{'type':'paragraph','content':[{'type':'text','text':''}]}                | /text: must be non-empty",
             "{'type':'paragraph','onclick':'x'}                                        | onclick: unknown property",
             "{'type':'embed','attrs':{'url':'https://evil.example/v'}}                 | attrs/url: must be",
+            "{'type':'embed','attrs':{'url':'https://youtu.be/dQw4w9WgXcQ','height':20}} | attrs/height: must be",
+            "{'type':'embed','attrs':{'url':'https://youtu.be/dQw4w9WgXcQ','height':'400'}} | attrs/height: must be",
             "{'type':'button','attrs':{'text':'x','url':'javascript:x'}}               | attrs/url: must be",
             "{'type':'image','attrs':{'mediaId':'../../etc/passwd'}}                   | attrs/mediaId: must be",
             "{'type':'callout','attrs':{'variant':'danger'},'content':[{'type':'paragraph'}]} | attrs/variant: must be",

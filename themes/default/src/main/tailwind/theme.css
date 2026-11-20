@@ -818,12 +818,26 @@ a {
 .nx-embed-frame {
   @apply rounded-lg;
   width: 100%;
-  height: 100%;
   border: 0;
+}
+
+/* A CSS height would override the height attribute of charts. */
+.nx-embed-frame:not([height]) {
+  height: 100%;
 }
 
 .nx-embed:has(.nx-embed-frame) {
   padding: 0;
+}
+
+/* Charts size themselves: the height attribute, the real height from site.js, else 4:3. */
+.nx-embed-chart:has(.nx-embed-frame) {
+  aspect-ratio: auto;
+}
+
+.nx-embed-chart .nx-embed-frame:not([height]) {
+  height: auto;
+  aspect-ratio: 4 / 3;
 }
 
 .nx-block-html {

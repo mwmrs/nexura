@@ -23,7 +23,7 @@ const NODE_ATTRS: Record<string, string[]> = {
   horizontalRule: [],
   image: ['mediaId', 'alt', 'caption', 'align'],
   gallery: ['mediaIds', 'columns', 'align'],
-  embed: ['url', 'caption', 'align'],
+  embed: ['url', 'caption', 'height', 'title', 'align'],
   table: ['align'],
   tableRow: [],
   tableHeader: ['colspan', 'rowspan', 'colwidth'],

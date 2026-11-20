@@ -193,6 +193,9 @@ INSERT INTO wp_postmeta (post_id, meta_key, meta_value) VALUES
     (18, '_wp_attached_file', '../geheim.txt'),
     (19, '_wp_attached_file', '2024/05/gibt-es-nicht.jpg'),
     (100, '_thumbnail_id', '10'),
+    (100, '_oembed_0c8b1e9b0f7f2a6c1b4c6d0e5a2f3b4c', '<iframe title="Erfundenes Diagramm" aria-label="Säulen" id="datawrapper-chart-AbC12" src="https://datawrapper.dwcdn.net/AbC12/3/" scrolling="no" frameborder="0" style="width: 0; min-width: 100% !important; border: none;" height="476" data-external="1"></iframe><script type="text/javascript">!function(){}();</script>'),
+    (100, '_oembed_time_0c8b1e9b0f7f2a6c1b4c6d0e5a2f3b4c', '1714600000'),
+    (100, '_oembed_ffffffffffffffffffffffffffffffff', '{{unknown}}'),
     (101, '_thumbnail_id', '16');
 
 -- Posts and pages. 106-108 must not be imported (revision, auto-draft, trash).

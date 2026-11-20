@@ -710,8 +710,12 @@ button:hover, .nx-button:hover { background: var(--heading); border-color: var(-
 .nx-gallery-item { margin: 0; }
 .nx-embed { padding: 1.25rem; border: 1px solid var(--line); border-radius: var(--radius-box); }
 .nx-embed-notice { margin-top: 0; color: var(--meta); }
-/* The theme has no JavaScript: the play button would do nothing, the link to the provider stays. */
-.nx-embed-play { display: none; }
+/* The theme has no JavaScript: "Video abspielen" loads the page again with ?embeds=1, then the
+   server renders the player (SPEC §7.2). */
+.nx-embed-play { display: inline-block; margin-right: 1rem; font-weight: 700; }
+.nx-embed:has(.nx-embed-frame) { padding: 0; border: 0; }
+.nx-embed-frame { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; }
+.nx-embed-chart .nx-embed-frame { aspect-ratio: 4 / 3; }
 
 /* ---------- Account pages (built-in defaults) ---------- */
 .nx-auth-page { max-width: 30rem; margin: 3rem auto; padding: 0 var(--gutter); }
