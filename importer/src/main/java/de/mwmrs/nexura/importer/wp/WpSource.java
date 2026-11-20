@@ -182,6 +182,86 @@ public final class WpSource implements AutoCloseable {
         return relationships;
     }
 
+    /** All comments of posts and pages, ordered by ID. */
+    public List<WpComment> comments() throws SQLException {
+        List<WpComment> comments = new ArrayList<>();
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT c.comment_ID, c.comment_post_ID, c.comment_parent, c.user_id, c.comment_author,"
+                        + " c.comment_author_email, c.comment_author_url, CAST(c.comment_date AS CHAR),"
+                        + " CAST(c.comment_date_gmt AS CHAR), c.comment_content, c.comment_approved, c.comment_type"
+                        + " FROM " + table("comments") + " c JOIN " + table("posts") + " p ON p.ID = c.comment_post_ID"
+                        + " WHERE p.post_type IN ('post', 'page') ORDER BY c.comment_ID");
+                ResultSet rs = statement.executeQuery()) {
+            while (rs.next()) {
+                comments.add(new WpComment(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4),
+                        rs.getString(5), rs.getString(6), rs.getString(7), rs.getString(8), rs.getString(9),
+                        rs.getString(10), rs.getString(11), rs.getString(12)));
+            }
+        }
+        return comments;
+    }
+
+    /** The classic menus ({@code nav_menu}) with their published items, ordered by term ID. */
+    public List<WpMenu> menus() throws SQLException {
+        Map<Long, String> names = new LinkedHashMap<>();
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT t.term_id, t.name FROM " + table("term_taxonomy") + " tt JOIN " + table("terms")
+                        + " t ON t.term_id = tt.term_id WHERE tt.taxonomy = 'nav_menu' ORDER BY t.term_id");
+                ResultSet rs = statement.executeQuery()) {
+            while (rs.next()) {
+                names.put(rs.getLong(1), rs.getString(2));
+            }
+        }
+        Map<Long, List<WpMenuItem>> items = new HashMap<>();
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT tt.term_id, p.ID, p.post_title, p.menu_order,"
+                        + " MAX(CASE WHEN m.meta_key = '_menu_item_menu_item_parent' THEN m.meta_value END),"
+                        + " MAX(CASE WHEN m.meta_key = '_menu_item_type' THEN m.meta_value END),"
+                        + " MAX(CASE WHEN m.meta_key = '_menu_item_object' THEN m.meta_value END),"
+                        + " MAX(CASE WHEN m.meta_key = '_menu_item_object_id' THEN m.meta_value END),"
+                        + " MAX(CASE WHEN m.meta_key = '_menu_item_url' THEN m.meta_value END),"
+                        + " MAX(CASE WHEN m.meta_key = '_menu_item_target' THEN m.meta_value END)"
+                        + " FROM " + table("posts") + " p"
+                        + " JOIN " + table("term_relationships") + " r ON r.object_id = p.ID"
+                        + " JOIN " + table("term_taxonomy") + " tt ON tt.term_taxonomy_id = r.term_taxonomy_id"
+                        + " AND tt.taxonomy = 'nav_menu'"
+                        + " LEFT JOIN " + table("postmeta") + " m ON m.post_id = p.ID AND m.meta_key LIKE '\\_menu\\_item\\_%'"
+                        + " WHERE p.post_type = 'nav_menu_item' AND p.post_status = 'publish'"
+                        + " GROUP BY tt.term_id, p.ID, p.post_title, p.menu_order ORDER BY tt.term_id, p.menu_order, p.ID");
+                ResultSet rs = statement.executeQuery()) {
+            while (rs.next()) {
+                items.computeIfAbsent(rs.getLong(1), id -> new ArrayList<>()).add(new WpMenuItem(rs.getLong(2),
+                        rs.getString(3), rs.getInt(4), number(rs.getString(5)), rs.getString(6), rs.getString(7),
+                        number(rs.getString(8)), rs.getString(9), rs.getString(10)));
+            }
+        }
+        List<WpMenu> menus = new ArrayList<>();
+        names.forEach((id, name) -> menus.add(new WpMenu(id, name, items.getOrDefault(id, List.of()))));
+        return menus;
+    }
+
+    /** Number of published block navigation menus ({@code wp_navigation}), which are not imported. */
+    public int navigationCount() throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement("SELECT count(*) FROM " + table("posts")
+                + " WHERE post_type = 'wp_navigation' AND post_status = 'publish'");
+                ResultSet rs = statement.executeQuery()) {
+            return rs.next() ? rs.getInt(1) : 0;
+        }
+    }
+
+    /** All users' {@code user_nicename} by ID (for {@code %author%} in old permalinks). */
+    public Map<Long, String> userNicenames() throws SQLException {
+        Map<Long, String> names = new HashMap<>();
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT ID, user_nicename FROM " + table("users"));
+                ResultSet rs = statement.executeQuery()) {
+            while (rs.next()) {
+                names.put(rs.getLong(1), rs.getString(2));
+            }
+        }
+        return names;
+    }
+
     private static long number(String value) {
         try {
             return value == null ? 0 : Long.parseLong(value.strip());

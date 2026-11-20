@@ -277,5 +277,98 @@ https://www.youtube.com/watch?v=dQw4w9WgXcQ
 INSERT INTO wp_term_relationships (object_id, term_taxonomy_id) VALUES
     (100, 4), (100, 6), (100, 10), (105, 1), (106, 1);
 
+-- Menus (SPEC §16.2 step 6): "Hauptmenü" has the name of a seed menu and is linked; "Service" is
+-- created with a page, a child page, a category (by term_id), own and foreign links, a missing
+-- target with a child, and a chain deeper than four levels.
+INSERT INTO wp_terms (term_id, name, slug) VALUES (11, 'Service', 'service');
+INSERT INTO wp_term_taxonomy (term_taxonomy_id, term_id, taxonomy, description, parent) VALUES (11, 11, 'nav_menu', '', 0);
+
+INSERT INTO wp_posts (ID, post_author, post_date, post_date_gmt, post_content, post_title, post_excerpt, post_status, post_name, post_parent, menu_order, post_type) VALUES
+    (300, 1, '2024-01-01 12:00:00', '2024-01-01 11:00:00', '', '', '', 'publish', '300', 0, 1, 'nav_menu_item'),
+    (301, 1, '2024-01-01 12:00:00', '2024-01-01 11:00:00', '', 'Unser Vorstand', '', 'publish', '301', 0, 2, 'nav_menu_item'),
+    (302, 1, '2024-01-01 12:00:00', '2024-01-01 11:00:00', '', '', '', 'publish', '302', 0, 6, 'nav_menu_item'),
+    (303, 1, '2024-01-01 12:00:00', '2024-01-01 11:00:00', '', 'Kontakt', '', 'publish', '303', 0, 7, 'nav_menu_item'),
+    (304, 1, '2024-01-01 12:00:00', '2024-01-01 11:00:00', '', 'Partner', '', 'publish', '304', 0, 8, 'nav_menu_item'),
+    (305, 1, '2024-01-01 12:00:00', '2024-01-01 11:00:00', '', 'Weg', '', 'publish', '305', 0, 9, 'nav_menu_item'),
+    (306, 1, '2024-01-01 12:00:00', '2024-01-01 11:00:00', '', 'Unter Weg', '', 'publish', '306', 0, 10, 'nav_menu_item'),
+    (308, 1, '2024-01-01 12:00:00', '2024-01-01 11:00:00', '', 'Ebene 3', '', 'publish', '308', 0, 3, 'nav_menu_item'),
+    (309, 1, '2024-01-01 12:00:00', '2024-01-01 11:00:00', '', 'Ebene 4', '', 'publish', '309', 0, 4, 'nav_menu_item'),
+    (310, 1, '2024-01-01 12:00:00', '2024-01-01 11:00:00', '', 'Ebene 5', '', 'publish', '310', 0, 5, 'nav_menu_item'),
+    (311, 1, '2024-01-01 12:00:00', '2024-01-01 11:00:00', '', 'Entwurf', '', 'draft', '311', 0, 11, 'nav_menu_item'),
+    (320, 1, '2024-01-01 12:00:00', '2024-01-01 11:00:00', '', 'Start', '', 'publish', '320', 0, 1, 'nav_menu_item'),
+    (400, 1, '2024-01-01 12:00:00', '2024-01-01 11:00:00', '<!-- wp:navigation-link {"label":"Start","url":"/"} /-->', 'Navigation', '', 'publish', 'navigation', 0, 0, 'wp_navigation');
+
+INSERT INTO wp_postmeta (post_id, meta_key, meta_value) VALUES
+    (300, '_menu_item_type', 'post_type'), (300, '_menu_item_object', 'page'), (300, '_menu_item_object_id', '200'),
+    (300, '_menu_item_menu_item_parent', '0'), (300, '_menu_item_url', ''), (300, '_menu_item_target', ''),
+    (301, '_menu_item_type', 'post_type'), (301, '_menu_item_object', 'page'), (301, '_menu_item_object_id', '201'),
+    (301, '_menu_item_menu_item_parent', '300'), (301, '_menu_item_url', ''), (301, '_menu_item_target', ''),
+    (308, '_menu_item_type', 'custom'), (308, '_menu_item_object', 'custom'), (308, '_menu_item_object_id', '308'),
+    (308, '_menu_item_menu_item_parent', '301'), (308, '_menu_item_url', '/ebene-3/'), (308, '_menu_item_target', ''),
+    (309, '_menu_item_type', 'custom'), (309, '_menu_item_object', 'custom'), (309, '_menu_item_object_id', '309'),
+    (309, '_menu_item_menu_item_parent', '308'), (309, '_menu_item_url', '/ebene-4/'), (309, '_menu_item_target', ''),
+    (310, '_menu_item_type', 'custom'), (310, '_menu_item_object', 'custom'), (310, '_menu_item_object_id', '310'),
+    (310, '_menu_item_menu_item_parent', '309'), (310, '_menu_item_url', '/ebene-5/'), (310, '_menu_item_target', ''),
+    (302, '_menu_item_type', 'taxonomy'), (302, '_menu_item_object', 'category'), (302, '_menu_item_object_id', '3'),
+    (302, '_menu_item_menu_item_parent', '0'), (302, '_menu_item_url', ''), (302, '_menu_item_target', ''),
+    (303, '_menu_item_type', 'custom'), (303, '_menu_item_object', 'custom'), (303, '_menu_item_object_id', '303'),
+    (303, '_menu_item_menu_item_parent', '0'), (303, '_menu_item_url', 'https://famz.test/kontakt/'), (303, '_menu_item_target', ''),
+    (304, '_menu_item_type', 'custom'), (304, '_menu_item_object', 'custom'), (304, '_menu_item_object_id', '304'),
+    (304, '_menu_item_menu_item_parent', '0'), (304, '_menu_item_url', 'https://partner.example/'), (304, '_menu_item_target', '_blank'),
+    (305, '_menu_item_type', 'post_type'), (305, '_menu_item_object', 'page'), (305, '_menu_item_object_id', '999'),
+    (305, '_menu_item_menu_item_parent', '0'), (305, '_menu_item_url', ''), (305, '_menu_item_target', ''),
+    (306, '_menu_item_type', 'custom'), (306, '_menu_item_object', 'custom'), (306, '_menu_item_object_id', '306'),
+    (306, '_menu_item_menu_item_parent', '305'), (306, '_menu_item_url', '/unter-weg/'), (306, '_menu_item_target', ''),
+    (311, '_menu_item_type', 'custom'), (311, '_menu_item_object', 'custom'), (311, '_menu_item_object_id', '311'),
+    (311, '_menu_item_menu_item_parent', '0'), (311, '_menu_item_url', '/entwurf/'), (311, '_menu_item_target', ''),
+    (320, '_menu_item_type', 'custom'), (320, '_menu_item_object', 'custom'), (320, '_menu_item_object_id', '320'),
+    (320, '_menu_item_menu_item_parent', '0'), (320, '_menu_item_url', 'https://famz.test/'), (320, '_menu_item_target', '');
+
+INSERT INTO wp_term_relationships (object_id, term_taxonomy_id) VALUES
+    (300, 11), (301, 11), (302, 11), (303, 11), (304, 11), (305, 11), (306, 11), (308, 11), (309, 11), (310, 11),
+    (311, 11), (320, 7);
+
+INSERT INTO wp_options (option_name, option_value) VALUES
+    ('stylesheet', 'famz'),
+    ('theme_mods_famz', 'a:2:{i:0;b:0;s:18:"nav_menu_locations";a:2:{s:7:"primary";i:7;s:6:"footer";i:11;}}'),
+    ('theme_mods_alt', 'a:1:{s:18:"nav_menu_locations";a:1:{s:7:"primary";i:11;}}'),
+    ('category_base', ''),
+    ('tag_base', 'schlagwort');
+
+-- Comments (SPEC §16.2 step 5). 4 is too deep for the plugin's default depth of 3 and hangs on 2.
+CREATE TABLE wp_comments (
+    comment_ID bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+    comment_post_ID bigint(20) unsigned NOT NULL DEFAULT 0,
+    comment_author tinytext NOT NULL,
+    comment_author_email varchar(100) NOT NULL DEFAULT '',
+    comment_author_url varchar(200) NOT NULL DEFAULT '',
+    comment_author_IP varchar(100) NOT NULL DEFAULT '',
+    comment_date datetime NOT NULL DEFAULT '0000-00-00 00:00:00',
+    comment_date_gmt datetime NOT NULL DEFAULT '0000-00-00 00:00:00',
+    comment_content text NOT NULL,
+    comment_approved varchar(20) NOT NULL DEFAULT '1',
+    comment_type varchar(20) NOT NULL DEFAULT 'comment',
+    comment_parent bigint(20) unsigned NOT NULL DEFAULT 0,
+    user_id bigint(20) unsigned NOT NULL DEFAULT 0,
+    PRIMARY KEY (comment_ID)
+) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
+
+-- Replies come before their parents on purpose (13 answers 1).
+INSERT INTO wp_comments (comment_ID, comment_post_ID, comment_author, comment_author_email, comment_author_url, comment_author_IP, comment_date, comment_date_gmt, comment_content, comment_approved, comment_type, comment_parent, user_id) VALUES
+    (13, 100, 'Mila Mertens', 'mila@famz.test', '', '192.0.2.13', '2024-05-02 18:00:00', '2024-05-02 16:00:00', 'Danke!', '1', 'comment', 1, 1),
+    (1, 100, 'Mila Mertens', 'mila@famz.test', '', '192.0.2.1', '2024-05-02 13:00:00', '2024-05-02 11:00:00', '<p>Toller Beitrag!</p>
+<p>Mehr dazu <a href="https://famz.test/verein/">beim Verein</a> und &amp; unter <a href="https://partner.example/x">https://partner.example/x</a>.</p>', '1', 'comment', 0, 1),
+    (2, 100, 'Gisela Gast', 'gisela@gast.example', 'https://gisela.example', '192.0.2.2', '2024-05-02 14:00:00', '2024-05-02 12:00:00', 'Antwort<br />in zwei Zeilen', '1', '', 1, 0),
+    (3, 100, 'Gisela Gast', 'gisela@gast.example', '', '192.0.2.2', '2024-05-02 15:00:00', '2024-05-02 13:00:00', 'Tiefe 2', '1', 'comment', 2, 0),
+    (4, 100, 'Gisela Gast', 'gisela@gast.example', '', '192.0.2.2', '2024-05-02 16:00:00', '2024-05-02 14:00:00', 'Zu tief', '1', 'comment', 3, 0),
+    (5, 100, 'Wartend', '', '', '', '2024-05-03 12:00:00', '2024-05-03 10:00:00', 'Noch nicht freigegeben', '0', 'comment', 0, 0),
+    (6, 100, 'Spammer', 'spam@spam.example', 'https://spam.example', '', '2024-05-03 12:00:00', '2024-05-03 10:00:00', 'Billig!', 'spam', 'comment', 0, 0),
+    (7, 100, 'Gelöscht', '', '', '', '2024-05-03 12:00:00', '2024-05-03 10:00:00', 'Im Papierkorb', 'trash', 'comment', 0, 0),
+    (8, 100, 'Anderes Blog', '', 'https://blog.example/post', '', '2024-05-03 12:00:00', '2024-05-03 10:00:00', 'Pingback', '1', 'pingback', 0, 0),
+    (9, 100, 'Weg', '', '', '', '2024-05-03 12:00:00', '2024-05-03 10:00:00', 'Mit Beitrag gelöscht', 'post-trashed', 'comment', 0, 0),
+    (10, 108, 'Papierkorb', '', '', '', '2024-05-03 12:00:00', '2024-05-03 10:00:00', 'Unter gelöschtem Beitrag', '1', 'comment', 0, 0),
+    (11, 100, 'Leer', '', '', '', '2024-05-03 12:00:00', '2024-05-03 10:00:00', '  <p> </p> ', '1', 'comment', 0, 0),
+    (12, 105, '', '', '', '', '2015-03-02 12:00:00', '0000-00-00 00:00:00', 'Ein &lt;b&gt;alter&lt;/b&gt; Kommentar', '1', 'comment', 0, 0);
+
 CREATE USER 'nexura_import'@'%' IDENTIFIED BY 'nur-lesen';
 GRANT SELECT ON test.* TO 'nexura_import'@'%';

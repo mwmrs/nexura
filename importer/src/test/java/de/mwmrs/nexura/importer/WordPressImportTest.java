@@ -17,12 +17,18 @@ import de.mwmrs.nexura.core.content.Visibility;
 import de.mwmrs.nexura.core.media.Media;
 import de.mwmrs.nexura.core.media.MediaStorage;
 import de.mwmrs.nexura.core.media.MediaVisibility;
+import de.mwmrs.nexura.core.menu.Menu;
+import de.mwmrs.nexura.core.menu.MenuItem;
+import de.mwmrs.nexura.core.menu.MenuItem.TargetType;
+import de.mwmrs.nexura.core.redirect.Redirect;
 import de.mwmrs.nexura.core.testing.GarageTestResource;
 import de.mwmrs.nexura.core.testing.PostgresTestResource;
 import de.mwmrs.nexura.core.testing.VipsTestResource;
 import de.mwmrs.nexura.core.user.AppUser;
 import de.mwmrs.nexura.importer.report.ImportReport;
 import de.mwmrs.nexura.importer.report.Step;
+import io.agroal.api.AgroalDataSource;
+import io.quarkus.agroal.DataSource;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
@@ -30,7 +36,10 @@ import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.net.URISyntaxException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.Statement;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
@@ -70,6 +79,11 @@ class WordPressImportTest {
     @Inject
     MediaStorage storage;
 
+    /** The migrator role, which may create tables (the comments plugin's own migration). */
+    @Inject
+    @DataSource("migration")
+    AgroalDataSource migration;
+
     @Test
     @Order(1)
     void dryRunWritesNothing() {
@@ -81,6 +95,8 @@ class WordPressImportTest {
         assertEquals(8, report.section(Step.USERS).counts().get("neu angelegt"));
         assertEquals(4, report.section(Step.MEDIA).counts().get("neu angelegt"));
         assertEquals(11, report.section(Step.CONTENT).counts().get("neu angelegt"));
+        assertEquals(1, report.section(Step.MENUS).counts().get("neu angelegt"));
+        assertEquals(11, report.section(Step.REDIRECTS).counts().get("neu angelegt"));
         assertTrue(report.markdown().contains("Probelauf"));
         assertNoPersonalData(report);
     }
@@ -89,6 +105,11 @@ class WordPressImportTest {
     @Order(2)
     void importsUsersTermsAndSettings() {
         long usersBefore = count("select count(u) from AppUser u");
+        // the seed menu leaves the footer location free; one old address already has a redirect
+        inTx(() -> entityManager.createNativeQuery("UPDATE menu SET location = NULL WHERE location = 'footer'")
+                .executeUpdate());
+        inTx(() -> entityManager.createNativeQuery("INSERT INTO redirect (source_path, target_path, status_code)"
+                + " VALUES ('/schlagwort/kunst-kultur', '/anders', 302)").executeUpdate());
         ImportReport report = importer.run(options(false, EnumSet.allOf(Step.class), "wp_"));
         lastReport = report;
         String text = report.markdown();
@@ -181,7 +202,9 @@ class WordPressImportTest {
         assertEquals(Long.toString(imported("page", 200).id), setting("reading.front_page_public"));
         assertTrue(text.contains("Permalink-Struktur „/%year%/%monthnum%/%day%/%postname%/“ passt zu keinem"), text);
         assertTrue(text.contains("Datumsformat „j. F Y“"), text);
-        assertTrue(text.contains("Dieser Schritt ist noch nicht verfügbar."), text);
+        // the comments plugin is not enabled in this database (the app never ran)
+        assertTrue(text.contains("Das Plugin „comments“ ist nicht aktiv"), text);
+        assertTrue(report.section(Step.COMMENTS).counts().isEmpty());
     }
 
     @Test
@@ -275,6 +298,62 @@ class WordPressImportTest {
 
     @Test
     @Order(4)
+    void importsMenusAndRedirects() {
+        String text = lastReport.markdown();
+
+        // menus: "Hauptmenü" has the name of the seed menu and is linked; "Service" is created
+        Map<String, Integer> menus = lastReport.section(Step.MENUS).counts();
+        assertEquals(1, menus.get("neu angelegt"), text);
+        assertEquals(1, menus.get("mit Vorhandenem verknüpft"), text);
+        Menu main = menu("Hauptmenü");
+        assertEquals("primary", main.location);
+        assertEquals(0L, main.version);
+        Menu service = menu("Service");
+        assertEquals("footer", service.location);
+        List<MenuItem> items = items(service.id);
+        assertEquals(List.of("Verein", "Unser Vorstand", "Ebene 3", "Ebene 4", "Ebene 5", "Größere Projekte",
+                "Kontakt", "Partner"), items.stream().map(i -> i.label).toList());
+        MenuItem verein = items.get(0);
+        assertEquals(TargetType.CONTENT, verein.targetType);
+        assertEquals(imported("page", 200).id, verein.targetId);
+        assertNull(verein.parentId);
+        assertEquals(verein.id, items.get(1).parentId);
+        assertEquals(items.get(1).id, items.get(2).parentId);
+        // deeper than four levels: lifted to the fourth, below "Ebene 3"
+        assertEquals(items.get(2).id, items.get(3).parentId);
+        assertEquals(items.get(2).id, items.get(4).parentId);
+        assertEquals(TargetType.TERM, items.get(5).targetType);
+        assertEquals(term(Taxonomy.CATEGORY, "groessere-projekte").orElseThrow().id, items.get(5).targetId);
+        assertEquals("/kontakt", items.get(6).url);
+        assertEquals("https://partner.example/", items.get(7).url);
+        assertTrue(items.get(7).openInNewTab);
+        assertTrue(text.contains("Menü „Service“: Eintrag „Weg“: Ziel nicht importiert (page 999), mit einem Untereintrag"),
+                text);
+        assertTrue(text.contains("Eintrag „Ebene 5“ liegt tiefer als 4 Ebenen"), text);
+        assertTrue(text.contains("1 Navigationsmenüs des Block-Editors"), text);
+
+        // redirects from the old addresses (date with day) to the new ones
+        Map<String, Integer> redirects = lastReport.section(Step.REDIRECTS).counts();
+        assertEquals(10, redirects.get("neu angelegt"), text);
+        assertEquals(1, redirects.get("in Nexura geändert, beibehalten"), text);
+        // private, password-protected, scheduled, draft
+        assertEquals(4, redirects.get("keine Weiterleitung (nicht öffentlich)"), text);
+        assertEquals("/2024/05/bilder-mehr", redirect("/2024/05/02/bilder-mehr").targetPath);
+        assertEquals(301, redirect("/2024/05/02/bilder-mehr").statusCode);
+        assertEquals("/2015/03/klassisch", redirect("/2015/03/01/klassisch").targetPath);
+        assertEquals("/category/groessere-projekte", redirect("/category/gr%C3%B6%C3%9Fere-projekte").targetPath);
+        assertEquals("/category/tief-unten",
+                redirect("/category/gr%C3%B6%C3%9Fere-projekte/unterprojekt/tief-unten").targetPath);
+        assertEquals("/tag/cafe", redirect("/schlagwort/caf%C3%A9").targetPath);
+        assertEquals("/anders", redirect("/schlagwort/kunst-kultur").targetPath);
+        assertEquals(0L, count("select count(*) from redirect where source_path like '%nur-fuer-uns%'"
+                + " or source_path like '%mit-passwort%' or source_path like '%geplant%'", true));
+        // pages keep their addresses: no redirect
+        assertEquals(0L, count("select count(*) from redirect where source_path like '/verein%'", true));
+    }
+
+    @Test
+    @Order(5)
     void secondRunUpdatesOnlyUntouchedAccounts() throws Exception {
         // an editor saves the classic post in Nexura
         inTx(() -> entityManager.createNativeQuery("UPDATE content SET updated_by = author_id, title = 'In Nexura'"
@@ -301,6 +380,7 @@ class WordPressImportTest {
                 + " SELECT 'user_deactivated', id, '{}'::jsonb FROM app_user WHERE username = 'multi'").executeUpdate());
         Map<String, Long> before = counts();
         long leserVersion = user("leser").version;
+        long redirectsBefore = count("select count(*) from redirect", true);
         long pageVersion = imported("page", 201).version;
 
         ImportReport report = importer.run(options(false, EnumSet.allOf(Step.class), "wp_"));
@@ -343,10 +423,90 @@ class WordPressImportTest {
         assertEquals("Basteln mit Kindern", medium("foto.jpg").altText);
         // unchanged content is not written again (no new version, no conflict for open editors)
         assertEquals(pageVersion, imported("page", 201).version);
+
+        // the category was renamed in WordPress: the untouched menu follows, with a new version
+        assertEquals(1, report.section(Step.MENUS).counts().get("aktualisiert"), text);
+        assertEquals("Größere Vorhaben", items(menu("Service").id).get(5).label);
+        assertEquals(1L, menu("Service").version);
+        assertEquals(10, report.section(Step.REDIRECTS).counts().get("unverändert"), text);
+        assertEquals(redirectsBefore, count("select count(*) from redirect", true));
     }
 
     @Test
-    @Order(5)
+    @Order(8)
+    void menuChangedInNexuraIsKept() throws Exception {
+        inTx(() -> entityManager.createNativeQuery("UPDATE menu SET version = version + 1, name = 'Service neu'"
+                + " WHERE name = 'Service'").executeUpdate());
+        WordPressSource.execute("UPDATE wp_posts SET post_title = 'Kontakt aus WP' WHERE ID = 303");
+        ImportReport report = importer.run(options(false, EnumSet.of(Step.MENUS), "wp_"));
+        assertEquals(1, report.section(Step.MENUS).counts().get("in Nexura geändert, beibehalten"), report.markdown());
+        assertEquals("Kontakt", items(menu("Service neu").id).get(6).label);
+    }
+
+    @Test
+    @Order(9)
+    void importsCommentsOnceThePluginIsEnabled() throws Exception {
+        // what the app does at startup with the plugin enabled: its migration, its state
+        String migrationSql = Files.readString(Path.of(
+                "../plugins/comments/src/main/resources/db/plugins/comments/V1__comments.sql"));
+        try (Connection connection = migration.getConnection(); Statement statement = connection.createStatement()) {
+            statement.execute("SET search_path TO nexura");
+            statement.execute(migrationSql);
+        }
+        inTx(() -> entityManager.createNativeQuery("INSERT INTO plugin (id, enabled) VALUES ('comments', true)")
+                .executeUpdate());
+
+        ImportReport report = importer.run(options(false, EnumSet.of(Step.COMMENTS), "wp_"));
+        String text = report.markdown();
+        assertFalse(report.failed(), text);
+        Map<String, Integer> counts = report.section(Step.COMMENTS).counts();
+        assertEquals(9, counts.get("neu angelegt"), text);
+        assertEquals(1, counts.get("verworfen (Ping- oder Trackback)"), text);
+        assertEquals(1, counts.get("verworfen (mit dem Beitrag gelöscht)"), text);
+        assertEquals(1, counts.get("übersprungen (Inhalt nicht importiert)"), text);
+        assertEquals(1, counts.get("übersprungen"), text);
+        assertTrue(text.contains("Kommentar 4: tiefer als 3 Ebenen, weiter oben eingehängt"), text);
+        assertNoPersonalData(report);
+        assertFalse(text.contains("gast.example"), text);
+
+        long post = content(ContentType.POST, "bilder-mehr").id;
+        assertEquals(8L, count("select count(*) from plg_comments_comment where content_id = " + post, true));
+        assertEquals(0L, count("select count(*) from plg_comments_comment where ip_hash is not null", true));
+        Object[] first = comment(1);
+        assertEquals("Toller Beitrag!\n\nMehr dazu beim Verein (/verein/) und & unter https://partner.example/x.",
+                first[0]);
+        assertEquals(user("mila").id, ((Number) first[1]).longValue());
+        assertEquals("approved", first[2]);
+        assertEquals(0, ((Number) first[3]).intValue());
+        assertNull(first[4]);
+        Object[] guest = comment(2);
+        assertEquals("Antwort\nin zwei Zeilen", guest[0]);
+        assertNull(guest[1]);
+        assertEquals("gisela@gast.example", guest[4]);
+        assertEquals("https://gisela.example", guest[5]);
+        assertEquals(1, ((Number) guest[3]).intValue());
+        // too deep for maxDepth 3: hangs on comment 2, the deepest allowed ancestor
+        Object[] deep = comment(4);
+        assertEquals(2, ((Number) deep[3]).intValue());
+        assertEquals(commentId(2), ((Number) deep[6]).longValue());
+        assertEquals("pending", comment(5)[2]);
+        assertEquals("spam", comment(6)[2]);
+        assertEquals("trash", comment(7)[2]);
+        Object[] old = comment(12);
+        assertEquals("Anonym", old[7]);
+        assertEquals("Ein <b>alter</b> Kommentar", old[0]);
+
+        // a second run adds nothing and restores nothing deleted in Nexura
+        inTx(() -> entityManager.createNativeQuery("DELETE FROM plg_comments_comment WHERE id = " + commentId(6))
+                .executeUpdate());
+        ImportReport again = importer.run(options(false, EnumSet.of(Step.COMMENTS), "wp_"));
+        assertEquals(8, again.section(Step.COMMENTS).counts().get("unverändert"), again.markdown());
+        assertEquals(1, again.section(Step.COMMENTS).counts().get("in Nexura geändert, beibehalten"), again.markdown());
+        assertNull(again.section(Step.COMMENTS).counts().get("neu angelegt"));
+    }
+
+    @Test
+    @Order(6)
     void runsOnlyTheSelectedSteps() throws Exception {
         WordPressSource.execute("UPDATE wp_options SET option_value = 'Nur Begriffe' WHERE option_name = 'blogname'",
                 "INSERT INTO wp_terms (term_id, name, slug) VALUES (20, 'Neu', 'neu')",
@@ -360,7 +520,7 @@ class WordPressImportTest {
     }
 
     @Test
-    @Order(6)
+    @Order(7)
     void failingStepIsReportedAndStopsTheRun() {
         Map<String, Long> before = counts();
         ImportReport report = importer.run(options(false, EnumSet.allOf(Step.class), "xy_"));
@@ -368,6 +528,24 @@ class WordPressImportTest {
         assertTrue(report.markdown().contains("**Fehler:**"), report.markdown());
         assertTrue(report.section(Step.TERMS).counts().isEmpty());
         assertEquals(before, counts());
+    }
+
+    @Test
+    @Order(10)
+    void redirectsFollowAPermalinkPatternTakenOverInTheSameRun() throws Exception {
+        WordPressSource.execute("UPDATE wp_options SET option_value = '/%postname%/' WHERE option_name = 'permalink_structure'");
+        long before = count("select count(*) from redirect", true);
+        ImportReport report = importer.run(options(false, EnumSet.of(Step.SETTINGS, Step.REDIRECTS), "wp_"));
+        String text = report.markdown();
+        assertFalse(report.failed(), text);
+        assertEquals("/{slug}", setting("permalink.post_pattern"));
+        // old and new addresses are the same for the 4 posts now (plus 3 pages, 2 categories)
+        assertEquals(9, report.section(Step.REDIRECTS).counts().get("keine Weiterleitung nötig"), text);
+        // only the tag added in runsOnlyTheSelectedSteps is new
+        assertEquals(1, report.section(Step.REDIRECTS).counts().get("neu angelegt"), text);
+        assertEquals("/tag/neu", redirect("/schlagwort/neu").targetPath);
+        assertEquals(before + 1, count("select count(*) from redirect", true));
+        assertEquals(0L, count("select count(*) from redirect where source_path = '/bilder-mehr'", true));
     }
 
     @Test
@@ -406,6 +584,47 @@ class WordPressImportTest {
                         "SELECT target_id FROM import_mapping WHERE source_system = 'wordpress' AND source_type = ?1"
                                 + " AND source_id = ?2").setParameter(1, type).setParameter(2, Long.toString(wpId))
                 .getSingleResult()).longValue()));
+    }
+
+    private Menu menu(String name) {
+        return inTx(() -> entityManager.createQuery("from Menu m where m.name = ?1", Menu.class)
+                .setParameter(1, name).getSingleResult());
+    }
+
+    /** Items depth first, as the admin shows them. */
+    private List<MenuItem> items(long menuId) {
+        List<MenuItem> all = inTx(() -> entityManager.createQuery("from MenuItem i where i.menuId = ?1"
+                + " order by i.position, i.id", MenuItem.class).setParameter(1, menuId).getResultList());
+        List<MenuItem> ordered = new java.util.ArrayList<>();
+        addChildren(all, null, ordered);
+        return ordered;
+    }
+
+    private static void addChildren(List<MenuItem> all, Long parent, List<MenuItem> out) {
+        for (MenuItem item : all) {
+            if (java.util.Objects.equals(item.parentId, parent)) {
+                out.add(item);
+                addChildren(all, item.id, out);
+            }
+        }
+    }
+
+    private Redirect redirect(String source) {
+        return inTx(() -> entityManager.createQuery("from Redirect r where r.sourcePath = ?1", Redirect.class)
+                .setParameter(1, source).getSingleResult());
+    }
+
+    private long commentId(long wpId) {
+        return count("SELECT target_id FROM import_mapping WHERE source_system = 'wordpress'"
+                + " AND source_type = 'comment' AND source_id = '" + wpId + "'", true);
+    }
+
+    /** body, user_id, status, depth, author_email, author_url, parent_id, author_name */
+    private Object[] comment(long wpId) {
+        long id = commentId(wpId);
+        return inTx(() -> (Object[]) entityManager.createNativeQuery("SELECT body, user_id, status, depth,"
+                + " author_email, author_url, parent_id, author_name FROM plg_comments_comment WHERE id = " + id)
+                .getSingleResult());
     }
 
     private static List<String> types(JsonNode body) {

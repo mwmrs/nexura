@@ -20,7 +20,7 @@ public class ImporterMain implements QuarkusApplication {
               [--wp-uploads-dir=<path to wp-content/uploads>] \\
               [--wp-site-url=<https://old-domain>] \\
               [--dry-run] [--media-originals] \\
-              [--only=users,terms,media,content,comments,menus,settings] \\
+              [--only=users,terms,media,content,comments,menus,settings,redirects] \\
               [--report-dir=<directory for import-report-<time>.md>]
 
             The password can also come from the environment variable NEXURA_WP_PASSWORD.

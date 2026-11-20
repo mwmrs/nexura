@@ -19,6 +19,11 @@
             <groupId>de.mwmrs.nexura</groupId>
             <artifactId>nexura-core</artifactId>
         </dependency>
+        <!-- The built-in theme: the menu step sets menu locations only those of the active theme offers -->
+        <dependency>
+            <groupId>de.mwmrs.nexura</groupId>
+            <artifactId>nexura-theme-default</artifactId>
+        </dependency>
         <!-- Reads the WordPress database (MariaDB/MySQL). Plain JDBC instead of a Quarkus
              datasource: URL and user come from the command line at run time. -->
         <dependency>

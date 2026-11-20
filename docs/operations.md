@@ -347,9 +347,10 @@ steht in der URL, das Stylesheet hat zusätzlich einen Inhalts-Hash im Dateiname
 
 Der Importer (`importer/`) übernimmt eine WordPress-Website in Nexura (SPEC §16). Er nutzt dieselbe
 Datenbank- und S3-Konfiguration wie die App, schreibt mit der Rolle `nexura_app` und migriert nie:
-Die App muss mit derselben Version mindestens einmal gestartet sein. Bisher umgesetzt (M7.3):
-Benutzer, Kategorien und Schlagwörter, Medien, Inhalte und Einstellungen. Kommentare, Menüs und
-Weiterleitungen folgen; diese Schritte meldet der Bericht als „noch nicht verfügbar“.
+Die App muss mit derselben Version mindestens einmal gestartet sein. Er übernimmt Benutzer,
+Kategorien und Schlagwörter, Medien, Inhalte, Kommentare, Menüs und Einstellungen und legt
+Weiterleitungen von den alten Adressen an (Schritte in dieser Reihenfolge: `users`, `terms`,
+`media`, `content`, `comments`, `menus`, `settings`, `redirects`).
 
 Für die WordPress-Datenbank einen eigenen Benutzer anlegen, der nur lesen darf:
 
@@ -383,9 +384,20 @@ auf der Konsole) nennt Anzahlen, verknüpfte und übersprungene Benutzer, geänd
 übernommene Einstellungen; er enthält keine E-Mail-Adressen und keine Passwort-Hashes. Exit-Code 1
 heißt: Ein Schritt ist fehlgeschlagen und wurde zurückgerollt, die folgenden liefen nicht.
 
+Kommentare übernimmt er nur, wenn das Plugin `comments` aktiv ist und die App einmal mit ihm
+gestartet wurde (seine Tabelle legt die App an); sonst nennt der Bericht das, und der Schritt lässt
+sich später mit `--only=comments` nachholen. IP-Adressen der Kommentare werden nicht übernommen.
+Menüorte setzt er nur, wenn er das aktive Theme laden kann: Eingebaut ist nur `default`, für andere
+Themes muss das Theme-Verzeichnis wie bei der App unter `/data/themes` (bzw.
+`NEXURA_THEMES_DIR`) eingebunden sein; sonst den Ort im Admin zuweisen. Ein Nexura-Menü mit
+gleichem Namen wird nur verknüpft. Weiterleitungen (301) entstehen für öffentliche Beiträge und
+Seiten sowie für Kategorien und Schlagwörter, deren alte Adresse von der neuen abweicht, z. B. bei
+`/index.php/%year%/%monthnum%/%day%/%postname%/`; vorhandene Weiterleitungen bleiben unverändert.
+
 Ein zweiter Lauf legt nichts doppelt an (`import_mapping`). Konten, die seit dem Import benutzt
 wurden, bleiben, wie sie in Nexura gepflegt sind; vorhandene Nexura-Konten mit gleichem
-Benutzernamen oder gleicher E-Mail-Adresse werden nur verknüpft. Importierte Redaktionskonten
+Benutzernamen oder gleicher E-Mail-Adresse werden nur verknüpft. Menüs, die in Nexura geändert
+wurden, und moderierte oder gelöschte Kommentare bleiben, wie sie sind. Importierte Redaktionskonten
 müssen beim ersten Login ein neues Passwort wählen und 2FA einrichten.
 
 Der Render-Cache der laufenden App sieht die importierten Daten erst nach seiner Lebensdauer
