@@ -646,7 +646,7 @@ Importierte WordPress-Hashes werden beim Login verifiziert und bei Erfolg sofort
 - WordPress ab 6.8 (`$wp…`-Präfix, bcrypt über einen HMAC-SHA384-Vorhash),
 - alte unsalted MD5-Hashes.
 
-Die genauen Algorithmen gegen den WordPress-Quellcode (`wp-includes/pluggable.php`, `wp_check_password`) prüfen und mit Testvektoren absichern. Importierte Konten mit Rollen oberhalb von `member` müssen beim ersten Login das Passwort ändern und 2FA einrichten (`nexura.import.force-password-change`, Standard: an).
+Die genauen Algorithmen gegen den WordPress-Quellcode (`wp-includes/pluggable.php`, `wp_check_password`) prüfen und mit Testvektoren absichern. *Umgesetzt in M7.1:* geprüft gegen WordPress 7.1 mit Testvektoren aus dessen eigenem Code. Das Verfahren steht in `password_scheme`. Zusätzlich wird reines bcrypt (`$2y$…` ohne `$wp`, von Plugins) unter `wp_bcrypt` geprüft, wie es `wp_check_password` tut. Wie WordPress prüft Nexura das Passwort genau so, wie es eingegeben wurde (ohne Kürzen von Leerzeichen); die Rundenzahl ist begrenzt (phpass höchstens 2^16, bcrypt höchstens Kosten 14). Importierte Konten mit Rollen oberhalb von `member` müssen beim ersten Login das Passwort ändern und 2FA einrichten (`nexura.import.force-password-change`, Standard: an).
 
 ---
 

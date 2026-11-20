@@ -31,7 +31,7 @@ public class AuthService {
     public static final String LOGIN_FAILED =
             "Anmeldung fehlgeschlagen. Benutzername oder Passwort sind falsch, oder das Konto ist vorübergehend gesperrt.";
     public static final String CODE_FAILED = "Der Code ist ungültig oder abgelaufen.";
-    static final String SCHEME = "argon2id";
+    static final String SCHEME = PasswordHasher.ARGON2ID;
     private static final int MAX_INPUT = 1024;
 
     /** Fixed format for Fail2ban (SPEC §13.4); the real IP only in the log, the hash in the database. */
@@ -82,7 +82,7 @@ public class AuthService {
         Optional<Candidate> candidate = QuarkusTransaction.requiringNew().call(() -> users
                 .findActiveByLogin(login.strip())
                 .map(u -> new Candidate(u.id, u.passwordHash, u.passwordScheme, u.lockedUntil)));
-        if (candidate.isEmpty() || candidate.get().passwordHash == null || !SCHEME.equals(candidate.get().scheme)) {
+        if (candidate.isEmpty() || candidate.get().passwordHash == null) {
             hasher.verifyDummy(password);
             throttle.record(Action.LOGIN, ipHash);
             return fail(candidate.map(Candidate::id).orElse(null), ipHash, client, "bad_credentials");
@@ -92,19 +92,21 @@ public class AuthService {
             hasher.verifyDummy(password);
             return fail(c.id, ipHash, client, "locked");
         }
-        boolean valid = hasher.verify(password, c.passwordHash);
+        // Hashes imported from WordPress (SPEC §13.5) are checked once and replaced by Argon2id.
+        boolean valid = hasher.verify(password, c.passwordHash, c.scheme);
         if (!valid) {
             throttle.record(Action.LOGIN, ipHash);
             recordFailure(c.id, ipHash);
             return fail(c.id, ipHash, client, "bad_credentials");
         }
-        String rehash = hasher.needsRehash(c.passwordHash) ? hasher.hash(password) : null;
+        String rehash = hasher.needsRehash(c.passwordHash, c.scheme) ? hasher.hash(password) : null;
         return QuarkusTransaction.requiringNew().call(() -> {
             AppUser user = entityManager.find(AppUser.class, c.id, LockModeType.PESSIMISTIC_WRITE);
             user.failedLogins = 0;
             user.lockedUntil = null;
             if (rehash != null && c.passwordHash.equals(user.passwordHash)) {
                 user.passwordHash = rehash;
+                user.passwordScheme = SCHEME;
             }
             SessionService.Issued issued = sessions.create(user, !user.totpEnabled, ipHash, client.userAgent());
             SessionState state = SessionState.of(issued.session(), user);
@@ -351,7 +353,7 @@ public class AuthService {
             return new Candidate(user.id, user.passwordHash, user.passwordScheme, user.lockedUntil);
         });
         boolean locked = c.lockedUntil != null && now().isBefore(c.lockedUntil);
-        boolean valid = !locked && c.passwordHash != null && hasher.verify(password, c.passwordHash);
+        boolean valid = !locked && c.passwordHash != null && hasher.verify(password, c.passwordHash, c.scheme);
         if (valid && session.totpEnabled()) {
             valid = QuarkusTransaction.requiringNew().call(() -> checkSecondFactor(
                     entityManager.find(AppUser.class, session.userId(), LockModeType.PESSIMISTIC_WRITE), code));

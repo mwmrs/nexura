@@ -7,6 +7,7 @@ import io.restassured.http.Cookie;
 import io.restassured.response.ExtractableResponse;
 import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
+import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -47,7 +48,7 @@ public class Browser {
 
     public ExtractableResponse<Response> post(RequestSpecification spec, String path, String... fields) {
         spec = spec.redirects().follow(false).header("X-Forwarded-For", ip).cookies(cookies)
-                .contentType(ContentType.URLENC);
+                .contentType(ContentType.URLENC.withCharset(StandardCharsets.UTF_8));
         boolean ownToken = false;
         for (int i = 0; i < fields.length; i += 2) {
             spec = spec.formParam(fields[i], fields[i + 1]);
