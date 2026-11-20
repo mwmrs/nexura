@@ -28,7 +28,7 @@
     {"type": "image", "attrs": {"mediaId": "0f8fad5b-d9cb-469f-a165-70867728950e", "alt": "Ein Bild", "caption": "Bildunterschrift", "align": "wide"}},
     {"type": "gallery", "attrs": {"mediaIds": ["0f8fad5b-d9cb-469f-a165-70867728950e", "7c9e6679-7425-40de-944b-e07fc1f90ae7"], "columns": 2, "align": "full"}},
     {"type": "embed", "attrs": {"url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "caption": "Ein Video", "align": "wide"}},
-    {"type": "embed", "attrs": {"url": "https://datawrapper.dwcdn.net/AbC12/3/"}},
+    {"type": "embed", "attrs": {"url": "https://datawrapper.dwcdn.net/AbC12/3/", "height": 476, "title": "Säulen: Wahlergebnis"}},
     {"type": "table", "attrs": {"align": "wide"}, "content": [
       {"type": "tableRow", "content": [
         {"type": "tableHeader", "attrs": {"colspan": 1, "rowspan": 1, "colwidth": null}, "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Kopf"}]}]},

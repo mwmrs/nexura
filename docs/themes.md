@@ -76,7 +76,8 @@ Theme-Verzeichnis; für einen Compose-Stack kopiert man es nach `deploy/themes/p
 ### Beispiel: Magazin-Theme
 
 [`examples/themes/magazin`](../examples/themes/magazin) zeigt ein Nachrichtenmagazin, ebenfalls
-ohne Build-Schritt und ohne JavaScript:
+ohne Build-Schritt; JavaScript nur in `assets/js/magazin.js` für Embeds (an Ort und Stelle laden,
+Diagrammhöhe anpassen):
 
 - **Bereiche:** `ticker` (Laufband über dem Kopf), `header` (Titel, Hauptmenü, Suche), `lead`
   (Aufmacher über den Spalten der Startseite, nur bei der Startseite `widgets`), `front-page`,
@@ -319,11 +320,18 @@ Ohne `load` zeigt das Partial einen Hinweis und den Link „Video abspielen“ b
 anzeigen“ (`nx-embed-play`) auf dieselbe Seite mit `?embeds=1#<anchor>`; mit `load` (nach diesem
 Klick) rendert es das iframe (`nx-embed-frame`) direkt. So laden Embeds auch in Themes ohne
 JavaScript erst nach dem Klick. Ein Theme mit Skript kann den Klick abfangen und den Player an Ort
-und Stelle einsetzen (das Standard-Theme tut das mit `data-nx-embed-src`). Die Höhe der iframes
-regelt das Theme-CSS (`nx-embed-chart` für Diagramme).
+und Stelle einsetzen (das Standard-Theme tut das mit `data-nx-embed-src`). Diagramme können
+`block.attrs.height` (Pixel bei Inhaltsbreite) und `block.attrs.title` haben; das Partial gibt die
+Höhe als `height`-Attribut des iframes bzw. als `data-nx-embed-height` aus. Ein Theme darf deshalb
+für iframes mit `height` keine CSS-Höhe setzen (sie überschriebe das Attribut). Datawrapper meldet
+die tatsächliche Höhe per `postMessage` (`datawrapper-height`); ein Theme-Skript prüft den Origin
+`https://datawrapper.dwcdn.net` und setzt die Höhe per CSSOM (`frame.style.height`). Vorlage:
+`assets/js/magazin.js`.
 
 ## Sicherheitsregeln für Themes
 
+- JavaScript nur als progressive Verbesserung: Die Seite muss ohne Skript vollständig funktionieren,
+  Skripte liegen als Dateien unter `assets/` und laden nichts von Dritten.
 - Keine Inline-Skripte, keine `<style>`-Elemente, keine `style`-Attribute: Die Content Security
   Policy blockiert sie. CSS und JavaScript gehören als Dateien nach `assets/`.
 - Keine Ressourcen von Drittanbietern (Schriften, Skripte, Bilder); alles liegt im Theme.

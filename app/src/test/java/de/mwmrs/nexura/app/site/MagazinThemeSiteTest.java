@@ -38,13 +38,13 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The example theme magazin from {@code examples/themes}: a news-magazine look with ticker, lead
- * stories and sidebar, no Tailwind and no JavaScript.
+ * stories and sidebar, no Tailwind, JavaScript only for embeds.
  */
 @QuarkusTest
 @WithTestResource(PostgresTestResource.class)
 class MagazinThemeSiteTest {
 
-    private static final String ASSETS = "/theme-assets/magazin/1.1.0/";
+    private static final String ASSETS = "/theme-assets/magazin/1.2.0/";
     private static final Pattern TITLE_LINK = Pattern.compile("class=\"card-title\"><a href=\"([^\"]+)\"");
 
     @Inject
@@ -80,9 +80,12 @@ class MagazinThemeSiteTest {
                 .body(containsString("<div class=\"ticker-bar\">"))
                 .body(containsString("<aside class=\"sidebar\""))
                 .body(containsString("<footer class=\"site-footer\">"))
-                .body(not(containsString("<script")))
                 .body(not(containsString("style=")))
                 .extract().asString();
+        // JavaScript only as progressive enhancement: one file of the theme, no inline code.
+        assertEquals(List.of("<script src=\"" + ASSETS + "js/magazin.js\" defer></script>"),
+                java.util.regex.Pattern.compile("<script[^>]*>[^<]*</script>").matcher(html).results()
+                        .map(java.util.regex.MatchResult::group).toList());
 
         // The lead: the newest post as the lead story, the next four as tiles (offset 1). Other test
         // classes add posts, so the test compares links instead of expecting particular seed posts.

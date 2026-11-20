@@ -151,6 +151,24 @@ public final class WpSource implements AutoCloseable {
         return contents;
     }
 
+    /**
+     * The cached oEmbed answers (iframe HTML) of every post, from {@code _oembed_<hash>} meta;
+     * WordPress stores {@code {{unknown}}} for URLs without an answer.
+     */
+    public Map<Long, List<String>> oembeds() throws SQLException {
+        Map<Long, List<String>> oembeds = new HashMap<>();
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT post_id, meta_value FROM " + table("postmeta")
+                        + " WHERE meta_key LIKE '\\_oembed\\_%' AND meta_key NOT LIKE '\\_oembed\\_time\\_%'"
+                        + " AND meta_value <> '{{unknown}}' ORDER BY meta_id");
+                ResultSet rs = statement.executeQuery()) {
+            while (rs.next()) {
+                oembeds.computeIfAbsent(rs.getLong(1), id -> new ArrayList<>()).add(rs.getString(2));
+            }
+        }
+        return oembeds;
+    }
+
     /** {@code term_taxonomy_id}s of every object (post, page) in {@code wp_term_relationships}. */
     public Map<Long, List<Long>> termRelationships() throws SQLException {
         Map<Long, List<Long>> relationships = new HashMap<>();

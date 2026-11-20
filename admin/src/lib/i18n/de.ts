@@ -238,6 +238,7 @@ export const de = {
   'block.imageRemove': 'Bild {n} entfernen',
   'block.imageMissing': 'Bild nicht verfügbar (gelöscht oder nicht in Ihrer Mediathek)',
   'block.videoUrl': 'Adresse (YouTube, Vimeo oder Datawrapper)',
+  'block.embedHeight': 'Höhe in Pixeln (Diagramme)',
   'block.variant': 'Variante',
   'block.buttonText': 'Beschriftung',
   'block.buttonUrl': 'Ziel',

@@ -137,6 +137,11 @@ public class BlockRenderer {
                 values.put("embed", embed.get());
                 values.put("load", EmbedConsent.given());
                 text(attrs, "caption", values);
+                text(attrs, "title", values);
+                if (attrs.path("height").isInt() && attrs.path("height").asInt() >= 50
+                        && attrs.path("height").asInt() <= 3000) {
+                    values.put("height", attrs.path("height").asInt());
+                }
                 content = "";
             }
             case "callout" -> {

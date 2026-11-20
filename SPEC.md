@@ -298,7 +298,7 @@ Die Stufen `write` und `delete` wirken nur für Benutzer mit mindestens der Roll
 
 Der Inhalt eines Beitrags ist ein ProseMirror-JSON-Dokument. Unterstützte Knoten:
 
-**Blöcke:** `paragraph`, `heading` (Ebene 2–6), `bulletList`, `orderedList`, `listItem`, `blockquote`, `codeBlock` (mit Sprache), `horizontalRule`, `image` (`mediaId`, `alt`, `caption`, `align`), `gallery` (Liste von `mediaId`, Spaltenzahl, `align`), `embed` (YouTube, Vimeo; Allowlist; *ergänzt in M7.3:* Diagramme von Datawrapper, `datawrapper.dwcdn.net`), `table` (`align`), `columns` / `column` (2–3 Spalten, `align`), `callout` (Variante: info, warning, success), `button` (Text, URL, Variante), `html` (nur Rolle `admin`, wird sanitisiert).
+**Blöcke:** `paragraph`, `heading` (Ebene 2–6), `bulletList`, `orderedList`, `listItem`, `blockquote`, `codeBlock` (mit Sprache), `horizontalRule`, `image` (`mediaId`, `alt`, `caption`, `align`), `gallery` (Liste von `mediaId`, Spaltenzahl, `align`), `embed` (YouTube, Vimeo; Allowlist; *ergänzt in M7.3:* Diagramme von Datawrapper, `datawrapper.dwcdn.net`; optional `height` in Pixeln bei Inhaltsbreite und `title` für Screenreader), `table` (`align`), `columns` / `column` (2–3 Spalten, `align`), `callout` (Variante: info, warning, success), `button` (Text, URL, Variante), `html` (nur Rolle `admin`, wird sanitisiert).
 
 **Ausrichtung (`align`):** `content` (Textbreite, Standard), `wide` (breiter als der Text), `full` (volle Bildschirmbreite). So nutzen Bilder, Galerien, Spalten und Tabellen große Bildschirme, während der Fließtext lesbar bleibt.
 
@@ -412,7 +412,7 @@ Die Kommentarfunktion ist ein mitgeliefertes, standardmäßig aktives Plugin `co
 - **Große Bildschirme nutzen:** Fließtext bleibt in lesbarer Breite (ca. 65–75 Zeichen); der Platz wird über Layout genutzt (Seitenleisten, mehrspaltige Archive, Blöcke mit `align: wide` und `full`).
 - Fließende Typografie (`clamp()`), helles und dunkles Farbschema über `prefers-color-scheme`, Berücksichtigung von `prefers-reduced-motion`.
 - Barrierefreiheit nach WCAG 2.2 AA (Kontraste, Fokus sichtbar, Skip-Link, semantisches HTML, Tastaturbedienung).
-- Kein JavaScript für die Grundfunktion der öffentlichen Seite; JavaScript nur zur Verbesserung (z. B. Embed-Klick, Menü-Toggle) und ausschließlich als externe Datei.
+- Kein JavaScript für die Grundfunktion der öffentlichen Seite; JavaScript nur zur Verbesserung (z. B. Embed-Klick, Menü-Toggle) und ausschließlich als externe Datei. *Präzisiert nach M7.3:* Das gilt für alle Themes (progressive Verbesserung): Skripte nur als Dateien unter `assets/`, keine Inline-Skripte, keine Skripte von Dritten. Embeds laden ohne Skript über `?embeds=1` (7.2); mit Skript an Ort und Stelle, und Datawrapper-Diagramme passen ihre Höhe an (Nachricht `datawrapper-height`, nur vom Origin `https://datawrapper.dwcdn.net` angenommen, Höhe per CSSOM). Das Beispiel-Theme `magazin` hat dafür ein kleines Skript, `plain` bleibt ohne JavaScript.
 
 ### 10.2 Standard-Theme und Tailwind
 
@@ -739,7 +739,7 @@ Ziel-Datenbank und S3-Zugang kommen aus derselben Konfiguration wie die App. Pas
 
 *Entschieden in M7.3 (statt der beiden letzten Punkte):* Gutenberg-Blöcke und klassisches HTML werden in ein Dokument (7.1) umgewandelt:
 - paragraph, heading (h1 → Ebene 2), list, quote/pullquote, separator, image (über die ID oder die Adresse, auch Größenvarianten), gallery, embed, columns/column (2–3 Spalten; sonst untereinander), buttons/button (`is-style-outline` → `secondary`), code/preformatted, table und html werden ihre Gegenstücke; group, cover, details und media-text werden ausgepackt.
-- Embeds: YouTube, Vimeo und Datawrapper bleiben Embeds, alle anderen (auch eingebettete eigene Beiträge) werden ein Absatz mit Link; fremde Anbieter nennt der Bericht. iframes dieser Anbieter in html-Blöcken werden ebenfalls Embeds.
+- Embeds: YouTube, Vimeo und Datawrapper bleiben Embeds (Diagramme mit Höhe und Titel aus der von WordPress gespeicherten oEmbed-Antwort, `_oembed_*`, oder aus dem iframe selbst), alle anderen (auch eingebettete eigene Beiträge) werden ein Absatz mit Link; fremde Anbieter nennt der Bericht. iframes dieser Anbieter in html-Blöcken werden ebenfalls Embeds.
 - Dynamische Blöcke (Abfragen, neueste Beiträge, Beitragstitel u. Ä., Social Links, Kommentarformular, Navigation …) entfallen und erscheinen im Bericht; Spacer entfallen still.
 - Elemente ohne Gegenstück werden ein `html`-Block, der beim Speichern sanitisiert wird; darin werden Links und Bilder wie im übrigen Inhalt umgeschrieben. Weil nur Admins Inhalte mit `html`-Block speichern dürfen, listet der Bericht diese Inhalte.
 - Audio und Video (Blöcke, Shortcodes, Links) werden ein Hinweis „Audio „<datei>“ wurde nicht übernommen.“; ein Link auf eine nicht importierte Datei wird Text mit dem Hinweis „(Datei „<datei>“ nicht übernommen)“. Bilder von fremden Servern entfallen und stehen im Bericht.

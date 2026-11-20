@@ -90,6 +90,9 @@ public final class DocumentSchema {
             Map.entry("embed", node(Children.NONE,
                     "url", required("a YouTube or Vimeo URL", n -> n.isTextual() && Embeds.parse(n.asText()).isPresent()),
                     "caption", optional("text", n -> isText(n, 1000)),
+                    // Height in pixels at content width (charts); the theme may adjust it.
+                    "height", optional("an integer from 50 to 3000", n -> n.isInt() && n.asInt() >= 50 && n.asInt() <= 3000),
+                    "title", optional("text", n -> isText(n, 200)),
                     "align", ALIGN)),
             Map.entry("table", node(Children.TABLE_ROWS, "align", ALIGN)),
             Map.entry("tableRow", node(Children.TABLE_CELLS)),

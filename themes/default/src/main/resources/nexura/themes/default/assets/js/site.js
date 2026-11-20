@@ -16,14 +16,14 @@
   }
 
   // Video and chart embeds: load the player only after a click (SPEC §7.2). Only the hosts allowed
-  // by the Content-Security-Policy are accepted.
+  // by the Content-Security-Policy are accepted. Without this script, the link loads the page again
+  // with ?embeds=1 and the server renders the players.
   const allowed = ['https://www.youtube-nocookie.com/embed/', 'https://player.vimeo.com/video/',
     'https://datawrapper.dwcdn.net/'];
   for (const embed of document.querySelectorAll('.nx-embed[data-nx-embed-src]')) {
     const src = embed.dataset.nxEmbedSrc;
     const button = embed.querySelector('.nx-embed-play');
     if (!button || !allowed.some((prefix) => src.startsWith(prefix))) continue;
-    // Without this script, the link loads the page again with ?embeds=1 (players rendered by the server).
     button.addEventListener('click', (event) => {
       event.preventDefault();
       const frame = document.createElement('iframe');
@@ -33,7 +33,25 @@
       frame.allowFullscreen = true;
       frame.referrerPolicy = 'strict-origin-when-cross-origin';
       frame.className = 'nx-embed-frame';
+      if (/^[0-9]{2,4}$/.test(embed.dataset.nxEmbedHeight || '')) {
+        frame.height = embed.dataset.nxEmbedHeight;
+      }
       embed.replaceChildren(frame);
     }, { once: true });
   }
+
+  // Datawrapper charts report their real height; only messages from Datawrapper and only for one of
+  // our frames are accepted. The height is set through CSSOM, which the CSP allows.
+  window.addEventListener('message', (event) => {
+    if (event.origin !== 'https://datawrapper.dwcdn.net' || !event.data || typeof event.data !== 'object') return;
+    const heights = event.data['datawrapper-height'];
+    if (!heights || typeof heights !== 'object') return;
+    const height = Object.values(heights).find((value) => Number.isFinite(value));
+    if (height === undefined || height < 50 || height > 5000) return;
+    for (const frame of document.querySelectorAll('iframe.nx-embed-frame')) {
+      if (frame.contentWindow === event.source) {
+        frame.style.height = `${Math.round(height)}px`;
+      }
+    }
+  });
 })();
