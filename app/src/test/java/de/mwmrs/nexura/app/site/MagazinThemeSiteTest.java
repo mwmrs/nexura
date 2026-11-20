@@ -44,7 +44,7 @@ import org.junit.jupiter.api.Test;
 @WithTestResource(PostgresTestResource.class)
 class MagazinThemeSiteTest {
 
-    private static final String ASSETS = "/theme-assets/magazin/1.0.0/";
+    private static final String ASSETS = "/theme-assets/magazin/1.1.0/";
     private static final Pattern TITLE_LINK = Pattern.compile("class=\"card-title\"><a href=\"([^\"]+)\"");
 
     @Inject
