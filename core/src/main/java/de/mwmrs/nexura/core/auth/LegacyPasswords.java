@@ -32,7 +32,7 @@ final class LegacyPasswords {
 
     /** Same limit as WordPress. */
     private static final int MAX_PASSWORD_BYTES = 4096;
-    /** WordPress writes 8 (256 rounds); phpass allows up to 30. */
+    /** WordPress writes {@code B} = 2^13 rounds; phpass allows up to 2^30. */
     private static final int MAX_PHPASS_LOG2 = 16;
     /** WordPress uses PHP's default 10 (12 since PHP 8.4). */
     private static final int MAX_BCRYPT_COST = 14;

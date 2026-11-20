@@ -7,7 +7,8 @@ import java.util.function.UnaryOperator;
 /** Rewrites the link targets of a block document: {@code href} of link marks and {@code url} of buttons. */
 public final class DocumentLinks {
 
-    private static final int MAX_DEPTH = 64;
+    /** Deeper than {@link DocumentSchema#MAX_DEPTH}, so every document the schema accepts is fully covered. */
+    private static final int MAX_DEPTH = DocumentSchema.MAX_DEPTH + 1;
 
     private DocumentLinks() {
     }

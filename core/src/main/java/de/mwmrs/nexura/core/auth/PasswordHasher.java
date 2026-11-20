@@ -81,7 +81,14 @@ public class PasswordHasher {
             verifyDummy(password);
             return false;
         }
-        return limited(() -> LegacyPasswords.verify(scheme, password, hash));
+        boolean valid = limited(() -> LegacyPasswords.verify(scheme, password, hash));
+        if (!valid) {
+            // phpass and MD5 are far faster than Argon2id: without this, the response time of a
+            // failed login would reveal imported accounts (SPEC §13.4). Success is slow anyway,
+            // because the caller then computes the new Argon2id hash.
+            verifyDummy(password);
+        }
+        return valid;
     }
 
     /** True if a hash of this scheme should be replaced by a new Argon2id hash after a successful check. */

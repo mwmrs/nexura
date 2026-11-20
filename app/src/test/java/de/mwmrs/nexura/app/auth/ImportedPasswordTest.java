@@ -81,7 +81,7 @@ class ImportedPasswordTest {
     }
 
     @Test
-    void unknownSchemeNeverMatches() {
+    void hashOnlyMatchesUnderItsOwnScheme() {
         accounts.createImported("imported-md5", Role.MEMBER, "bbde52ddfc21d0fc2d808b6fa226d86c", "wp_md5");
         assertEquals(303, new Browser().login("imported-md5", "altes Passwort", null).statusCode());
         // The phpass hash stored as MD5 by mistake does not match anything.
