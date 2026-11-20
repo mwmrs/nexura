@@ -21,7 +21,7 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 | V3 Web Frontend Security | L2 | 🟡 | M0, M1 (öffentliche Seite), M5, M6 (Kommentar-Plugin ✅) |
 | V4 API and Web Service | L2 | 🟡 | M0, M3 |
 | V5 File Handling | L2 | ✅ | M4 (Upload-Prüfung und Neukodierung, Auslieferung, Mediathek) |
-| V6 Authentication | L3 | 🟡 | M2 ✅ (Passwort, TOTP, Recovery-Codes, Reset, Einladung), M7 (importierte Hashes), später Passkeys |
+| V6 Authentication | L3 | 🟡 | M2 ✅ (Passwort, TOTP, Recovery-Codes, Reset, Einladung), M7.1 ✅ (importierte Hashes), später Passkeys |
 | V7 Session Management | L3 | ✅ | M2 |
 | V8 Authorization | L3 | 🟡 | M0 (Deny by default), M1 (Lesen ✅), M2 (angemeldete Benutzer ✅), M3 (Schreiben, Löschen ✅; Benutzer, Gruppen, Taxonomien ✅), M5 (Menüs, Weiterleitungen ✅, Suche ✅), M6 (Plugin-Verwaltung und -Endpunkte ✅, Theme-Verwaltung ✅, Kommentare ✅, Moderation ✅, Plugin-Admin-Seiten ✅) |
 | V9 Self-contained Tokens | – | ➖ | keine JWTs; Tokens sind zufällig und serverseitig gehasht |
@@ -391,6 +391,14 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 | Auditlog für Plugins: Typ `plugin` mit Plugin-ID, Ereignis (`[a-z][a-z0-9_]{0,39}`), Benutzer und IP-Hash; das Kommentar-Plugin schreibt ausgefüllte Honeypots und die erste Überschreitung eines Rate-Limits je Zeitfenster (ohne Text). Kommentare speichern die IP nur als Hash (M6.3) | [PluginRequestServices](../app/src/main/java/de/mwmrs/nexura/app/plugin/PluginRequestServices.java), `SecurityEvents.recordPlugin` | `CommentsTest.honeypotTooFastAndInvalidTextsAreRejected`, `commentsAreLimitedPerUserAndPerAddress` |
 | Auditlog der Moderation: Spam-Markierungen (`comment_spam`) und endgültige Löschungen (`comment_deleted` mit Status und Zahl der Antworten), ohne Kommentartext; `moderated_by`/`moderated_at` am Kommentar (M6.4) | `CommentModeration`, `SecurityLog` | `CommentModerationTest.onlyAdminsAndEditorsDeleteAndOnlySpamOrTrash` |
 | Benachrichtigungen von Plugins (`StaffNotifier`): Empfänger wählt die Anwendung (aktive Admins, Editoren mit Sicht auf den Inhalt, Autor mit Rolle `author`, nie der Auslöser), das Plugin sieht keine Adressen; Klartext ohne Kommentartext, Links nur aus `nexura.site.base-url`, Kopfzeilen ohne Zeilenumbrüche; abschaltbar, Standard aus (M6.4) | [PluginNotifier](../core/src/main/java/de/mwmrs/nexura/core/admin/PluginNotifier.java), [CommentNotifications](../plugins/comments/src/main/java/de/mwmrs/nexura/plugins/comments/CommentNotifications.java) | `CommentModerationTest.moderatorsGetAMailForPendingCommentsIfEnabled` |
+
+## Umgesetzte Maßnahmen (M7)
+
+### V6 Authentication
+
+| Maßnahme | Umsetzung | Test |
+|---|---|---|
+| Aus WordPress importierte Passwort-Hashes (`wp_phpass`: `$P$`/`$H$`, `wp_bcrypt`: `$wp$2y$` mit HMAC-SHA384-Vorhash und reines bcrypt, `wp_md5`) werden beim Login einmal geprüft und sofort durch Argon2id ersetzt. Das Verfahren kommt aus `password_scheme`, nicht aus dem Hash; Rundenzahlen sind begrenzt (phpass höchstens 2^16, bcrypt höchstens Kosten 14), Passwörter über 4096 Bytes passen nie, Vergleiche laufen in konstanter Zeit, eine fehlgeschlagene Prüfung kostet mindestens so viel wie eine Argon2id-Prüfung (sonst verriete die Antwortzeit importierte Konten), die Prüfungen zählen zur Begrenzung gleichzeitiger Hash-Berechnungen. Importierte Konten oberhalb von `member` müssen das Passwort ändern und 2FA einrichten (M7.1) | [LegacyPasswords](../core/src/main/java/de/mwmrs/nexura/core/auth/LegacyPasswords.java), [PasswordHasher](../core/src/main/java/de/mwmrs/nexura/core/auth/PasswordHasher.java), [AuthService](../core/src/main/java/de/mwmrs/nexura/core/auth/AuthService.java) | `LegacyPasswordsTest` (Testvektoren aus dem WordPress-Code, `core/src/test/php/`), `ImportedPasswordTest` |
 
 ## DAST (OWASP ZAP Baseline)
 

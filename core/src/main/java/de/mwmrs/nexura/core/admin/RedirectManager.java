@@ -5,6 +5,7 @@ import de.mwmrs.nexura.core.access.Viewer;
 import de.mwmrs.nexura.core.content.AccessControl.Condition;
 import de.mwmrs.nexura.core.editing.StaleVersionException;
 import de.mwmrs.nexura.core.editing.Violation;
+import de.mwmrs.nexura.core.link.SiteUrls;
 import de.mwmrs.nexura.core.redirect.Redirect;
 import de.mwmrs.nexura.core.redirect.RedirectPaths;
 import de.mwmrs.nexura.core.site.ReservedPaths;
@@ -38,9 +39,11 @@ public class RedirectManager {
     private static final int MAX_HOPS = 32;
 
     private final EntityManager entityManager;
+    private final SiteUrls urls;
 
-    RedirectManager(EntityManager entityManager) {
+    RedirectManager(EntityManager entityManager, SiteUrls urls) {
         this.entityManager = entityManager;
+        this.urls = urls;
     }
 
     /** Redirects ordered by source path, optionally matching a search in source or target. */
@@ -125,7 +128,9 @@ public class RedirectManager {
         if (status == null || !STATUS_CODES.contains(status)) {
             violations.add(new Violation("statusCode", "must be 301, 302 or 410"));
         }
-        String target = input.targetPath() == null || input.targetPath().isBlank() ? null : input.targetPath().strip();
+        // Absolute addresses of the own site become paths (SPEC §7.2), before validation and loop check.
+        String target = input.targetPath() == null || input.targetPath().isBlank() ? null
+                : urls.relativize(input.targetPath().strip());
         if (status != null && status == 410) {
             if (target != null) {
                 violations.add(new Violation("targetPath", "must be empty for 410"));

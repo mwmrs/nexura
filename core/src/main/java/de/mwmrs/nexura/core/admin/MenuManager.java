@@ -11,6 +11,7 @@ import de.mwmrs.nexura.core.editing.InvalidInputException;
 import de.mwmrs.nexura.core.editing.StaleVersionException;
 import de.mwmrs.nexura.core.editing.Violation;
 import de.mwmrs.nexura.core.html.UrlPolicy;
+import de.mwmrs.nexura.core.link.SiteUrls;
 import de.mwmrs.nexura.core.menu.Menu;
 import de.mwmrs.nexura.core.menu.MenuItem;
 import de.mwmrs.nexura.core.menu.MenuItem.TargetType;
@@ -55,10 +56,12 @@ public class MenuManager {
     private final ContentEditor contentEditor;
     private final ThemeRegistry themes;
     private final Event<SiteChanged> siteChanged;
+    private final SiteUrls urls;
 
     MenuManager(EntityManager entityManager, ContentEditor contentEditor, ThemeRegistry themes,
-            Event<SiteChanged> siteChanged) {
+            Event<SiteChanged> siteChanged, SiteUrls urls) {
         this.siteChanged = siteChanged;
+        this.urls = urls;
         this.entityManager = entityManager;
         this.contentEditor = contentEditor;
         this.themes = themes;
@@ -205,7 +208,7 @@ public class MenuManager {
     }
 
     /** Validates one level; stops as soon as the item count or depth limit is exceeded. */
-    private static List<Node> nodes(List<MenuItemInput> inputs, String prefix, int depth, int[] count,
+    private List<Node> nodes(List<MenuItemInput> inputs, String prefix, int depth, int[] count,
             Set<Long> existing, List<Reference> references, Map<Long, List<String>> termFields,
             List<Violation> violations) {
         if (inputs == null || inputs.isEmpty()) {
@@ -236,7 +239,8 @@ public class MenuManager {
             if (input.targetType() == null) {
                 violations.add(new Violation(field + ".targetType", "is required"));
             } else if (input.targetType() == TargetType.URL) {
-                url = input.url() == null ? null : input.url().strip();
+                // Absolute addresses of the own site are stored as paths (SPEC §7.2).
+                url = input.url() == null ? null : urls.relativize(input.url().strip());
                 if (url == null || url.isEmpty()) {
                     violations.add(new Violation(field + ".url", "must not be empty"));
                 } else if (url.length() > MAX_URL || UrlPolicy.check(url).isEmpty()) {

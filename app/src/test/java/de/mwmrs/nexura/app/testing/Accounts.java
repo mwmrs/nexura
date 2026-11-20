@@ -55,6 +55,25 @@ public class Accounts {
         return user.id;
     }
 
+    /**
+     * A user as the WordPress importer creates it (SPEC §13.5): the imported hash and scheme, and
+     * for roles above member the obligation to choose a new password.
+     */
+    @Transactional
+    public long createImported(String username, Role role, String hash, String scheme) {
+        AppUser user = new AppUser();
+        user.username = username;
+        user.email = username + "@example.test";
+        user.displayName = username;
+        user.slug = username;
+        user.role = role;
+        user.passwordHash = hash;
+        user.passwordScheme = scheme;
+        user.mustChangePassword = role.isStaff();
+        entityManager.persist(user);
+        return user.id;
+    }
+
     /** A browser with a complete session of the user, created with 2FA by {@link #create}. */
     public Browser signedIn(String username, long id) {
         Browser browser = new Browser();

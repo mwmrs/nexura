@@ -91,7 +91,8 @@ class MenuApiTest {
                 item("Seite", "content", page, null, List.of(
                         item("Kategorie", "term", term, null, List.of(
                                 item("Extern", "url", null, "https://example.org", List.of()))))),
-                item("Mail", "url", null, "mailto:info@example.org", List.of()));
+                item("Mail", "url", null, "mailto:info@example.org", List.of()),
+                item("Eigen", "url", null, "https://nexura.test/kontakt#anfahrt", List.of()));
         Map<String, Object> input = menu(P + "Baum", null);
         input.put("items", items);
         ExtractableResponse<Response> created = as("editor").api("POST", MENUS, input, null);
@@ -99,7 +100,9 @@ class MenuApiTest {
         long id = created.jsonPath().getLong("id");
 
         ExtractableResponse<Response> loaded = as("editor").get(MENUS + "/" + id);
-        assertEquals(List.of("Start", "Seite", "Mail"), loaded.jsonPath().getList("items.label"));
+        assertEquals(List.of("Start", "Seite", "Mail", "Eigen"), loaded.jsonPath().getList("items.label"));
+        // SPEC §7.2: an absolute address of the own site is stored as a path.
+        assertEquals("/kontakt#anfahrt", loaded.jsonPath().getString("items[3].url"));
         assertEquals("content", loaded.jsonPath().getString("items[1].targetType"));
         assertEquals(P + "seite", loaded.jsonPath().getString("items[1].target.title"));
         assertEquals("page", loaded.jsonPath().getString("items[1].target.kind"));

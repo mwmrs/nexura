@@ -170,6 +170,18 @@ class RedirectApiTest {
         create("/" + P + "c", "/ueber-uns", 301);
     }
 
+    /** SPEC §7.2: own absolute targets become paths, also for the loop check. */
+    @Test
+    void ownAbsoluteTargetsBecomePaths() {
+        long id = create("/" + P + "alt-absolut", "https://nexura.test/" + P + "neu?x=1", 301);
+        assertEquals("/" + P + "neu?x=1", as("editor").get(REDIRECTS + "/" + id).jsonPath().getString("targetPath"));
+        assertEquals(422, as("editor").api("POST", REDIRECTS,
+                redirect("/" + P + "neu", "https://nexura.test/" + P + "alt-absolut", 301), null).statusCode());
+        long external = create("/" + P + "nach-aussen", "https://example.org/" + P + "neu", 302);
+        assertEquals("https://example.org/" + P + "neu",
+                as("editor").get(REDIRECTS + "/" + external).jsonPath().getString("targetPath"));
+    }
+
     @Test
     void listIsOrderedAndSearchable() {
         create("/" + P + "liste-b", "/", 301);

@@ -24,6 +24,8 @@ import org.bouncycastle.crypto.params.Argon2Parameters;
 @Singleton
 public class PasswordHasher {
 
+    /** Value of {@code app_user.password_scheme} for hashes made here. */
+    public static final String ARGON2ID = "argon2id";
     private static final int SALT_BYTES = 16;
     private static final int HASH_BYTES = 32;
     private static final Pattern PHC = Pattern.compile(
@@ -64,6 +66,34 @@ public class PasswordHasher {
         Parsed p = parsed.get();
         byte[] actual = limited(() -> derive(bytes(password), p.salt, p.params, p.hash.length));
         return MessageDigest.isEqual(actual, p.hash);
+    }
+
+    /**
+     * Verifies a hash of the given scheme: {@code argon2id} or one imported from WordPress
+     * ({@link LegacyPasswords}, SPEC §13.5). Unknown schemes never match and cost as much as a
+     * normal check.
+     */
+    public boolean verify(String password, String hash, String scheme) {
+        if (ARGON2ID.equals(scheme)) {
+            return verify(password, hash);
+        }
+        if (!LegacyPasswords.isLegacy(scheme)) {
+            verifyDummy(password);
+            return false;
+        }
+        boolean valid = limited(() -> LegacyPasswords.verify(scheme, password, hash));
+        if (!valid) {
+            // phpass and MD5 are far faster than Argon2id: without this, the response time of a
+            // failed login would reveal imported accounts (SPEC §13.4). Success is slow anyway,
+            // because the caller then computes the new Argon2id hash.
+            verifyDummy(password);
+        }
+        return valid;
+    }
+
+    /** True if a hash of this scheme should be replaced by a new Argon2id hash after a successful check. */
+    public boolean needsRehash(String hash, String scheme) {
+        return !ARGON2ID.equals(scheme) || needsRehash(hash);
     }
 
     /**
@@ -138,7 +168,7 @@ public class PasswordHasher {
         }
     }
 
-    private byte[] limited(Supplier<byte[]> work) {
+    private <T> T limited(Supplier<T> work) {
         try {
             if (!permits.tryAcquire(30, TimeUnit.SECONDS)) {
                 throw new IllegalStateException("password hashing is overloaded");
