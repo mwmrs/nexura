@@ -232,6 +232,7 @@ Beispiele: `site.title`, `site.tagline`, `site.timezone`, `site.locale`, `readin
 **`security_event`**: `id`, `occurred_at`, `type`, `user_id`, `ip_hash`, `details` (`jsonb`). Nur INSERT/SELECT für die Anwendungsrolle.
 
 **`import_mapping`**: `source_system`, `source_type`, `source_id`, `target_id`, `imported_at`. PK über die ersten drei Spalten.
+*Präzisiert in M7.2:* zusätzlich `linked`: Der Datensatz bestand in Nexura schon vor dem Import (gleicher Benutzername bzw. gleiche E-Mail-Adresse, bei Begriffen gleicher Slug); der Importer verweist auf ihn, ändert ihn aber nie. `target_id` hat keinen Fremdschlüssel; ein Mapping, dessen Ziel in Nexura gelöscht wurde, gilt als fehlend, der Datensatz wird neu angelegt.
 
 ### 5.4 Regeln
 
@@ -646,7 +647,7 @@ Importierte WordPress-Hashes werden beim Login verifiziert und bei Erfolg sofort
 - WordPress ab 6.8 (`$wp…`-Präfix, bcrypt über einen HMAC-SHA384-Vorhash),
 - alte unsalted MD5-Hashes.
 
-Die genauen Algorithmen gegen den WordPress-Quellcode (`wp-includes/pluggable.php`, `wp_check_password`) prüfen und mit Testvektoren absichern. *Umgesetzt in M7.1:* geprüft gegen WordPress 7.1 mit Testvektoren aus dessen eigenem Code. Das Verfahren steht in `password_scheme`. Zusätzlich wird reines bcrypt (`$2y$…` ohne `$wp`, von Plugins) unter `wp_bcrypt` geprüft, wie es `wp_check_password` tut. Wie WordPress prüft Nexura das Passwort genau so, wie es eingegeben wurde (ohne Kürzen von Leerzeichen); die Rundenzahl ist begrenzt (phpass höchstens 2^16, bcrypt höchstens Kosten 14). Importierte Konten mit Rollen oberhalb von `member` müssen beim ersten Login das Passwort ändern und 2FA einrichten (`nexura.import.force-password-change`, Standard: an).
+Die genauen Algorithmen gegen den WordPress-Quellcode (`wp-includes/pluggable.php`, `wp_check_password`) prüfen und mit Testvektoren absichern. *Umgesetzt in M7.1:* geprüft gegen WordPress 7.1 mit Testvektoren aus dessen eigenem Code. Das Verfahren steht in `password_scheme`. Zusätzlich wird reines bcrypt (`$2y$…` ohne `$wp`, von Plugins) unter `wp_bcrypt` geprüft, wie es `wp_check_password` tut. Wie WordPress prüft Nexura das Passwort genau so, wie es eingegeben wurde (ohne Kürzen von Leerzeichen); die Rundenzahl ist begrenzt (phpass höchstens 2^16, bcrypt höchstens Kosten 14). Importierte Konten mit Rollen oberhalb von `member` müssen beim ersten Login das Passwort ändern und 2FA einrichten (`nexura.import.force-password-change`, Standard: an). *Umgesetzt in M7.2:* Der Importer setzt `must_change_password` beim Anlegen und wenn ein noch unberührtes Konto in WordPress eine Redaktionsrolle bekommen hat; in Produktion verweigert `ProductionConfigGuard` den Wert `false`.
 
 ---
 
@@ -701,12 +702,16 @@ java -jar nexura-importer.jar \
   [--dry-run] [--media-originals] [--only=users,terms,media,content,comments,menus,settings]
 ```
 
+*Präzisiert in M7.2:* Das Passwort der WordPress-Datenbank kommt aus `--wp-password-file` oder der Umgebungsvariable `NEXURA_WP_PASSWORD`; `--wp-password` wird abgelehnt. Nur `jdbc:mariadb://`-Adressen ohne Passwort und ohne `allowLocalInfile`; die Verbindung ist schreibgeschützt (`assureReadOnly`), `LOAD DATA LOCAL` ist aus. Das Tabellenpräfix (Standard `wp_`) darf nur Buchstaben, Ziffern und `_` enthalten (höchstens 32 Zeichen), weil es als einziger Wert in SQL-Text eingesetzt wird. `--wp-uploads-dir` und `--wp-site-url` braucht erst der Schritt `media` bzw. `content` (M7.3). `--report-dir` legt fest, wohin der Bericht geschrieben wird (Standard: aktuelles Verzeichnis). Exit-Codes: 0 ohne Fehler, 1 bei einem fehlgeschlagenen Schritt, 2 bei falschem Aufruf.
+
 Ziel-Datenbank und S3-Zugang kommen aus derselben Konfiguration wie die App. Passwörter werden nicht als Kommandozeilenargument übergeben, sondern aus Dateien bzw. Umgebungsvariablen gelesen. Der Importer verbindet sich zur WordPress-Datenbank nur lesend (Empfehlung: eigener Nur-Lese-Benutzer).
 
 ### 16.2 Ablauf (in dieser Reihenfolge)
 
 1. **Benutzer:** `wp_users` + Rolle aus `wp_usermeta` (`{prefix}capabilities`, PHP-serialisiert). administrator → admin, editor → editor, author → author, contributor → contributor, subscriber → member. Importierte Konten mit Rolle oberhalb von `member` erhalten `must_change_password` (siehe 13.5).
+   *Präzisiert in M7.2:* Bei mehreren bekannten Rollen gilt die höchste; ohne bekannte Rolle (keine, nicht lesbar oder nur Plugin-Rollen) wird das Konto als inaktives `member` angelegt und im Bericht genannt. Ein Nexura-Konto mit gleichem Benutzernamen oder gleicher E-Mail-Adresse (ohne Beachtung der Groß-/Kleinschreibung) wird verknüpft und nicht verändert; gehören beide zu verschiedenen Konten, wird der Benutzer übersprungen. Ein zweiter Lauf aktualisiert Anzeigename, E-Mail-Adresse, Rolle und Hash nur, solange das Konto unberührt ist (vom Importer angelegt, nie angemeldet, Passwort noch aus WordPress, in Nexura nicht geändert laut Auditlog); sonst nennt der Bericht die Abweichungen. Hashes ohne bekanntes Format werden nicht übernommen, das Konto meldet sich dann über „Passwort vergessen“ an. `user_nicename` (percent-dekodiert) wird zum Slug, `user_registered` zu `created_at`. Jedes angelegte Konto erzeugt das Ereignis `user_imported` im Auditlog.
 2. **Taxonomien:** `wp_terms`, `wp_term_taxonomy` (nur `category`, `post_tag`), Hierarchie der Kategorien.
+   *Präzisiert in M7.2:* Quelle ist `term_taxonomy_id`. Slugs werden percent-dekodiert und, falls danach nicht gültig, wie Titel transliteriert (`gr%c3%b6%c3%9fere` → `groessere`); jeder geänderte Slug steht im Bericht. Ein vorhandener Begriff mit gleicher Taxonomie und gleichem Slug wird verknüpft. Namen werden von HTML-Entities befreit, Beschreibungen als reiner Text übernommen. Eltern werden vor Kindern importiert; ein Kreis wird beim obersten Glied aufgelöst und gemeldet.
 3. **Medien:** Attachments aus `wp_posts`, Datei über `_wp_attached_file`, Alt-Text aus `_wp_attachment_image_alt`. Dateien durchlaufen dieselbe Prüfung und Neukodierung wie Uploads (Abschnitt 11). Nur Originale, keine WP-Thumbnails. SVG-Dateien werden nicht importiert, sondern im Bericht aufgeführt. *Entschieden vor M7:* Ebenso Audio- und Videodateien (siehe Abschnitt 20); Blöcke und Links im Inhalt, die auf sie verweisen, werden durch einen Hinweis mit dem Dateinamen ersetzt, damit keine Adresse der alten Website zurückbleibt.
    *Präzisiert vor M7:* „Original“ ist die Datei aus `_wp_attached_file`, also die Hauptdatei, die WordPress selbst ausliefert. Das ist bei im WordPress-Editor bearbeiteten Bildern die bearbeitete Fassung (`-e<zeitstempel>`), bei großen Uploads seit WordPress 5.3 die verkleinerte Fassung (`-scaled`). Mit `--media-originals` nimmt der Importer stattdessen das unverkleinerte Original aus `_wp_attachment_metadata.original_image`, sofern es vorhanden ist und unter `nexura.media.max-upload-size` bleibt; sonst bleibt es bei der Hauptdatei, und der Bericht nennt das Medium. Dateien, die auch als Hauptdatei zu groß sind oder die Prüfung nicht bestehen, werden nicht importiert, sondern im Bericht aufgeführt. Größenvarianten (`-<breite>x<höhe>`) werden nie importiert.
 4. **Inhalte:** `post` und `page` mit Status publish, draft, pending, private, future. Keine Revisionen, keine Auto-Drafts. Abbildung der Sichtbarkeit:
@@ -717,6 +722,7 @@ Ziel-Datenbank und S3-Zugang kommen aus derselben Konfiguration wie die App. Pas
 5. **Kommentare:** nur wenn das Plugin `comments` aktiv ist (über dessen Importschritt), sonst nur ein Hinweis im Bericht. Nur normale Kommentare; Pingbacks/Trackbacks verwerfen. Status übernehmen, IP nur gehasht.
 6. **Menüs:** `nav_menu`-Terms und `nav_menu_item`-Posts mit ihren Metadaten.
 7. **Einstellungen:** `blogname`, `blogdescription`, `timezone_string`, `posts_per_page`, `show_on_front`, `page_on_front`, `permalink_structure`, `date_format`.
+   *Präzisiert in M7.2:* `blogname` → `site.title`, `blogdescription` → `site.tagline`, `timezone_string` → `site.timezone` (ist sie leer, wird ein ganzzahliger `gmt_offset` zu `Etc/GMT∓n`, sonst bleibt die Zeitzone), `posts_per_page` → `reading.posts_per_page` (1–100), `show_on_front`/`page_on_front` → `reading.front_page_public` (`posts` oder die ID der importierten Seite; ist sie nicht importiert, bleibt die Startseite). `permalink_structure` wird nur übernommen, wenn sie genau einem Nexura-Muster entspricht (`/%year%/%monthnum%/%postname%/`, `/%postname%/`, `/blog/%postname%/`); sonst bleibt das Muster, und die alten Adressen werden weitergeleitet (Schritt 8). `date_format` hat kein Gegenstück und steht nur im Bericht.
 8. **Weiterleitungen:** Wenn alte URLs nicht dem neuen Permalink-Schema entsprechen, `redirect`-Einträge (301) anlegen.
 
 ### 16.3 Inhaltsumwandlung
@@ -734,6 +740,8 @@ Ziel-Datenbank und S3-Zugang kommen aus derselben Konfiguration wie die App. Pas
 - **`--dry-run`:** liest und wandelt alles um, schreibt nichts.
 - **Bericht** auf der Konsole und als `import-report-<zeitstempel>.md` (Anzahlen, Warnungen, fehlende Dateien, unbekannte Shortcodes, passwortgeschützte Beiträge, nicht importierte Dateien). Der Bericht enthält keine Passwort-Hashes oder E-Mail-Adressen.
 - Ein kleiner PHP-Unserializer (nur lesend, mit Größen- und Tiefenbegrenzung) wird im Importer implementiert.
+
+*Präzisiert in M7.2:* Schlägt ein Schritt fehl, wird er zurückgerollt und die folgenden Schritte laufen nicht, weil sie auf seinen Mappings aufbauen. Der Dry-Run führt alle Schritte in **einer** Transaktion aus, die am Ende zurückgerollt wird; spätere Schritte sehen die Mappings früherer wie im echten Lauf. Was sich nicht zurückrollen lässt (Auditlog, S3-Uploads in M7.3), geschieht im Dry-Run nicht. Der Bericht nennt Benutzer mit WordPress-ID und Login (Logins mit `@` ohne Login), Fehlermeldungen ohne E-Mail-Adressen. Der Unserializer kennt nur `N`, `b`, `i`, `d`, `s` und `a`; Objekte, Referenzen und Enums lehnt er ab (höchstens 1 MiB, Tiefe 16, 10 000 Elemente). Der Schreibweg ohne Sitzung liegt in `core.importing`, das Lesen und Umwandeln der WordPress-Daten im Modul `importer`.
 
 ---
 

@@ -91,6 +91,14 @@ public class PasswordHasher {
         return valid;
     }
 
+    /**
+     * The {@code password_scheme} for a hash imported from WordPress ({@code wp_phpass},
+     * {@code wp_bcrypt}, {@code wp_md5}); empty if the hash has no known format.
+     */
+    public static Optional<String> legacySchemeOf(String hash) {
+        return Optional.ofNullable(LegacyPasswords.schemeOf(hash));
+    }
+
     /** True if a hash of this scheme should be replaced by a new Argon2id hash after a successful check. */
     public boolean needsRehash(String hash, String scheme) {
         return !ARGON2ID.equals(scheme) || needsRehash(hash);

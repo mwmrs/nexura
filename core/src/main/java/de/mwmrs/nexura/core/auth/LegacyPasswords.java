@@ -50,6 +50,23 @@ final class LegacyPasswords {
         return PHPASS.equals(scheme) || BCRYPT.equals(scheme) || MD5.equals(scheme);
     }
 
+    /**
+     * The scheme of a hash as WordPress stores it in {@code user_pass}, or null if it is none of
+     * the known formats (then the account cannot log in with its old password).
+     */
+    static String schemeOf(String hash) {
+        if (hash == null) {
+            return null;
+        }
+        if (PHPASS_HASH.matcher(hash).matches()) {
+            return PHPASS;
+        }
+        if (BCRYPT_HASH.matcher(hash.startsWith("$wp$") ? hash.substring(3) : hash).matches()) {
+            return BCRYPT;
+        }
+        return MD5_HASH.matcher(hash).matches() ? MD5 : null;
+    }
+
     /** True if {@code password} matches {@code hash} of the given legacy scheme. */
     static boolean verify(String scheme, String password, String hash) {
         if (password == null || hash == null || scheme == null) {
