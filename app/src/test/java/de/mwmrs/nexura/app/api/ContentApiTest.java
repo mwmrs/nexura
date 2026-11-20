@@ -177,6 +177,26 @@ class ContentApiTest {
                 .getString("slug"));
     }
 
+    /** SPEC §7.2: absolute addresses of the own site (base-url https://nexura.test) are stored as paths. */
+    @Test
+    void ownAbsoluteUrlsAreStoredAsPaths() {
+        Map<String, Object> link = Map.of("type", "link", "attrs", Map.of("href", "https://NEXURA.test/ueber-uns?a=1#b"));
+        Map<String, Object> body = Map.of("type", "doc", "content", List.of(
+                Map.of("type", "paragraph", "content", List.of(
+                        Map.of("type", "text", "text", "eigen", "marks", List.of(link)),
+                        Map.of("type", "text", "text", "fremd", "marks", List.of(Map.of("type", "link",
+                                "attrs", Map.of("href", "https://example.org/x")))))),
+                Map.of("type", "button", "attrs", Map.of("text", "Los", "url", "http://nexura.test"))));
+        ExtractableResponse<Response> created = create("author", Map.of("type", "post", "title", P + "eigene Links",
+                "body", body, "seo", Map.of("canonical", "https://nexura.test/2026/01/kanonisch")));
+        assertEquals(201, created.statusCode(), created.body().asString());
+        assertEquals("/ueber-uns?a=1#b", created.jsonPath().getString("body.content[0].content[0].marks[0].attrs.href"));
+        assertEquals("https://example.org/x",
+                created.jsonPath().getString("body.content[0].content[1].marks[0].attrs.href"));
+        assertEquals("/", created.jsonPath().getString("body.content[1].attrs.url"));
+        assertEquals("/2026/01/kanonisch", created.jsonPath().getString("seo.canonical"));
+    }
+
     @Test
     void onlyAdminsMayStoreTheHtmlBlock() {
         Map<String, Object> input = Map.of("type", "post", "title", "Roh", "body", Map.of("type", "doc",

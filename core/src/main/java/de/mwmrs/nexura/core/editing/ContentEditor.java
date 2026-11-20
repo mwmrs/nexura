@@ -20,11 +20,13 @@ import de.mwmrs.nexura.core.content.ContentStatus;
 import de.mwmrs.nexura.core.content.ContentType;
 import de.mwmrs.nexura.core.content.Visibility;
 import de.mwmrs.nexura.core.html.UrlPolicy;
+import de.mwmrs.nexura.core.link.SiteUrls;
 import de.mwmrs.nexura.core.media.ContentMedia;
 import de.mwmrs.nexura.core.media.Media;
 import de.mwmrs.nexura.core.media.MediaRules;
 import de.mwmrs.nexura.core.plugin.PluginContent;
 import de.mwmrs.nexura.core.plugin.PluginEvents;
+import de.mwmrs.nexura.core.render.DocumentLinks;
 import de.mwmrs.nexura.core.render.DocumentSchema;
 import de.mwmrs.nexura.core.render.DocumentText;
 import de.mwmrs.nexura.core.site.ReservedPaths;
@@ -87,13 +89,15 @@ public class ContentEditor {
     private final IpHasher ipHasher;
     private final OneTimeTokens tokens;
     private final Clock clock;
+    private final SiteUrls urls;
     private final Event<SiteChanged> siteChanged;
     private final PluginContent plugins;
     private final PluginEvents pluginEvents;
 
     ContentEditor(EntityManager entityManager, AccessControl accessControl, UserService users,
             SecurityEvents events, IpHasher ipHasher, OneTimeTokens tokens, Clock clock,
-            Event<SiteChanged> siteChanged, PluginContent plugins, PluginEvents pluginEvents) {
+            Event<SiteChanged> siteChanged, PluginContent plugins, PluginEvents pluginEvents, SiteUrls urls) {
+        this.urls = urls;
         this.siteChanged = siteChanged;
         this.plugins = plugins;
         this.pluginEvents = pluginEvents;
@@ -575,13 +579,17 @@ public class ContentEditor {
         return value.strip();
     }
 
-    /** Validates against the block schema with the role of the person saving (html only for admins). */
-    private static JsonNode body(JsonNode value, Role role, List<Violation> violations) {
+    /**
+     * Validates against the block schema with the role of the person saving (html only for admins).
+     * Absolute links to the own site become paths first (SPEC §7.2).
+     */
+    private JsonNode body(JsonNode value, Role role, List<Violation> violations) {
         if (value == null || value.isNull()) {
             return null;
         }
-        DocumentSchema.check(value, role).forEach(error -> violations.add(new Violation("body", error)));
-        return value;
+        JsonNode body = DocumentLinks.rewrite(value, urls::relativize);
+        DocumentSchema.check(body, role).forEach(error -> violations.add(new Violation("body", error)));
+        return body;
     }
 
     private static String layout(String value, List<Violation> violations) {
@@ -594,7 +602,7 @@ public class ContentEditor {
         return value;
     }
 
-    private static JsonNode seo(Seo seo, List<Violation> violations) {
+    private JsonNode seo(Seo seo, List<Violation> violations) {
         ObjectNode node = JsonNodeFactory.instance.objectNode();
         if (seo.title() != null && !seo.title().isBlank()) {
             if (seo.title().length() > MAX_SEO_TITLE) {
@@ -610,7 +618,7 @@ public class ContentEditor {
             node.put("description", seo.description().strip());
         }
         if (seo.canonical() != null && !seo.canonical().isBlank()) {
-            Optional<String> canonical = UrlPolicy.check(seo.canonical());
+            Optional<String> canonical = UrlPolicy.check(seo.canonical()).map(urls::relativize);
             if (canonical.isEmpty() || canonical.get().startsWith("mailto:")) {
                 violations.add(new Violation("seo.canonical", "must be an http, https or relative URL"));
             } else {
