@@ -17,7 +17,8 @@ import org.junit.jupiter.api.io.TempDir;
 
 class ImportOptionsTest {
 
-    private static final List<String> BASE = List.of("--wp-jdbc-url=jdbc:mariadb://db:3306/wordpress", "--wp-user=reader");
+    private static final List<String> BASE = List.of("--wp-jdbc-url=jdbc:mariadb://db:3306/wordpress", "--wp-user=reader",
+            "--wp-uploads-dir=/srv/wp/uploads");
 
     @TempDir
     Path dir;
@@ -72,9 +73,11 @@ class ImportOptionsTest {
         assertThrows(UsageException.class, () -> parse(with("--unknown"), env));
         assertThrows(UsageException.class, () -> parse(with("--dry-run=yes"), env));
         assertThrows(UsageException.class, () -> parse(with("--wp-site-url=ftp://famz.test"), env));
-        assertThrows(UsageException.class, () -> parse(List.of("--wp-user=reader"), env));
+        assertThrows(UsageException.class, () -> parse(List.of("--wp-user=reader", "--only=users"), env));
         assertThrows(UsageException.class, () -> parse(List.of("--wp-jdbc-url=jdbc:mysql://db/wp", "--wp-user=r"), env));
         assertThrows(UsageException.class, () -> parse(with("--wp-user=other"), env));
+        // the media step needs the uploads directory
+        assertThrows(UsageException.class, () -> parse(List.of("--wp-jdbc-url=jdbc:mariadb://db/wp", "--wp-user=r"), env));
     }
 
     private static List<String> with(String... more) {

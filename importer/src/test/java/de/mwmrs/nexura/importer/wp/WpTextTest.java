@@ -27,6 +27,7 @@ class WpTextTest {
     @Test
     void turnsHtmlIntoPlainText() {
         assertEquals("Ein Unterprojekt & mehr", WpText.plainText("<p>Ein <strong>Unterprojekt</strong> &amp; mehr</p>"));
-        assertEquals("<script>", WpText.plainText("&lt;script&gt;"));
+        assertEquals("Ein Foto", WpText.plainText("Ein &lt;b&gt;Foto&lt;/b&gt;"));
+        assertEquals("a < b", WpText.plainText("a &lt; b"));
     }
 }

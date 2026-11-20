@@ -120,15 +120,157 @@ INSERT INTO wp_term_taxonomy (term_taxonomy_id, term_id, taxonomy, description, 
 
 INSERT INTO wp_options (option_name, option_value) VALUES
     ('siteurl', 'https://famz.test'),
+    ('home', 'https://www.famz.test'),
     ('blogname', 'FamZ &amp; Freunde'),
     ('blogdescription', 'Das Familienzentrum'),
     ('timezone_string', ''),
     ('gmt_offset', '1'),
     ('posts_per_page', '12'),
     ('show_on_front', 'page'),
-    ('page_on_front', '42'),
+    ('page_on_front', '200'),
     ('permalink_structure', '/%year%/%monthnum%/%day%/%postname%/'),
     ('date_format', 'j. F Y');
+
+
+CREATE TABLE wp_posts (
+    ID bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+    post_author bigint(20) unsigned NOT NULL DEFAULT 0,
+    post_date datetime NOT NULL DEFAULT '0000-00-00 00:00:00',
+    post_date_gmt datetime NOT NULL DEFAULT '0000-00-00 00:00:00',
+    post_content longtext NOT NULL,
+    post_title text NOT NULL,
+    post_excerpt text NOT NULL,
+    post_status varchar(20) NOT NULL DEFAULT 'publish',
+    comment_status varchar(20) NOT NULL DEFAULT 'open',
+    post_password varchar(255) NOT NULL DEFAULT '',
+    post_name varchar(200) NOT NULL DEFAULT '',
+    post_parent bigint(20) unsigned NOT NULL DEFAULT 0,
+    menu_order int(11) NOT NULL DEFAULT 0,
+    post_type varchar(20) NOT NULL DEFAULT 'post',
+    post_mime_type varchar(100) NOT NULL DEFAULT '',
+    PRIMARY KEY (ID)
+) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
+
+CREATE TABLE wp_postmeta (
+    meta_id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+    post_id bigint(20) unsigned NOT NULL DEFAULT 0,
+    meta_key varchar(255) DEFAULT NULL,
+    meta_value longtext,
+    PRIMARY KEY (meta_id)
+) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
+
+CREATE TABLE wp_term_relationships (
+    object_id bigint(20) unsigned NOT NULL DEFAULT 0,
+    term_taxonomy_id bigint(20) unsigned NOT NULL DEFAULT 0,
+    term_order int(11) NOT NULL DEFAULT 0,
+    PRIMARY KEY (object_id, term_taxonomy_id)
+) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
+
+-- Attachments: images, a PDF, a copy of an image (same bytes), files that are not imported.
+INSERT INTO wp_posts (ID, post_author, post_date, post_date_gmt, post_content, post_title, post_excerpt, post_status, post_name, post_parent, post_type, post_mime_type) VALUES
+    (10, 1, '2024-05-01 12:00:00', '2024-05-01 10:00:00', '', 'Foto', 'Ein &lt;b&gt;Foto&lt;/b&gt;', 'inherit', 'foto', 100, 'attachment', 'image/jpeg'),
+    (11, 2, '2024-05-01 12:00:00', '2024-05-01 10:00:00', '', 'Bild', '', 'inherit', 'bild', 100, 'attachment', 'image/png'),
+    (12, 1, '2024-05-01 12:00:00', '2024-05-01 10:00:00', '', 'Flyer', '', 'inherit', 'flyer', 100, 'attachment', 'application/pdf'),
+    (13, 1, '2024-05-01 12:00:00', '2024-05-01 10:00:00', '', 'Folge', '', 'inherit', 'folge', 100, 'attachment', 'audio/mpeg'),
+    (14, 1, '2024-05-01 12:00:00', '2024-05-01 10:00:00', '', 'Logo', '', 'inherit', 'logo', 0, 'attachment', 'image/svg+xml'),
+    (15, 1, '2024-05-01 12:00:00', '2024-05-01 10:00:00', '', 'Kopie', '', 'inherit', 'kopie', 0, 'attachment', 'image/jpeg'),
+    (16, 1, '2024-05-01 12:00:00', '2024-05-01 10:00:00', '', 'Geheim', '', 'inherit', 'geheim', 101, 'attachment', 'image/webp'),
+    (17, 1, '2024-05-01 12:00:00', '2024-05-01 10:00:00', '', 'Kaputt', '', 'inherit', 'kaputt', 0, 'attachment', 'image/jpeg'),
+    (18, 1, '2024-05-01 12:00:00', '2024-05-01 10:00:00', '', 'Ausbruch', '', 'inherit', 'ausbruch', 0, 'attachment', 'text/plain'),
+    (19, 1, '2024-05-01 12:00:00', '2024-05-01 10:00:00', '', 'Fehlt', '', 'inherit', 'fehlt', 0, 'attachment', 'image/jpeg');
+
+INSERT INTO wp_postmeta (post_id, meta_key, meta_value) VALUES
+    (10, '_wp_attached_file', '2024/05/foto.jpg'),
+    (10, '_wp_attachment_image_alt', 'Kinder beim Basteln'),
+    (10, '_wp_attachment_metadata', 'a:3:{s:5:"width";i:60;s:6:"height";i:40;s:4:"file";s:16:"2024/05/foto.jpg";}'),
+    (11, '_wp_attached_file', '2024/05/bild.png'),
+    (12, '_wp_attached_file', '2024/05/flyer.pdf'),
+    (13, '_wp_attached_file', '2024/05/folge.mp3'),
+    (14, '_wp_attached_file', '2024/05/logo.svg'),
+    (15, '_wp_attached_file', '2024/05/foto-kopie.jpg'),
+    (16, '_wp_attached_file', '2024/05/geheim.webp'),
+    (17, '_wp_attached_file', '2024/05/kaputt.jpg'),
+    (18, '_wp_attached_file', '../geheim.txt'),
+    (19, '_wp_attached_file', '2024/05/gibt-es-nicht.jpg'),
+    (100, '_thumbnail_id', '10'),
+    (101, '_thumbnail_id', '16');
+
+-- Posts and pages. 106-108 must not be imported (revision, auto-draft, trash).
+INSERT INTO wp_posts (ID, post_author, post_date, post_date_gmt, post_content, post_title, post_excerpt, post_status, comment_status, post_password, post_name, post_parent, menu_order, post_type) VALUES
+    (100, 1, '2024-05-02 12:00:00', '2024-05-02 10:00:00', '<!-- wp:paragraph -->
+<p>Ein Beitrag mit <strong>Bild</strong> und <a href="https://famz.test/verein/vorstand/">internem Link</a> sowie <a href="https://www.famz.test/?p=105">altem Link</a>.</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:image {"id":10,"sizeSlug":"large","align":"wide"} -->
+<figure class="wp-block-image alignwide size-large"><img src="https://famz.test/wp-content/uploads/2024/05/foto-1024x683.jpg" alt="Kinder beim Basteln" class="wp-image-10"/><figcaption class="wp-element-caption">Beim Basteln</figcaption></figure>
+<!-- /wp:image -->
+
+<!-- wp:gallery {"columns":2,"linkTo":"none"} -->
+<figure class="wp-block-gallery has-nested-images columns-2"><!-- wp:image {"id":10} -->
+<figure class="wp-block-image"><img src="https://famz.test/wp-content/uploads/2024/05/foto.jpg" alt="" class="wp-image-10"/></figure>
+<!-- /wp:image -->
+
+<!-- wp:image {"id":11} -->
+<figure class="wp-block-image"><img src="https://famz.test/wp-content/uploads/2024/05/bild.png" alt="" class="wp-image-11"/></figure>
+<!-- /wp:image --></figure>
+<!-- /wp:gallery -->
+
+<!-- wp:file {"id":12} -->
+<div class="wp-block-file"><a href="https://famz.test/wp-content/uploads/2024/05/flyer.pdf">Flyer herunterladen</a></div>
+<!-- /wp:file -->
+
+<!-- wp:audio {"id":13} -->
+<figure class="wp-block-audio"><audio controls src="https://famz.test/wp-content/uploads/2024/05/folge.mp3"></audio></figure>
+<!-- /wp:audio -->
+
+<!-- wp:embed {"url":"https://datawrapper.dwcdn.net/AbC12/3/","type":"rich","providerNameSlug":"datawrapper"} -->
+<figure class="wp-block-embed is-provider-datawrapper"><div class="wp-block-embed__wrapper">
+https://datawrapper.dwcdn.net/AbC12/3/
+</div></figure>
+<!-- /wp:embed -->
+
+<!-- wp:columns -->
+<div class="wp-block-columns"><!-- wp:column -->
+<div class="wp-block-column"><!-- wp:paragraph -->
+<p>Links</p>
+<!-- /wp:paragraph --></div>
+<!-- /wp:column -->
+
+<!-- wp:column -->
+<div class="wp-block-column"><!-- wp:buttons -->
+<div class="wp-block-buttons"><!-- wp:button -->
+<div class="wp-block-button"><a class="wp-block-button__link wp-element-button" href="https://famz.test/kontakt/">Kontakt</a></div>
+<!-- /wp:button --></div>
+<!-- /wp:buttons --></div>
+<!-- /wp:column --></div>
+<!-- /wp:columns -->
+
+<!-- wp:latest-posts {"postsToShow":3} /-->', 'Bilder &amp; mehr', '', 'publish', 'open', '', 'bilder-mehr', 0, 0, 'post'),
+    (101, 2, '2024-05-03 12:00:00', '2024-05-03 10:00:00', '<!-- wp:image {"id":16} -->
+<figure class="wp-block-image"><img src="https://famz.test/wp-content/uploads/2024/05/geheim.webp" alt="" class="wp-image-16"/></figure>
+<!-- /wp:image -->', 'Nur für uns', '', 'private', 'closed', '', 'nur-fuer-uns', 0, 0, 'post'),
+    (102, 1, '2024-05-04 12:00:00', '2024-05-04 10:00:00', '<!-- wp:paragraph --><p>Geheim</p><!-- /wp:paragraph -->', 'Mit Passwort', '', 'publish', 'open', 'geheim', 'mit-passwort', 0, 0, 'post'),
+    (103, 1, '2099-01-01 12:00:00', '2099-01-01 11:00:00', '<!-- wp:paragraph --><p>Später</p><!-- /wp:paragraph -->', 'Geplant', '', 'future', 'open', '', 'geplant', 0, 0, 'post'),
+    (104, 1, '2024-05-05 12:00:00', '0000-00-00 00:00:00', '<!-- wp:paragraph --><p>Noch nicht fertig</p><!-- /wp:paragraph -->', 'Entwurf ohne Slug', '', 'draft', 'open', '', '', 0, 0, 'post'),
+    (105, 6, '2015-03-01 12:00:00', '2015-03-01 11:00:00', 'Ein alter Beitrag
+aus dem klassischen Editor.
+
+[caption id="attachment_10" align="alignnone" width="300"]<a href="https://famz.test/wp-content/uploads/2024/05/foto.jpg"><img class="size-medium wp-image-10" src="https://famz.test/wp-content/uploads/2024/05/foto-300x200.jpg" alt="Foto" /></a> Alte Bildunterschrift[/caption]
+
+[gallery columns="2" ids="10,11"]
+
+https://www.youtube.com/watch?v=dQw4w9WgXcQ
+
+[contact-form-7 id="5" title="Kontakt"]', 'Klassisch', 'Ein &lt;em&gt;Auszug&lt;/em&gt;', 'publish', 'closed', '', 'klassisch', 0, 0, 'post'),
+    (106, 1, '2024-05-02 12:00:00', '2024-05-02 10:00:00', 'Revision', 'Revision', '', 'inherit', 'open', '', '100-revision-v1', 100, 0, 'revision'),
+    (107, 1, '2024-05-02 12:00:00', '0000-00-00 00:00:00', '', 'Automatischer Entwurf', '', 'auto-draft', 'open', '', '', 0, 0, 'post'),
+    (108, 1, '2024-05-02 12:00:00', '2024-05-02 10:00:00', 'Weg', 'Papierkorb', '', 'trash', 'open', '', 'weg', 0, 0, 'post'),
+    (201, 1, '2024-01-02 12:00:00', '2024-01-02 11:00:00', '<!-- wp:paragraph --><p>Der Vorstand</p><!-- /wp:paragraph -->', 'Vorstand', '', 'publish', 'closed', '', 'vorstand', 200, 2, 'page'),
+    (200, 1, '2024-01-01 12:00:00', '2024-01-01 11:00:00', '<!-- wp:heading --><h2 class="wp-block-heading">Wir</h2><!-- /wp:heading -->', 'Verein', '', 'publish', 'closed', '', 'verein', 0, 1, 'page'),
+    (202, 1, '2024-01-03 12:00:00', '2024-01-03 11:00:00', '<!-- wp:paragraph --><p>Verwaist</p><!-- /wp:paragraph -->', 'Ohne Eltern', '', 'publish', 'closed', '', 'ohne-eltern', 999, 0, 'page');
+
+INSERT INTO wp_term_relationships (object_id, term_taxonomy_id) VALUES
+    (100, 4), (100, 6), (100, 10), (105, 1), (106, 1);
 
 CREATE USER 'nexura_import'@'%' IDENTIFIED BY 'nur-lesen';
 GRANT SELECT ON test.* TO 'nexura_import'@'%';

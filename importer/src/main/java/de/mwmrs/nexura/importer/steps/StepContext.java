@@ -13,11 +13,21 @@ public final class StepContext {
 
     private final WpSource source;
     private final ImportReport.Section report;
+    private final RunOptions options;
     private final List<Runnable> afterCommit = new ArrayList<>();
 
     public StepContext(WpSource source, ImportReport.Section report) {
+        this(source, report, RunOptions.NONE);
+    }
+
+    public StepContext(WpSource source, ImportReport.Section report, RunOptions options) {
         this.source = source;
         this.report = report;
+        this.options = options;
+    }
+
+    public RunOptions options() {
+        return options;
     }
 
     public WpSource source() {

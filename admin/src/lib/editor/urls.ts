@@ -24,7 +24,7 @@ const YOUTUBE = [
 ];
 const VIMEO = ['vimeo.com', 'www.vimeo.com', 'player.vimeo.com'];
 
-/** A YouTube or Vimeo video URL, like Embeds.parse. */
+/** A YouTube or Vimeo video or a Datawrapper chart URL, like Embeds.parse. */
 export function isEmbedUrl(url: string): boolean {
   let parsed: URL;
   try {
@@ -45,6 +45,12 @@ export function isEmbedUrl(url: string): boolean {
   }
   if (host === 'youtu.be') {
     return /^\/[A-Za-z0-9_-]{11}$/.test(path);
+  }
+  if (host === 'datawrapper.dwcdn.net') {
+    return /^\/[A-Za-z0-9]{5}(?:\/[0-9]{1,4})?\/?$/.test(path);
+  }
+  if (host === 'datawrapper.de' || host === 'www.datawrapper.de') {
+    return /^\/_\/[A-Za-z0-9]{5}\/?$/.test(path);
   }
   return VIMEO.includes(host) && /^\/(?:video\/)?[0-9]{1,12}\/?$/.test(path);
 }

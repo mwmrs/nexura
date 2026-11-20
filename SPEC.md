@@ -298,7 +298,7 @@ Die Stufen `write` und `delete` wirken nur für Benutzer mit mindestens der Roll
 
 Der Inhalt eines Beitrags ist ein ProseMirror-JSON-Dokument. Unterstützte Knoten:
 
-**Blöcke:** `paragraph`, `heading` (Ebene 2–6), `bulletList`, `orderedList`, `listItem`, `blockquote`, `codeBlock` (mit Sprache), `horizontalRule`, `image` (`mediaId`, `alt`, `caption`, `align`), `gallery` (Liste von `mediaId`, Spaltenzahl, `align`), `embed` (YouTube, Vimeo; Allowlist), `table` (`align`), `columns` / `column` (2–3 Spalten, `align`), `callout` (Variante: info, warning, success), `button` (Text, URL, Variante), `html` (nur Rolle `admin`, wird sanitisiert).
+**Blöcke:** `paragraph`, `heading` (Ebene 2–6), `bulletList`, `orderedList`, `listItem`, `blockquote`, `codeBlock` (mit Sprache), `horizontalRule`, `image` (`mediaId`, `alt`, `caption`, `align`), `gallery` (Liste von `mediaId`, Spaltenzahl, `align`), `embed` (YouTube, Vimeo; Allowlist; *ergänzt in M7.3:* Diagramme von Datawrapper, `datawrapper.dwcdn.net`), `table` (`align`), `columns` / `column` (2–3 Spalten, `align`), `callout` (Variante: info, warning, success), `button` (Text, URL, Variante), `html` (nur Rolle `admin`, wird sanitisiert).
 
 **Ausrichtung (`align`):** `content` (Textbreite, Standard), `wide` (breiter als der Text), `full` (volle Bildschirmbreite). So nutzen Bilder, Galerien, Spalten und Tabellen große Bildschirme, während der Fließtext lesbar bleibt.
 
@@ -320,6 +320,8 @@ Der Inhalt eines Beitrags ist ein ProseMirror-JSON-Dokument. Unterstützte Knote
 - Der Importer füllt `body_legacy_html` mit sanitisiertem HTML, `body` bleibt leer.
 - Das öffentliche Rendering gibt `body_legacy_html` aus, nachdem es beim Speichern und zusätzlich beim Rendern sanitisiert wurde.
 - Öffnet ein Redakteur einen solchen Beitrag im Editor, übersetzt Tiptap das HTML in seine Struktur. Beim Speichern wird `body` gesetzt und `body_legacy_html` geleert.
+
+*Entschieden in M7.3:* Der Importer wandelt Inhalte direkt in ein Dokument (`body`) um (16.3); Bilder bekommen so `srcset`, `content_media` entsteht aus dem Dokument, und der Editor bearbeitet sie sofort. `body_legacy_html` füllt er nur noch als Rückfall, wenn das erzeugte Dokument das Schema verletzt (der Bericht nennt das). Für solche Inhalte gilt der Abschnitt oben weiter.
 
 ---
 
@@ -713,12 +715,14 @@ Ziel-Datenbank und S3-Zugang kommen aus derselben Konfiguration wie die App. Pas
 2. **Taxonomien:** `wp_terms`, `wp_term_taxonomy` (nur `category`, `post_tag`), Hierarchie der Kategorien.
    *Präzisiert in M7.2:* Quelle ist `term_taxonomy_id`. Slugs werden percent-dekodiert und, falls danach nicht gültig, wie Titel transliteriert (`gr%c3%b6%c3%9fere` → `groessere`); jeder geänderte Slug steht im Bericht. Ein vorhandener Begriff mit gleicher Taxonomie und gleichem Slug wird verknüpft. Namen werden von HTML-Entities befreit, Beschreibungen als reiner Text übernommen. Eltern werden vor Kindern importiert; ein Kreis wird beim obersten Glied aufgelöst und gemeldet.
 3. **Medien:** Attachments aus `wp_posts`, Datei über `_wp_attached_file`, Alt-Text aus `_wp_attachment_image_alt`. Dateien durchlaufen dieselbe Prüfung und Neukodierung wie Uploads (Abschnitt 11). Nur Originale, keine WP-Thumbnails. SVG-Dateien werden nicht importiert, sondern im Bericht aufgeführt. *Entschieden vor M7:* Ebenso Audio- und Videodateien (siehe Abschnitt 20); Blöcke und Links im Inhalt, die auf sie verweisen, werden durch einen Hinweis mit dem Dateinamen ersetzt, damit keine Adresse der alten Website zurückbleibt.
+   *Präzisiert in M7.3:* Die Datei muss nach Auflösen aller Verweise innerhalb von `--wp-uploads-dir` liegen. Medien mit denselben Bytes wie ein vorhandenes Medium werden mit ihm verknüpft, aber nur mit einem öffentlichen oder einem aus diesem Import (nie mit einem fremden geschützten, 4.3). Medien sind öffentlich, außer sie werden (als Bild, Galerie oder Beitragsbild) nur von geschützten Inhalten verwendet; dann werden sie `protected`. Nur verlinkte Medien (z. B. PDFs) bleiben öffentlich, weil die Auslieferung geschützter Medien über `content_media` prüft. Ein zweiter Lauf aktualisiert Alt-Text und Beschriftung, solange das Medium in Nexura unverändert ist (`import_mapping.target_version`).
    *Präzisiert vor M7:* „Original“ ist die Datei aus `_wp_attached_file`, also die Hauptdatei, die WordPress selbst ausliefert. Das ist bei im WordPress-Editor bearbeiteten Bildern die bearbeitete Fassung (`-e<zeitstempel>`), bei großen Uploads seit WordPress 5.3 die verkleinerte Fassung (`-scaled`). Mit `--media-originals` nimmt der Importer stattdessen das unverkleinerte Original aus `_wp_attachment_metadata.original_image`, sofern es vorhanden ist und unter `nexura.media.max-upload-size` bleibt; sonst bleibt es bei der Hauptdatei, und der Bericht nennt das Medium. Dateien, die auch als Hauptdatei zu groß sind oder die Prüfung nicht bestehen, werden nicht importiert, sondern im Bericht aufgeführt. Größenvarianten (`-<breite>x<höhe>`) werden nie importiert.
 4. **Inhalte:** `post` und `page` mit Status publish, draft, pending, private, future. Keine Revisionen, keine Auto-Drafts. Abbildung der Sichtbarkeit:
    - öffentlich → `public`,
    - `private` → `restricted` ohne ACL-Einträge (nur Eigentümer und Admins),
    - passwortgeschützt → `restricted`; das WordPress-Beitragspasswort wird nicht übernommen, der Bericht listet diese Beiträge zur manuellen Freigabe.
    Beitragsbild aus `_thumbnail_id`, Kommentare-Status, Menüreihenfolge und Elternseite übernehmen.
+   *Präzisiert in M7.3:* future → `scheduled` (liegt der Zeitpunkt schon zurück: `published`), private → `published` + `restricted`. `published_at` kommt aus `post_date_gmt` (fehlt es, aus `post_date` in der Zeitzone der Website), Entwürfe haben keins. Slugs werden wie bei Begriffen dekodiert und eindeutig gemacht; Änderungen nennt der Bericht. Seiten werden nach Eltern sortiert importiert, eine fehlende Elternseite entfällt. Ein Inhalt gilt als unberührt, solange `updated_by` leer ist (der Importer setzt es nie, jede Speicherung im Editor schon); nur unberührte Inhalte aktualisiert ein zweiter Lauf. Plugin-Daten (z. B. Lesezeit) ergänzt die App beim nächsten Start.
 5. **Kommentare:** nur wenn das Plugin `comments` aktiv ist (über dessen Importschritt), sonst nur ein Hinweis im Bericht. Nur normale Kommentare; Pingbacks/Trackbacks verwerfen. Status übernehmen, IP nur gehasht.
 6. **Menüs:** `nav_menu`-Terms und `nav_menu_item`-Posts mit ihren Metadaten.
 7. **Einstellungen:** `blogname`, `blogdescription`, `timezone_string`, `posts_per_page`, `show_on_front`, `page_on_front`, `permalink_structure`, `date_format`.
@@ -733,10 +737,18 @@ Ziel-Datenbank und S3-Zugang kommen aus derselben Konfiguration wie die App. Pas
 - Interne Links auf die alte Domain (und auf `base-url`) werden in relative Pfade umgewandelt (Normalisierung aus 7.2); importierte Inhalte enthalten keine absolute Adresse der alten oder neuen Website.
 - Ergebnis wird sanitisiert in `body_legacy_html` gespeichert.
 
+*Entschieden in M7.3 (statt der beiden letzten Punkte):* Gutenberg-Blöcke und klassisches HTML werden in ein Dokument (7.1) umgewandelt:
+- paragraph, heading (h1 → Ebene 2), list, quote/pullquote, separator, image (über die ID oder die Adresse, auch Größenvarianten), gallery, embed, columns/column (2–3 Spalten; sonst untereinander), buttons/button (`is-style-outline` → `secondary`), code/preformatted, table und html werden ihre Gegenstücke; group, cover, details und media-text werden ausgepackt.
+- Embeds: YouTube, Vimeo und Datawrapper bleiben Embeds, alle anderen (auch eingebettete eigene Beiträge) werden ein Absatz mit Link; fremde Anbieter nennt der Bericht. iframes dieser Anbieter in html-Blöcken werden ebenfalls Embeds.
+- Dynamische Blöcke (Abfragen, neueste Beiträge, Beitragstitel u. Ä., Social Links, Kommentarformular, Navigation …) entfallen und erscheinen im Bericht; Spacer entfallen still.
+- Elemente ohne Gegenstück werden ein `html`-Block, der beim Speichern sanitisiert wird; darin werden Links und Bilder wie im übrigen Inhalt umgeschrieben. Weil nur Admins Inhalte mit `html`-Block speichern dürfen, listet der Bericht diese Inhalte.
+- Audio und Video (Blöcke, Shortcodes, Links) werden ein Hinweis „Audio „<datei>“ wurde nicht übernommen.“; ein Link auf eine nicht importierte Datei wird Text mit dem Hinweis „(Datei „<datei>“ nicht übernommen)“. Bilder von fremden Servern entfallen und stehen im Bericht.
+- Eigene Adressen (`--wp-site-url`, die Optionen `home` und `siteurl`, `base-url`) werden zu Pfaden, auch ausgeschriebene Adressen im Text; Links auf Dateien werden zur Adresse des Mediums (`/media/<id>/original.<ext>`). Eine Domain im Fließtext („famz.example ist …“) ist keine Adresse und bleibt.
+
 ### 16.4 Anforderungen
 
 - **Idempotent** über `import_mapping`: erneute Läufe aktualisieren statt zu duplizieren.
-- **Transaktional je Schritt.**
+- **Transaktional je Schritt.** *Präzisiert in M7.3:* außer dem Medien-Schritt: Er speichert jedes Medium einzeln (erst die Datei im Bucket, dann die Zeile; scheitert die Zeile, wird die Datei entfernt), weil Dateien sich nicht zurückrollen lassen und die Neukodierung außerhalb jeder Transaktion läuft. Ein fehlerhaftes Medium steht im Bericht und hält den Schritt nicht auf. Im Dry-Run läuft auch er in der Gesamttransaktion, schreibt nichts in den Bucket und setzt sie für die Neukodierung aus.
 - **`--dry-run`:** liest und wandelt alles um, schreibt nichts.
 - **Bericht** auf der Konsole und als `import-report-<zeitstempel>.md` (Anzahlen, Warnungen, fehlende Dateien, unbekannte Shortcodes, passwortgeschützte Beiträge, nicht importierte Dateien). Der Bericht enthält keine Passwort-Hashes oder E-Mail-Adressen.
 - Ein kleiner PHP-Unserializer (nur lesend, mit Größen- und Tiefenbegrenzung) wird im Importer implementiert.

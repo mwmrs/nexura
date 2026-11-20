@@ -806,6 +806,11 @@ a {
   background: var(--color-surface);
 }
 
+.nx-embed-chart {
+  /* Charts are usually taller than videos; Datawrapper's resize script is not loaded (CSP). */
+  aspect-ratio: 4 / 3;
+}
+
 .nx-embed-notice {
   @apply m-0 max-w-prose text-sm;
 }

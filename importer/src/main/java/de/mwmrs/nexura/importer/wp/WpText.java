@@ -79,12 +79,15 @@ public final class WpText {
         return out.toString();
     }
 
-    /** Plain text from a short HTML snippet (term descriptions): tags removed, entities decoded. */
+    /**
+     * Plain text from a short HTML snippet (descriptions, captions, excerpts): tags removed,
+     * entities decoded, and tags that were written as entities removed as well.
+     */
     public static String plainText(String html) {
         if (html == null) {
             return null;
         }
-        String text = decodeEntities(TAG.matcher(html).replaceAll(" "));
+        String text = TAG.matcher(decodeEntities(TAG.matcher(html).replaceAll(" "))).replaceAll(" ");
         return SPACES.matcher(text).replaceAll(" ").strip();
     }
 

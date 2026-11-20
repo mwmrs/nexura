@@ -32,4 +32,28 @@ class EmbedsTest {
     void rejectsEverythingElse(String url) {
         assertTrue(Embeds.parse(url).isEmpty(), url);
     }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"https://datawrapper.dwcdn.net/AbC12/3/", "https://datawrapper.dwcdn.net/AbC12/3",
+            "http://datawrapper.dwcdn.net/AbC12/3/"})
+    void recognizesDatawrapperCharts(String url) {
+        Embeds.Embed embed = Embeds.parse(url).orElseThrow();
+        assertEquals("https://datawrapper.dwcdn.net/AbC12/3/", embed.playerUrl());
+        assertEquals("AbC12", embed.videoId());
+        assertTrue(embed.chart());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"https://datawrapper.dwcdn.net/AbC12/", "https://www.datawrapper.de/_/AbC12/"})
+    void datawrapperWithoutVersionShowsTheLatest(String url) {
+        assertEquals("https://datawrapper.dwcdn.net/AbC12/", Embeds.parse(url).orElseThrow().playerUrl());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"https://datawrapper.dwcdn.net/AbC1/3/", "https://datawrapper.dwcdn.net/AbC12/3/x",
+            "https://datawrapper.dwcdn.net.evil.example/AbC12/3/", "https://www.datawrapper.de/AbC12/",
+            "https://datawrapper.dwcdn.net/AbC12/3/\"onload=x"})
+    void rejectsOtherDatawrapperUrls(String url) {
+        assertTrue(Embeds.parse(url).isEmpty(), url);
+    }
 }
