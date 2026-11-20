@@ -19,6 +19,12 @@
             <groupId>de.mwmrs.nexura</groupId>
             <artifactId>nexura-core</artifactId>
         </dependency>
+        <!-- Reads the WordPress database (MariaDB/MySQL). Plain JDBC instead of a Quarkus
+             datasource: URL and user come from the command line at run time. -->
+        <dependency>
+            <groupId>org.mariadb.jdbc</groupId>
+            <artifactId>mariadb-java-client</artifactId>
+        </dependency>
         <!-- Docker secrets (/run/secrets/<name>) as config source -->
         <dependency>
             <groupId>io.smallrye.config</groupId>
@@ -39,6 +45,11 @@
         <dependency>
             <groupId>org.testcontainers</groupId>
             <artifactId>testcontainers-postgresql</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-mariadb</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>

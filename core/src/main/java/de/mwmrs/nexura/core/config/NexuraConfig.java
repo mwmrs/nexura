@@ -2,6 +2,7 @@ package de.mwmrs.nexura.core.config;
 
 import io.smallrye.config.ConfigMapping;
 import io.smallrye.config.WithDefault;
+import io.smallrye.config.WithName;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
@@ -32,6 +33,10 @@ public interface NexuraConfig {
     Bootstrap bootstrap();
 
     Media media();
+
+    /** WordPress import (SPEC §16). */
+    @WithName("import")
+    Importing importing();
 
     /** Database location. Credentials come from secrets ({@code db_app_password}, {@code db_migrator_password}). */
     Db db();
@@ -95,6 +100,16 @@ public interface NexuraConfig {
     }
 
     /** Login, sessions and passwords (SPEC §13). */
+    interface Importing {
+
+        /**
+         * Imported accounts with a role above {@code member} must change their password (and set
+         * up 2FA, as all staff) at the first login (SPEC §13.5).
+         */
+        @WithDefault("true")
+        boolean forcePasswordChange();
+    }
+
     interface Auth {
 
         /** A session ends after this long without a request. */

@@ -39,6 +39,13 @@ class ProductionConfigGuardTest {
         assertEquals(1, violations.size());
     }
 
+    @Test
+    void rejectsImportWithoutForcedPasswordChange() {
+        List<String> violations = ProductionConfigGuard.check(
+                config(Map.of("nexura.import.force-password-change", "false")), Optional.empty(), Optional.empty());
+        assertEquals(1, violations.size());
+    }
+
     private static NexuraConfig config(Map<String, String> properties) {
         return new SmallRyeConfigBuilder()
                 .withMapping(NexuraConfig.class)

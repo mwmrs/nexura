@@ -1,0 +1,53 @@
+package de.mwmrs.nexura.core.importing;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.persistence.EntityManager;
+import java.time.Clock;
+import java.time.OffsetDateTime;
+import java.util.Optional;
+
+/**
+ * The table {@code import_mapping} (SPEC §16.4). Callers check that the target still exists: a
+ * mapping whose target was deleted in Nexura counts as missing and is replaced by {@link #put}.
+ */
+@ApplicationScoped
+public class ImportMappings {
+
+    private final EntityManager entityManager;
+    private final Clock clock;
+
+    ImportMappings(EntityManager entityManager, Clock clock) {
+        this.entityManager = entityManager;
+        this.clock = clock;
+    }
+
+    public Optional<Mapping> find(String system, String type, String sourceId) {
+        ImportMapping mapping = entityManager.find(ImportMapping.class, new ImportMapping.Key(system, type, sourceId));
+        return Optional.ofNullable(mapping).map(m -> new Mapping(m.targetId, m.linked));
+    }
+
+    /** True if some record of this source system and type was imported into {@code targetId}. */
+    public boolean isTarget(String system, String type, long targetId) {
+        return !entityManager.createQuery("select 1 from ImportMapping m where m.key.system = ?1"
+                        + " and m.key.type = ?2 and m.targetId = ?3", Integer.class)
+                .setParameter(1, system).setParameter(2, type).setParameter(3, targetId)
+                .setMaxResults(1).getResultList().isEmpty();
+    }
+
+    /** Creates or replaces the mapping of one record. */
+    public void put(String system, String type, String sourceId, long targetId, boolean linked) {
+        ImportMapping.Key key = new ImportMapping.Key(system, type, sourceId);
+        ImportMapping mapping = entityManager.find(ImportMapping.class, key);
+        boolean created = mapping == null;
+        if (created) {
+            mapping = new ImportMapping();
+            mapping.key = key;
+        }
+        mapping.targetId = targetId;
+        mapping.linked = linked;
+        mapping.importedAt = OffsetDateTime.now(clock);
+        if (created) {
+            entityManager.persist(mapping);
+        }
+    }
+}

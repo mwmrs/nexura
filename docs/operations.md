@@ -343,6 +343,48 @@ Load-Balancer erfahren nur von ihren eigenen Änderungen.
 Theme-Assets unter `/theme-assets/<theme>/<version>/` werden ein Jahr lang gecacht; die Version
 steht in der URL, das Stylesheet hat zusätzlich einen Inhalts-Hash im Dateinamen.
 
+## WordPress-Import
+
+Der Importer (`importer/`) übernimmt eine WordPress-Website in Nexura (SPEC §16). Er nutzt dieselbe
+Datenbank- und S3-Konfiguration wie die App, schreibt mit der Rolle `nexura_app` und migriert nie:
+Die App muss mit derselben Version mindestens einmal gestartet sein. Bisher umgesetzt (M7.2):
+Benutzer, Kategorien und Schlagwörter, Einstellungen. Medien, Inhalte, Kommentare, Menüs und
+Weiterleitungen folgen; diese Schritte meldet der Bericht als „noch nicht verfügbar“.
+
+Für die WordPress-Datenbank einen eigenen Benutzer anlegen, der nur lesen darf:
+
+```sql
+CREATE USER 'nexura_import'@'%' IDENTIFIED BY '…';
+GRANT SELECT ON wordpress.* TO 'nexura_import'@'%';
+```
+
+Aufruf (das Passwort steht in einer Datei oder in `NEXURA_WP_PASSWORD`, nie auf der Kommandozeile):
+
+```sh
+mvn -pl importer -am package -DskipTests
+java -jar importer/target/quarkus-app/quarkus-run.jar \
+  --wp-jdbc-url=jdbc:mariadb://wp-host:3306/wordpress \
+  --wp-user=nexura_import --wp-password-file=/run/secrets/wp_db_password \
+  --dry-run --report-dir=/tmp
+```
+
+Zuerst mit `--dry-run`: Er liest und wandelt alles um und schreibt nichts außer dem Bericht. Mit
+`--only=users,terms` laufen nur die genannten Schritte. Der Bericht (`import-report-<zeit>.md`, auch
+auf der Konsole) nennt Anzahlen, verknüpfte und übersprungene Benutzer, geänderte Slugs und nicht
+übernommene Einstellungen; er enthält keine E-Mail-Adressen und keine Passwort-Hashes. Exit-Code 1
+heißt: Ein Schritt ist fehlgeschlagen und wurde zurückgerollt, die folgenden liefen nicht.
+
+Ein zweiter Lauf legt nichts doppelt an (`import_mapping`). Konten, die seit dem Import benutzt
+wurden, bleiben, wie sie in Nexura gepflegt sind; vorhandene Nexura-Konten mit gleichem
+Benutzernamen oder gleicher E-Mail-Adresse werden nur verknüpft. Importierte Redaktionskonten
+müssen beim ersten Login ein neues Passwort wählen und 2FA einrichten.
+
+Der Render-Cache der laufenden App sieht die importierten Daten erst nach seiner Lebensdauer
+(`NEXURA_SITE_CACHE_RENDER_TTL`) oder nach einem Neustart.
+
+Lokal mit der Testquelle aus `importer/dev/` (siehe dort): Dev-Datenbank und `wp-source` starten,
+dann mit `-Dquarkus.profile=dev` aufrufen (Passwort in `deploy/dev-secrets/wp_db_password`).
+
 ## Backup und Wiederherstellung
 
 Folgt mit Meilenstein M8 (verschlüsselt, Datenbank und Bucket gemeinsam).

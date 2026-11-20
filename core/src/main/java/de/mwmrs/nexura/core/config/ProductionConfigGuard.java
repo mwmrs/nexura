@@ -53,6 +53,9 @@ public class ProductionConfigGuard {
         if (argon2.memoryKib() < 19456 || argon2.iterations() < 2 || argon2.parallelism() < 1) {
             violations.add("nexura.auth.argon2 must be at least m=19456, t=2, p=1 (OWASP minimum)");
         }
+        if (!config.importing().forcePasswordChange()) {
+            violations.add("nexura.import.force-password-change must be true");
+        }
         return violations;
     }
 }

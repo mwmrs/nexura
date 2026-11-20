@@ -84,4 +84,23 @@ class LegacyPasswordsTest {
         assertFalse(LegacyPasswords.verify("wp_phpass", null, phpass));
         assertFalse(LegacyPasswords.verify("wp_phpass", "x".repeat(4097), phpass));
     }
+
+    @ParameterizedTest
+    @MethodSource("wordpressVectors")
+    void recognizesTheSchemeOfEveryVector(String scheme, String password, String hash, boolean matches) {
+        assertEquals(scheme, LegacyPasswords.schemeOf(hash));
+        assertEquals(scheme, PasswordHasher.legacySchemeOf(hash).orElseThrow());
+    }
+
+    @Test
+    void recognizesUnsaltedMd5AndRejectsEverythingElse() {
+        assertEquals("wp_md5", LegacyPasswords.schemeOf("5f4dcc3b5aa765d61d8327deb882cf99"));
+        assertEquals(null, LegacyPasswords.schemeOf("5F4DCC3B5AA765D61D8327DEB882CF99"));
+        assertEquals(null, LegacyPasswords.schemeOf(""));
+        assertEquals(null, LegacyPasswords.schemeOf(null));
+        assertEquals(null, LegacyPasswords.schemeOf("$argon2id$v=19$m=19456,t=2,p=1$c2FsdHNhbHQ$aGFzaGhhc2hoYXNoaGFzaA"));
+        assertEquals(null, LegacyPasswords.schemeOf("$P$tooshort"));
+        assertEquals(null, LegacyPasswords.schemeOf("$wp$P$BtVqxqaALUJgGjLY0lRhu9yuucOdWV/"));
+        assertTrue(PasswordHasher.legacySchemeOf("plain text password").isEmpty());
+    }
 }

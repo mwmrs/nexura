@@ -16,12 +16,12 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 
 | Kapitel | Ziel | Status | Meilenstein |
 |---|---|---|---|
-| V1 Encoding and Sanitization | L2 | 🟡 | M1 (Renderer, Sanitizer ✅), M3 (Editor ✅), M7 (Import) |
+| V1 Encoding and Sanitization | L2 | 🟡 | M1 (Renderer, Sanitizer ✅), M3 (Editor ✅), M7 (Import: Quelle, Unserializer, Texte ✅ M7.2; Inhalte M7.3) |
 | V2 Validation and Business Logic | L2 | 🟡 | M1 (Dokument- und Einstellungs-Schema), M3 (Inhalte-API ✅, Taxonomien, Benutzer, Gruppen ✅, weitere Ressourcen), M5 (Menüs, Weiterleitungen ✅, Suche ✅) |
 | V3 Web Frontend Security | L2 | 🟡 | M0, M1 (öffentliche Seite), M5, M6 (Kommentar-Plugin ✅) |
 | V4 API and Web Service | L2 | 🟡 | M0, M3 |
 | V5 File Handling | L2 | ✅ | M4 (Upload-Prüfung und Neukodierung, Auslieferung, Mediathek) |
-| V6 Authentication | L3 | 🟡 | M2 ✅ (Passwort, TOTP, Recovery-Codes, Reset, Einladung), M7.1 ✅ (importierte Hashes), später Passkeys |
+| V6 Authentication | L3 | 🟡 | M2 ✅ (Passwort, TOTP, Recovery-Codes, Reset, Einladung), M7.1 ✅ (importierte Hashes), M7.2 ✅ (importierte Konten), später Passkeys |
 | V7 Session Management | L3 | ✅ | M2 |
 | V8 Authorization | L3 | 🟡 | M0 (Deny by default), M1 (Lesen ✅), M2 (angemeldete Benutzer ✅), M3 (Schreiben, Löschen ✅; Benutzer, Gruppen, Taxonomien ✅), M5 (Menüs, Weiterleitungen ✅, Suche ✅), M6 (Plugin-Verwaltung und -Endpunkte ✅, Theme-Verwaltung ✅, Kommentare ✅, Moderation ✅, Plugin-Admin-Seiten ✅) |
 | V9 Self-contained Tokens | – | ➖ | keine JWTs; Tokens sind zufällig und serverseitig gehasht |
@@ -399,6 +399,22 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 | Maßnahme | Umsetzung | Test |
 |---|---|---|
 | Aus WordPress importierte Passwort-Hashes (`wp_phpass`: `$P$`/`$H$`, `wp_bcrypt`: `$wp$2y$` mit HMAC-SHA384-Vorhash und reines bcrypt, `wp_md5`) werden beim Login einmal geprüft und sofort durch Argon2id ersetzt. Das Verfahren kommt aus `password_scheme`, nicht aus dem Hash; Rundenzahlen sind begrenzt (phpass höchstens 2^16, bcrypt höchstens Kosten 14), Passwörter über 4096 Bytes passen nie, Vergleiche laufen in konstanter Zeit, eine fehlgeschlagene Prüfung kostet mindestens so viel wie eine Argon2id-Prüfung (sonst verriete die Antwortzeit importierte Konten), die Prüfungen zählen zur Begrenzung gleichzeitiger Hash-Berechnungen. Importierte Konten oberhalb von `member` müssen das Passwort ändern und 2FA einrichten (M7.1) | [LegacyPasswords](../core/src/main/java/de/mwmrs/nexura/core/auth/LegacyPasswords.java), [PasswordHasher](../core/src/main/java/de/mwmrs/nexura/core/auth/PasswordHasher.java), [AuthService](../core/src/main/java/de/mwmrs/nexura/core/auth/AuthService.java) | `LegacyPasswordsTest` (Testvektoren aus dem WordPress-Code, `core/src/test/php/`), `ImportedPasswordTest` |
+
+### V1 Encoding and Sanitization / V2 Validation (Importer, M7.2)
+
+| Maßnahme | Umsetzung | Test |
+|---|---|---|
+| Die WordPress-Datenbank wird nur gelesen: nur `jdbc:mariadb://` ohne Passwort und ohne `allowLocalInfile` in der Adresse, Verbindung mit `assureReadOnly` und abgeschaltetem `LOAD DATA LOCAL`, nur Prepared Statements. Das Tabellenpräfix, der einzige Wert im SQL-Text, muss `^[A-Za-z0-9_]{1,32}$` erfüllen. Das Passwort kommt nur aus einer Datei oder `NEXURA_WP_PASSWORD`, nie aus einem Argument; `toString` der Optionen enthält es nicht | [WpSource](../importer/src/main/java/de/mwmrs/nexura/importer/wp/WpSource.java), [ImportOptions](../importer/src/main/java/de/mwmrs/nexura/importer/ImportOptions.java) | `ImportOptionsTest`, `WordPressImportTest` (Nur-Lese-Benutzer) |
+| PHP-serialisierte Daten liest ein eigener Unserializer ohne Objekte, Referenzen und Enums, mit Grenzen für Größe (1 MiB), Tiefe (16) und Elemente (10 000); unlesbare Rollenangaben gelten als „keine Rolle“ (inaktives Mitglied) | [PhpUnserializer](../importer/src/main/java/de/mwmrs/nexura/importer/wp/PhpUnserializer.java) | `PhpUnserializerTest` |
+| Importierte Namen und Beschreibungen werden als Text gespeichert (Entities dekodiert, Tags entfernt) und beim Ausgeben wie alle Texte escaped; Slugs werden auf das Slug-Format gebracht | [WpText](../importer/src/main/java/de/mwmrs/nexura/importer/wp/WpText.java), [TermsStep](../importer/src/main/java/de/mwmrs/nexura/importer/steps/TermsStep.java) | `WpTextTest`, `WpMappingTest` |
+
+### V6 Authentication / V14 Data Protection (Importer, M7.2)
+
+| Maßnahme | Umsetzung | Test |
+|---|---|---|
+| Importierte Konten oberhalb von `member` müssen beim ersten Login das Passwort ändern und 2FA einrichten (`nexura.import.force-password-change`, in Produktion nicht abschaltbar). Konten ohne bekannte Rolle werden inaktiv angelegt. Vorhandene Nexura-Konten mit gleichem Benutzernamen oder gleicher E-Mail-Adresse werden nur verknüpft, nie verändert; ein Argon2id-Hash wird nie durch einen alten WordPress-Hash ersetzt | [ImportedUsers](../core/src/main/java/de/mwmrs/nexura/core/importing/ImportedUsers.java), [ProductionConfigGuard](../core/src/main/java/de/mwmrs/nexura/core/config/ProductionConfigGuard.java) | `WordPressImportTest`, `ProductionConfigGuardTest` |
+| Der Bericht enthält keine E-Mail-Adressen und keine Hashes: Benutzer erscheinen mit WordPress-ID und Login (Logins mit `@` ohne Login), Fehlermeldungen werden von Adressen befreit | [ImportReport](../importer/src/main/java/de/mwmrs/nexura/importer/report/ImportReport.java), [Importer](../importer/src/main/java/de/mwmrs/nexura/importer/Importer.java) | `WordPressImportTest` |
+| Jedes importierte Konto erzeugt `user_imported` im Auditlog, erst nach dem Commit und nie im Probelauf | [UsersStep](../importer/src/main/java/de/mwmrs/nexura/importer/steps/UsersStep.java) | `WordPressImportTest` |
 
 ## DAST (OWASP ZAP Baseline)
 
