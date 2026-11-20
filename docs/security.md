@@ -29,7 +29,7 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 | V11 Cryptography | L2 | ✅ | M2 (Argon2id, AES-GCM für TOTP-Secrets, HMAC, keine eigene Kryptografie) |
 | V12 Secure Communication | L2 | 🟡 | M0 (HSTS), TLS am Reverse Proxy |
 | V13 Configuration | L2 | 🟡 | M0, M8 |
-| V14 Data Protection | L2 | 🟡 | M0, M2 (IP-Hashes ✅), M5, M6 (Kommentar-Plugin ✅) |
+| V14 Data Protection | L2 | 🟡 | M0, M2 (IP-Hashes ✅), M5, M6 (Kommentar-Plugin ✅), M7.4 (Import ohne Kommentar-IPs ✅) |
 | V15 Secure Coding and Architecture | L2 | 🟡 | M0, M6 (Plugin-Grenzen ✅) |
 | V16 Security Logging and Error Handling | L2 | 🟡 | M0, M2 (Auditlog für Authentifizierung ✅), M3 (Rechteänderungen an Inhalten ✅, Benutzer- und Gruppenänderungen ✅, E-Mail-Änderung ✅; Einstellungsänderungen), M4 (abgewiesene Uploads, gelöschte Medien ✅), M6 (Plugin-Änderungen ✅, Theme-Wechsel und -Einstellungen ✅, Spam-Abwehr bei Kommentaren ✅, Moderation ✅) |
 | V17 WebRTC | – | ➖ | nicht verwendet |
@@ -417,6 +417,15 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 | Gleiche Bytes werden nur mit öffentlichen oder selbst importierten Medien verknüpft, nie mit fremden geschützten. Medien, die nur geschützte Inhalte als Bild verwenden, werden `protected` | [ImportedMedia](../core/src/main/java/de/mwmrs/nexura/core/importing/ImportedMedia.java) | `WordPressImportTest` |
 | Importierte Inhalte werden als Dokument gespeichert und wie die eines Admins gegen das Schema geprüft; Reste ohne Gegenstück werden `html`-Blöcke, die vor dem Speichern `HtmlSanitizer` durchlaufen. Skripte, Formulare und iframes fremder Anbieter entfallen; Link-Ziele müssen `UrlPolicy` erfüllen | [DocumentBuilder](../importer/src/main/java/de/mwmrs/nexura/importer/convert/DocumentBuilder.java), [ImportedContents](../core/src/main/java/de/mwmrs/nexura/core/importing/ImportedContents.java) | `DocumentBuilderTest` |
 | Gutenberg-Kommentare werden mit begrenzter Tiefe geparst; ungültiges JSON in Block-Attributen wird ignoriert | [GutenbergParser](../importer/src/main/java/de/mwmrs/nexura/importer/convert/GutenbergParser.java) | `GutenbergParserTest` |
+
+### V14 Data Protection / V5 Validation (Importer, M7.4)
+
+| Maßnahme | Umsetzung | Test |
+|---|---|---|
+| IP-Adressen importierter Kommentare werden nicht gespeichert (auch nicht gehasht). E-Mail-Adresse und Website gibt es nur bei Gastkommentaren (`author_email`, `author_url`, nur http(s)); der Bericht nennt weder Namen noch E-Mail-Adressen von Kommentierenden | [CommentsStep](../importer/src/main/java/de/mwmrs/nexura/importer/steps/CommentsStep.java), [PluginComments](../importer/src/main/java/de/mwmrs/nexura/importer/steps/PluginComments.java) | `WordPressImportTest.importsCommentsOnceThePluginIsEnabled` |
+| Kommentar-HTML wird reiner Text (jsoup; Skripte entfallen) und wie alle Kommentare beim Ausgeben escaped; höchstens 20 000 Zeichen | [CommentText](../importer/src/main/java/de/mwmrs/nexura/importer/convert/CommentText.java) | `CommentTextTest` |
+| Menü-Adressen müssen `UrlPolicy` erfüllen; es gelten die Grenzen des Admins | [ImportedMenus](../core/src/main/java/de/mwmrs/nexura/core/importing/ImportedMenus.java) | `WordPressImportTest.importsMenusAndRedirects` |
+| Weiterleitungen nur für Inhalte, die Gäste sehen (sonst verriete das Ziel den Slug), nie von Systempfaden, nie auf eine andere Weiterleitung und nie von einer Adresse, die in Nexura eine Seite ist; Quellen werden wie im Admin geprüft (`RedirectPaths.isValidSource`) | [ImportedRedirects](../core/src/main/java/de/mwmrs/nexura/core/importing/ImportedRedirects.java), [RedirectsStep](../importer/src/main/java/de/mwmrs/nexura/importer/steps/RedirectsStep.java) | `WordPressImportTest`, `WpPermalinksTest` |
 
 ### V6 Authentication / V14 Data Protection (Importer, M7.2)
 

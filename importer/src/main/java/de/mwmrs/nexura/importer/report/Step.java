@@ -10,7 +10,8 @@ public enum Step {
     CONTENT("Inhalte"),
     COMMENTS("Kommentare"),
     MENUS("Menüs"),
-    SETTINGS("Einstellungen");
+    SETTINGS("Einstellungen"),
+    REDIRECTS("Weiterleitungen");
 
     private final String title;
 

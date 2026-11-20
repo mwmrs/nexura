@@ -23,7 +23,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 /**
  * Redirects for the admin (SPEC §5.3, §14). Only editors and admins read and manage them. A source
@@ -33,9 +32,8 @@ import java.util.regex.Pattern;
 @ApplicationScoped
 public class RedirectManager {
 
-    static final int MAX_PATH = 2048;
+    static final int MAX_PATH = RedirectPaths.MAX_PATH;
     private static final Set<Integer> STATUS_CODES = Set.of(301, 302, 410);
-    private static final Pattern SOURCE = Pattern.compile("^/[\\x21-\\x7e]+$");
     private static final int MAX_HOPS = 32;
 
     private final EntityManager entityManager;
@@ -159,9 +157,7 @@ public class RedirectManager {
             violations.add(new Violation("sourcePath", "must not be empty"));
             return null;
         }
-        if (path.length() > MAX_PATH || !SOURCE.matcher(path).matches() || path.endsWith("/")
-                || path.contains("//") || path.contains("\\") || path.contains("?") || path.contains("#")
-                || path.contains("/./") || path.contains("/../") || path.endsWith("/.") || path.endsWith("/..")) {
+        if (!RedirectPaths.isValidSource(path)) {
             violations.add(new Violation("sourcePath", "must be a path like /old/page (no trailing slash, query"
                     + " or fragment; other characters than ASCII as %XX)"));
             return null;
