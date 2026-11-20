@@ -80,7 +80,7 @@ class WordPressImportTest {
         assertEquals(before, counts());
         assertEquals(8, report.section(Step.USERS).counts().get("neu angelegt"));
         assertEquals(4, report.section(Step.MEDIA).counts().get("neu angelegt"));
-        assertEquals(9, report.section(Step.CONTENT).counts().get("neu angelegt"));
+        assertEquals(11, report.section(Step.CONTENT).counts().get("neu angelegt"));
         assertTrue(report.markdown().contains("Probelauf"));
         assertNoPersonalData(report);
     }
@@ -210,8 +210,13 @@ class WordPressImportTest {
         // only linked, never in content_media: stays public so that it can be opened
         assertEquals(MediaVisibility.PUBLIC, medium("flyer.pdf").visibility);
 
-        // content: 6 posts and 3 pages; no revision, auto-draft or trash
-        assertEquals(9, lastReport.section(Step.CONTENT).counts().get("neu angelegt"), text);
+        // content: 8 posts and 3 pages; no revision, auto-draft or trash
+        assertEquals(11, lastReport.section(Step.CONTENT).counts().get("neu angelegt"), text);
+        // content needs an author: without an imported one, the first admin owns it
+        long admin = user("admin").id;
+        assertEquals(admin, imported("post", 109).authorId);
+        assertEquals(admin, imported("post", 110).authorId);
+        assertTrue(text.contains("Beitrag 110 („Ohne Autor B“): Autor nicht importiert, dem ersten Admin zugeordnet"), text);
         Content post = content(ContentType.POST, "bilder-mehr");
         assertEquals("Bilder & mehr", post.title);
         assertEquals(ContentStatus.PUBLISHED, post.status);
@@ -293,6 +298,7 @@ class WordPressImportTest {
                 + " SELECT 'user_deactivated', id, '{}'::jsonb FROM app_user WHERE username = 'multi'").executeUpdate());
         Map<String, Long> before = counts();
         long leserVersion = user("leser").version;
+        long pageVersion = imported("page", 201).version;
 
         ImportReport report = importer.run(options(false, EnumSet.allOf(Step.class), "wp_"));
         String text = report.markdown();
@@ -332,6 +338,8 @@ class WordPressImportTest {
         assertEquals("In Nexura", content(ContentType.POST, "klassisch").title);
         assertTrue(text.contains("Beitrag 105 („Neu aus WP“): seit dem Import in Nexura bearbeitet"), text);
         assertEquals("Basteln mit Kindern", medium("foto.jpg").altText);
+        // unchanged content is not written again (no new version, no conflict for open editors)
+        assertEquals(pageVersion, imported("page", 201).version);
     }
 
     @Test

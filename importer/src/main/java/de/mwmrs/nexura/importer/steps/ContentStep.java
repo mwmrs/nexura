@@ -82,7 +82,8 @@ public class ContentStep implements ImportStep {
             String label = (item.type().equals("page") ? "Seite " : "Beitrag ") + item.id() + " („"
                     + WpText.decodeEntities(item.title()) + "“)";
             Remarks remarks = new Remarks();
-            ObjectNode body = new DocumentBuilder(links, remarks).document(item.content());
+            DocumentBuilder builder = new DocumentBuilder(links, remarks);
+            ObjectNode body = builder.document(item.content());
             boolean page = item.type().equals("page");
             boolean protectedByPassword = item.password() != null && !item.password().isEmpty();
             if (protectedByPassword) {
@@ -98,7 +99,7 @@ public class ContentStep implements ImportStep {
                     item.name() == null || item.name().isBlank() ? null : WpText.percentDecode(item.name()),
                     WpText.plainText(item.excerpt()),
                     body,
-                    item.content(),
+                    builder.cleanHtml(item.content()),
                     target(ImportedUsers.TYPE, item.author()).orElse(null),
                     page && item.parent() > 0 ? target(ImportedContents.PAGE, item.parent()).orElse(null) : null,
                     item.menuOrder(),
@@ -109,9 +110,6 @@ public class ContentStep implements ImportStep {
                     terms(relationships.getOrDefault(item.id(), List.of()))));
             report.count(result.outcome());
             result.notes().forEach(note -> report.remark("Hinweise", label + ": " + note));
-            if (target(ImportedUsers.TYPE, item.author()).isEmpty()) {
-                report.remark("Hinweise", label + ": Autor nicht importiert, ohne Autor übernommen");
-            }
             if (result.outcome() != Outcome.KEPT && ImportedContents.hasHtmlBlock(body)) {
                 report.remark(ADMIN_ONLY, label);
             }

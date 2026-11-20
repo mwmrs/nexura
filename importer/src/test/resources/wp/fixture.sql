@@ -267,6 +267,8 @@ https://www.youtube.com/watch?v=dQw4w9WgXcQ
     (108, 1, '2024-05-02 12:00:00', '2024-05-02 10:00:00', 'Weg', 'Papierkorb', '', 'trash', 'open', '', 'weg', 0, 0, 'post'),
     (201, 1, '2024-01-02 12:00:00', '2024-01-02 11:00:00', '<!-- wp:paragraph --><p>Der Vorstand</p><!-- /wp:paragraph -->', 'Vorstand', '', 'publish', 'closed', '', 'vorstand', 200, 2, 'page'),
     (200, 1, '2024-01-01 12:00:00', '2024-01-01 11:00:00', '<!-- wp:heading --><h2 class="wp-block-heading">Wir</h2><!-- /wp:heading -->', 'Verein', '', 'publish', 'closed', '', 'verein', 0, 1, 'page'),
+    (109, 5, '2024-05-06 12:00:00', '2024-05-06 10:00:00', '<!-- wp:paragraph --><p>Vom übersprungenen Benutzer</p><!-- /wp:paragraph -->', 'Ohne Autor A', '', 'publish', 'open', '', 'ohne-autor-a', 0, 0, 'post'),
+    (110, 99, '2024-05-07 12:00:00', '2024-05-07 10:00:00', '<!-- wp:paragraph --><p>Von einem gelöschten Benutzer</p><!-- /wp:paragraph -->', 'Ohne Autor B', '', 'publish', 'open', '', 'ohne-autor-b', 0, 0, 'post'),
     (202, 1, '2024-01-03 12:00:00', '2024-01-03 11:00:00', '<!-- wp:paragraph --><p>Verwaist</p><!-- /wp:paragraph -->', 'Ohne Eltern', '', 'publish', 'closed', '', 'ohne-eltern', 999, 0, 'page');
 
 INSERT INTO wp_term_relationships (object_id, term_taxonomy_id) VALUES

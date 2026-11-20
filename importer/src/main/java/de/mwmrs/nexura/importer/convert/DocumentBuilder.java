@@ -728,9 +728,13 @@ public final class DocumentBuilder {
         out.add(paragraphNode(run));
     }
 
-    /** A sanitized html block, with own links and uploads rewritten; dropped if nothing is left. */
-    private void htmlNode(String html, String tag, ArrayNode out) {
-        Element body = Jsoup.parseBodyFragment(html).body();
+    /**
+     * HTML with own links and uploads rewritten like in documents: links to imported files point to
+     * the medium, own addresses become paths, links to files that were not imported become text,
+     * images that were not imported are removed. Not sanitized; the caller does that.
+     */
+    public String cleanHtml(String html) {
+        Element body = Jsoup.parseBodyFragment(html == null ? "" : html).body();
         for (Element a : body.select("a[href]")) {
             Optional<String> href = href(a.attr("href"), a.text(), F.arrayNode());
             if (href.isPresent()) {
@@ -743,10 +747,20 @@ public final class DocumentBuilder {
             Links.Upload upload = links.upload(img.attr("src"));
             if (upload instanceof Links.Upload.Imported imported) {
                 img.attr("src", imported.path());
+                img.removeAttr("srcset");
             } else {
                 img.remove();
             }
         }
+        for (Element iframe : body.select("iframe")) {
+            iframe.remove();
+        }
+        return body.html();
+    }
+
+    /** A sanitized html block, with own links and uploads rewritten; dropped if nothing is left. */
+    private void htmlNode(String html, String tag, ArrayNode out) {
+        Element body = Jsoup.parseBodyFragment(cleanHtml(html)).body();
         String sanitized = HtmlSanitizer.sanitize(body.html()).toString().strip();
         Element check = Jsoup.parseBodyFragment(sanitized).body();
         if (check.text().isBlank() && check.select("img, hr").isEmpty()) {

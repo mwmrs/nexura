@@ -158,6 +158,19 @@ class DocumentBuilderTest {
     }
 
     @Test
+    void fallbackHtmlKeepsNoOldAddress() {
+        String html = new DocumentBuilder(new FakeLinks(), remarks).cleanHtml("""
+                <!-- wp:paragraph --><p><a href="https://famz.test/x/">intern</a>
+                <a href="https://famz.test/wp-content/uploads/2024/05/folge.mp3">Folge</a>
+                <img src="https://famz.test/wp-content/uploads/2024/05/foto-300x200.jpg" srcset="https://famz.test/a.jpg 300w">
+                <img src="https://famz.test/wp-content/uploads/2024/05/fehlt.jpg"></p><!-- /wp:paragraph -->""");
+        assertFalse(html.contains("famz.test"), html);
+        assertFalse(html.contains("wp-content"), html);
+        assertTrue(html.contains("href=\"/x/\""), html);
+        assertTrue(html.contains("src=\"/media/" + FakeLinks.IMAGE_10 + "/original.webp\""), html);
+    }
+
+    @Test
     void emptyContentGivesAnEmptyParagraph() {
         assertEquals(List.of("paragraph"), types(convert("")));
         assertEquals(List.of("paragraph"), types(convert("<!-- wp:paragraph --><p></p><!-- /wp:paragraph -->")));

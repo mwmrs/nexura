@@ -111,7 +111,7 @@ public class ImportedContents {
             content.title = "(ohne Titel)";
         }
         content.excerpt = text(source.excerpt(), MAX_EXCERPT);
-        content.authorId = source.authorId();
+        content.authorId = source.authorId() != null ? source.authorId() : fallbackAuthor(notes);
         content.parentId = source.type() == ContentType.PAGE ? parent(source.parentId(), content.id) : null;
         content.menuOrder = source.menuOrder();
         content.featuredMediaId = source.featuredMediaId();
@@ -137,6 +137,16 @@ public class ImportedContents {
         mappings.put(system, type, source.sourceId(), content.id, false);
         siteChanged.fire(new SiteChanged(created ? "content imported" : "content import updated"));
         return Result.of(created ? Outcome.CREATED : Outcome.UPDATED, content.id, notes);
+    }
+
+    /** Content needs an author: without an imported one, the first active admin takes it. */
+    private Long fallbackAuthor(List<String> notes) {
+        Long admin = entityManager.createQuery("select u.id from AppUser u where u.role = ?1 and u.active = true"
+                        + " order by u.id", Long.class)
+                .setParameter(1, Role.ADMIN).setMaxResults(1).getResultStream().findFirst()
+                .orElseThrow(() -> new IllegalStateException("no active admin to own content without author"));
+        notes.add("Autor nicht importiert, dem ersten Admin zugeordnet");
+        return admin;
     }
 
     /** True if the document contains an {@code html} block, which only admins may save (SPEC §7.1). */
