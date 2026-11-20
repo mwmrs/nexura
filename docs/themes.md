@@ -68,7 +68,7 @@ Admin unter **Design**, ohne Neustart.
 ### Beispiel: Theme ohne Tailwind
 
 [`examples/themes/plain`](../examples/themes/plain) ist ein vollständiges Theme ohne Build-Schritt:
-handgeschriebenes CSS, kein JavaScript, eigene Bereiche (`masthead`, `aside`, `colophon`,
+handgeschriebenes CSS, kein JavaScript (Embeds laden nach Klick über `?embeds=1`), eigene Bereiche (`masthead`, `aside`, `colophon`,
 `front-page`, `front-page-members`), eigene Layout-Varianten (`full-width` für Beiträge, `narrow`
 für Seiten) und zwei Einstellungen. Im Dev-Modus und in den Tests ist `examples/themes` das
 Theme-Verzeichnis; für einen Compose-Stack kopiert man es nach `deploy/themes/plain`.
@@ -311,6 +311,16 @@ nur schmaler als das Original) und das Original; `src` ist die größte Variante
 (`content`, `wide`, `full`). Das Attribut `sizes` legt das Partial fest, weil nur das Theme
 die Spaltenbreiten kennt. Ein gelöschtes Medium fehlt in der Ausgabe; eine Galerie ohne Bilder
 entfällt.
+
+Embeds (`blocks/embed.html`) erhalten `block.attrs.embed` mit `providerName`, `kind` (`video` oder
+`chart`, dazu `chart` als Wahrheitswert), `playerUrl` (mit Autoplay, für das Laden per Skript),
+`frameUrl` (ohne Autoplay), `watchUrl` und `anchor` (eindeutige ID), außerdem `block.attrs.load`.
+Ohne `load` zeigt das Partial einen Hinweis und den Link „Video abspielen“ bzw. „Diagramm
+anzeigen“ (`nx-embed-play`) auf dieselbe Seite mit `?embeds=1#<anchor>`; mit `load` (nach diesem
+Klick) rendert es das iframe (`nx-embed-frame`) direkt. So laden Embeds auch in Themes ohne
+JavaScript erst nach dem Klick. Ein Theme mit Skript kann den Klick abfangen und den Player an Ort
+und Stelle einsetzen (das Standard-Theme tut das mit `data-nx-embed-src`). Die Höhe der iframes
+regelt das Theme-CSS (`nx-embed-chart` für Diagramme).
 
 ## Sicherheitsregeln für Themes
 

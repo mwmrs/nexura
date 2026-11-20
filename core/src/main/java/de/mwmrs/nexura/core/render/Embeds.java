@@ -29,6 +29,16 @@ public final class Embeds {
         public boolean chart() {
             return "chart".equals(kind);
         }
+
+        /** The player for loading in the page itself, without autoplay (several may load at once). */
+        public String frameUrl() {
+            return playerUrl.replace("?autoplay=1", "").replace("&autoplay=1", "");
+        }
+
+        /** An anchor for the embed, so that the page opens where the visitor clicked. */
+        public String anchor() {
+            return "nx-embed-" + provider + "-" + videoId;
+        }
     }
 
     private static final Set<String> SCHEMES = Set.of("http", "https");

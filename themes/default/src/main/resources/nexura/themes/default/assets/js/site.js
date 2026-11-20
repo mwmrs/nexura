@@ -23,7 +23,9 @@
     const src = embed.dataset.nxEmbedSrc;
     const button = embed.querySelector('.nx-embed-play');
     if (!button || !allowed.some((prefix) => src.startsWith(prefix))) continue;
-    button.addEventListener('click', () => {
+    // Without this script, the link loads the page again with ?embeds=1 (players rendered by the server).
+    button.addEventListener('click', (event) => {
+      event.preventDefault();
       const frame = document.createElement('iframe');
       frame.src = src;
       frame.title = embed.dataset.nxEmbedTitle || 'Eingebetteter Inhalt';

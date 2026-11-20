@@ -110,6 +110,18 @@ class RenderCacheSiteTest {
     }
 
     @Test
+    void loadedEmbedsAreAVariantOfTheirOwn() {
+        String path = "/" + page("cache-embed");
+        QuarkusTransaction.requiringNew().run(() -> entityManager.createNativeQuery("UPDATE content SET body = "
+                + "CAST('{\"type\":\"doc\",\"content\":[{\"type\":\"embed\",\"attrs\":{\"url\":"
+                + "\"https://datawrapper.dwcdn.net/AbC12/3/\"}}]}' AS jsonb) WHERE slug = 'cache-embed'").executeUpdate());
+        get(path).statusCode(200).body(not(containsString("<iframe")));
+        get(path + "?embeds=1").statusCode(200).body(containsString("<iframe"));
+        get(path).statusCode(200).body(not(containsString("<iframe")));
+        get(path + "?embeds=1").statusCode(200).body(containsString("<iframe"));
+    }
+
+    @Test
     @TestSecurity(user = "admin")
     void signedInVisitorsNeverGetCachedPages() {
         String path = "/" + page("cache-signed-in");

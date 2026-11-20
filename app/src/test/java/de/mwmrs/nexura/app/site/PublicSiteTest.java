@@ -177,6 +177,22 @@ class PublicSiteTest {
     }
 
     @Test
+    void embedsLoadWithoutJavaScriptAfterTheClick() {
+        String path = post("alle-blocktypen");
+        // the link to load the player works without JavaScript: the same page with ?embeds=1
+        get(path).statusCode(200)
+                .body(containsString("id=\"nx-embed-youtube-dQw4w9WgXcQ\""))
+                .body(containsString("href=\"?embeds=1#nx-embed-youtube-dQw4w9WgXcQ\""))
+                .body(not(containsString("<iframe")));
+        // after the click the server renders the player, without autoplay
+        get(path + "?embeds=1").statusCode(200)
+                .body(containsString("<iframe class=\"nx-embed-frame\" src=\"https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ\""))
+                .body(not(containsString("autoplay=1")))
+                .body(not(containsString("style=")));
+        get(path + "?embeds=yes").statusCode(200).body(not(containsString("<iframe")));
+    }
+
+    @Test
     void membersContentRedirectsGuestsToLogin() {
         String path = post("neuigkeiten-fuer-mitglieder");
         get(path).statusCode(302)

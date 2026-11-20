@@ -1,15 +1,21 @@
-{! No request to the provider until the visitor clicks; embed.js then inserts the player (SPEC §7.2). !}
-<figure class="{block.classes}">
-  {#if block.attrs.embed.chart}
+{! No request to the provider until the visitor clicks (SPEC §7.2). The link loads the page again with
+   ?embeds=1, which renders the player directly, so it works without JavaScript; the default theme's
+   site.js loads it in place instead. !}
+<figure class="{block.classes}" id="{block.attrs.embed.anchor}">
+  {#if block.attrs.load}
+  <div class="nx-embed{#if block.attrs.embed.chart} nx-embed-chart{/if}">
+    <iframe class="nx-embed-frame" src="{block.attrs.embed.frameUrl}" title="{#if block.attrs.embed.chart}Diagramm{#else}Video{/if} bei {block.attrs.embed.providerName}" allow="fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" loading="lazy"></iframe>
+  </div>
+  {#else if block.attrs.embed.chart}
   <div class="nx-embed nx-embed-chart" data-nx-embed-src="{block.attrs.embed.playerUrl}" data-nx-embed-title="Diagramm bei {block.attrs.embed.providerName}">
     <p class="nx-embed-notice">Dieses Diagramm wird von {block.attrs.embed.providerName} bereitgestellt. Beim Anzeigen werden Daten an {block.attrs.embed.providerName} übertragen.</p>
-    <button type="button" class="nx-embed-play">Diagramm anzeigen</button>
+    <a class="nx-embed-play" href="?embeds=1#{block.attrs.embed.anchor}" rel="nofollow">Diagramm anzeigen</a>
     <a class="nx-embed-link" href="{block.attrs.embed.watchUrl}" rel="noopener noreferrer">Auf {block.attrs.embed.providerName} ansehen</a>
   </div>
   {#else}
   <div class="nx-embed" data-nx-embed-src="{block.attrs.embed.playerUrl}" data-nx-embed-title="Video bei {block.attrs.embed.providerName}">
     <p class="nx-embed-notice">Dieses Video wird von {block.attrs.embed.providerName} bereitgestellt. Beim Abspielen werden Daten an {block.attrs.embed.providerName} übertragen.</p>
-    <button type="button" class="nx-embed-play">Video abspielen</button>
+    <a class="nx-embed-play" href="?embeds=1#{block.attrs.embed.anchor}" rel="nofollow">Video abspielen</a>
     <a class="nx-embed-link" href="{block.attrs.embed.watchUrl}" rel="noopener noreferrer">Auf {block.attrs.embed.providerName} ansehen</a>
   </div>
   {/if}

@@ -135,6 +135,7 @@ public class BlockRenderer {
                     return "";
                 }
                 values.put("embed", embed.get());
+                values.put("load", EmbedConsent.given());
                 text(attrs, "caption", values);
                 content = "";
             }
