@@ -102,7 +102,8 @@ public class ViewMapper {
                         label(post.publishedAt, site),
                         author(authors.get(post.authorId)),
                         terms(terms.getOrDefault(post.id, List.of()), Taxonomy.CATEGORY),
-                        post.featuredMediaId == null ? null : images.get(post.featuredMediaId)))
+                        post.featuredMediaId == null ? null : images.get(post.featuredMediaId),
+                        FormatView.of(post.format)))
                 .toList();
     }
 
@@ -141,6 +142,7 @@ public class ViewMapper {
                 terms(terms, Taxonomy.CATEGORY),
                 terms(terms, Taxonomy.TAG),
                 content.layout,
+                FormatView.of(content.format),
                 new SeoView(
                         text(seo, "title", content.title),
                         description(content),

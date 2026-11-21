@@ -7,6 +7,7 @@
   import type { BlockIssue } from '../lib/editor/document';
   import RichText from '../lib/editor/RichText.svelte';
   import { dateTime, idParam } from '../lib/format';
+  import { FORMATS } from '../lib/formats';
   import { t } from '../lib/i18n';
   import type { MessageKey } from '../lib/i18n/de';
   import { BASE, type Router } from '../lib/router.svelte';
@@ -419,6 +420,24 @@
           <p class="text-sm text-gray-600">{t('acl.afterSave')}</p>
         {/if}
       </section>
+
+      {#if draft.type === 'post'}
+        <section class="rounded border border-gray-200 bg-white p-4">
+          <Field id="content-format" label={t('editor.contentFormat')} error={errors.format}>
+            <select
+              id="content-format"
+              class="w-full rounded border border-gray-300 px-2 py-1.5"
+              disabled={!editable}
+              bind:value={draft.form.format}
+            >
+              <option value="">{t('editor.noFormat')}</option>
+              {#each FORMATS as format (format)}
+                <option value={format}>{t(`format.${format}`)}</option>
+              {/each}
+            </select>
+          </Field>
+        </section>
+      {/if}
 
       {#if layouts.length > 0 || form.layout}
         <section class="rounded border border-gray-200 bg-white p-4">

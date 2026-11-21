@@ -312,6 +312,30 @@ a {
   color: inherit;
 }
 
+/* Journalistic format of a post (SPEC §5.2); breaking news stands out, the others stay quiet. */
+.format-badge,
+.nx-format {
+  @apply inline-block rounded px-2 py-0.5 text-xs font-semibold tracking-wide uppercase;
+  border: 1px solid var(--color-border);
+  color: var(--color-muted);
+}
+
+.format-badge.format-breaking,
+.nx-format.nx-format-breaking {
+  border-color: #b91c1c;
+  background: #b91c1c;
+  color: #ffffff;
+}
+
+.post-card-format,
+.entry-format {
+  @apply m-0;
+}
+
+.entry-format {
+  @apply mb-2;
+}
+
 .post-card-excerpt {
   @apply m-0;
 }

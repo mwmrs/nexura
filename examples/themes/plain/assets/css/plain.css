@@ -136,6 +136,11 @@ mark { background: color-mix(in srgb, var(--accent) 25%, transparent); color: in
 .nx-widget-title { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 0.5rem; }
 .nx-post-list, .nx-term-list { list-style: none; margin: 0; padding: 0; }
 .nx-post-item, .nx-term-list li { padding: 0.35rem 0; border-bottom: 1px solid var(--line); }
+/* Journalistic format of a post (SPEC §5.2): a quiet line above the title, breaking news in the accent. */
+.format-label,
+.nx-format { display: block; margin: 0; font-family: var(--font-ui); font-size: 0.75rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.format-label.format-breaking,
+.nx-format.nx-format-breaking { color: var(--accent); font-weight: 700; }
 .nx-post-title { font-size: 1rem; margin: 0; }
 .nx-post-item time, .nx-term-count { color: var(--muted); font-size: 0.85rem; }
 .front .nx-post-title { font-size: 1.25rem; }

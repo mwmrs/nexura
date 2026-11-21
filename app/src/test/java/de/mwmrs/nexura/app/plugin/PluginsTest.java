@@ -325,7 +325,7 @@ class PluginsTest {
         OffsetDateTime publishedAt = status == ContentStatus.PUBLISHED
                 ? OffsetDateTime.parse("2001-02-15T12:00:00Z") : null;
         return new ContentInput(ContentType.POST, title, slug, null, doc, status, Visibility.PUBLIC, false, null,
-                null, null, null, null, null, publishedAt, List.of());
+                null, null, null, null, null, null, publishedAt, List.of());
     }
 
     private Content load(long id) {

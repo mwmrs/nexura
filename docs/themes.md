@@ -163,8 +163,8 @@ Zugriffskontrolle bereits für den Betrachter gefiltert.
 | `regions` | `regions.<bereich>` ist wahr, wenn der Bereich für diesen Betrachter Widgets enthält |
 | `layout` | aktive Layout-Variante oder leer |
 | `template` | Name des gewählten Templates (z. B. für eine Klasse am `<body>`) |
-| `content` | Beitrag oder Seite: `type`, `title`, `slug`, `url`, `excerpt`, `body` (fertiges HTML), `featuredImage` (Beitragsbild als Bild-Objekt, sonst leer), `author` (`name`, `url`), `publishedIso`, `publishedLabel`, `categories`, `tags`, `layout`, `seo` (wie oben), `isPublic`; dazu Werte aus Plugins, siehe [Daten aus Plugins](#daten-aus-plugins) |
-| `posts` | Beitragsliste: `items` (je `title`, `url`, `excerpt`, `publishedIso`, `publishedLabel`, `author`, `categories`, `featuredImage` (Beitragsbild als Bild-Objekt, sonst leer)) und `pagination` (`page`, `pageCount`, `total`, `previousUrl`, `nextUrl`) |
+| `content` | Beitrag oder Seite: `type`, `title`, `slug`, `url`, `excerpt`, `body` (fertiges HTML), `featuredImage` (Beitragsbild als Bild-Objekt, sonst leer), `author` (`name`, `url`), `publishedIso`, `publishedLabel`, `categories`, `tags`, `layout`, `format` (siehe unten), `seo` (wie oben), `isPublic`; dazu Werte aus Plugins, siehe [Daten aus Plugins](#daten-aus-plugins) |
+| `posts` | Beitragsliste: `items` (je `title`, `url`, `excerpt`, `publishedIso`, `publishedLabel`, `author`, `categories`, `featuredImage` (Beitragsbild als Bild-Objekt, sonst leer), `format`) und `pagination` (`page`, `pageCount`, `total`, `previousUrl`, `nextUrl`) |
 | `previous`, `next` | Nachbarbeiträge in der Einzelansicht (oder leer), mit denselben Feldern wie die Einträge von `posts` |
 | `term` | Kategorie oder Schlagwort im Archiv: `taxonomy`, `name`, `slug`, `url`, `description`, `feedUrl` (RSS-Feed der Kategorie, bei Schlagwörtern leer) |
 | `author` | Autor im Archiv: `name`, `url` |
@@ -174,6 +174,28 @@ Zugriffskontrolle bereits für den Betrachter gefiltert.
 | `preview` | wahr in der Vorschau (`/preview/{token}`) mit dem Zwischenstand aus dem Editor, sonst falsch. Das Standard-Theme zeigt dann einen Hinweis oben auf der Seite |
 
 Nicht zutreffende Objekte sind vorhanden, aber leer. `{#if content}` ist deshalb immer erlaubt.
+
+**Format eines Beitrags.** `format` ist bei Beiträgen mit Format ein Objekt mit `code` und `label`,
+sonst leer (normale Meldung, alle Seiten). Die Redaktion wählt es im Editor aus einer festen Liste:
+
+| `code` | `label` |
+|---|---|
+| `breaking` | Eilmeldung |
+| `liveblog` | Liveblog |
+| `video` | Video |
+| `commentary` | Kommentar |
+| `analysis` | Analyse |
+| `opinion` | Meinung |
+| `faq` | FAQ |
+| `background` | Hintergrund |
+| `interview` | Interview |
+| `feature` | Reportage |
+| `fact-check` | Faktencheck |
+
+`code` eignet sich als CSS-Klasse, `label` als sichtbarer Text, zum Beispiel
+`{#if post.format}<span class="format-badge format-{post.format.code}">{post.format.label}</span>{/if}`.
+Die Standard-Widgets `recent-posts` und `featured-post` geben das Format als
+`<span class="nx-format nx-format-<code>">` aus.
 
 ### Daten aus Plugins
 

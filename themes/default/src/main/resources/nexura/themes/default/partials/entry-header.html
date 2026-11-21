@@ -1,4 +1,7 @@
 <header class="entry-header">
+  {#if content.format}
+  <p class="entry-format"><span class="format-badge format-{content.format.code}">{content.format.label}</span></p>
+  {/if}
   {#if content.categories}
   <p class="entry-categories">{#for term in content.categories}<a href="{term.url}">{term.name}</a>{#if term_hasNext}, {/if}{/for}</p>
   {/if}

@@ -1,6 +1,7 @@
 package de.mwmrs.nexura.core.editing;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import de.mwmrs.nexura.core.content.ContentFormat;
 import de.mwmrs.nexura.core.content.ContentStatus;
 import de.mwmrs.nexura.core.content.ContentType;
 import de.mwmrs.nexura.core.content.Visibility;
@@ -18,13 +19,14 @@ import java.util.UUID;
  * update; on create the slug is derived from the title, the status is {@code draft}, the visibility
  * {@code public}, and sub-pages inherit access from their parent. {@code publishedAt} keeps the
  * current time of published or scheduled content and becomes now when content is published
- * without one. {@code excerpt}, {@code layout}, {@code seo}, {@code featuredMediaId}, {@code termIds} and
+ * without one. {@code excerpt}, {@code layout}, {@code format}, {@code seo}, {@code featuredMediaId}, {@code termIds} and
  * {@code parentId}
  * are cleared when omitted. Changing the parent page requires {@code aclInherit}, so that moving a
  * page never silently ends inheritance.
  *
  * @param body ProseMirror document, validated against the block schema (SPEC §7.2)
  * @param featuredMediaId the featured image, a medium of type image
+ * @param format journalistic format, posts only (SPEC §5.2)
  * @param publishedAt publication time; a future time schedules the content
  */
 public record ContentInput(
@@ -39,6 +41,7 @@ public record ContentInput(
         Long parentId,
         Integer menuOrder,
         String layout,
+        ContentFormat format,
         Boolean commentsEnabled,
         Seo seo,
         UUID featuredMediaId,

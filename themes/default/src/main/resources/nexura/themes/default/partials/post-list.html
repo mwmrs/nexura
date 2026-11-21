@@ -3,6 +3,7 @@
 <div class="post-grid">
   {#for post in posts.items}
   <article class="post-card">
+    {#if post.format}<p class="post-card-format"><span class="format-badge format-{post.format.code}">{post.format.label}</span></p>{/if}
     <h2 class="post-card-title"><a href="{post.url}">{post.title}</a></h2>
     <p class="post-card-meta"><time datetime="{post.publishedIso}">{post.publishedLabel}</time>{#if post.author} · {post.author.name}{/if}</p>
     {#if post.excerpt}<p class="post-card-excerpt">{post.excerpt}</p>{/if}

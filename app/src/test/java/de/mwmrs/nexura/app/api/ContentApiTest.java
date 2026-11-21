@@ -4,6 +4,7 @@ import static io.restassured.RestAssured.given;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.mwmrs.nexura.app.testing.Accounts;
@@ -110,6 +111,31 @@ class ContentApiTest {
         assertEquals(200, updated.statusCode());
         assertEquals(published.jsonPath().getString("publishedAt"), updated.jsonPath().getString("publishedAt"));
         assertEquals(200, given().get("/2001/02/" + P + "datiert").statusCode());
+    }
+
+    /** SPEC §5.2: only posts have a format; like the layout it is cleared when an update omits it. */
+    @Test
+    void postsHaveAFormatFromTheFixedList() {
+        ExtractableResponse<Response> created = create("author", Map.of("type", "post", "title", "Eingeordnet",
+                "format", "fact-check"));
+        assertEquals(201, created.statusCode());
+        assertEquals("fact-check", created.jsonPath().getString("format"));
+        long id = created.jsonPath().getLong("id");
+        assertEquals("fact-check", as("author").get(CONTENTS + "/" + id).jsonPath().getString("format"));
+
+        ExtractableResponse<Response> changed = as("author").api("PUT", CONTENTS + "/" + id,
+                Map.of("type", "post", "title", "Eingeordnet", "format", "breaking"), "\"0\"");
+        assertEquals("breaking", changed.jsonPath().getString("format"));
+        ExtractableResponse<Response> cleared = as("author").api("PUT", CONTENTS + "/" + id,
+                Map.of("type", "post", "title", "Eingeordnet"), "\"1\"");
+        assertEquals(200, cleared.statusCode());
+        assertNull(cleared.jsonPath().getString("format"));
+
+        assertEquals(400, create("author", Map.of("type", "post", "title", "x", "format", "gossip")).statusCode());
+        ExtractableResponse<Response> page = create("author", Map.of("type", "page", "title", "x",
+                "format", "analysis"));
+        assertEquals(422, page.statusCode());
+        assertEquals("format", page.jsonPath().getString("errors[0].field"));
     }
 
     /** Moving a page could end inheritance and expose it; the client has to say so explicitly. */

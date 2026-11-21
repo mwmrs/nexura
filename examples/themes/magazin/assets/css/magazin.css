@@ -443,6 +443,23 @@ button:hover, .nx-button:hover { background: var(--heading); border-color: var(-
   text-decoration: none;
 }
 .cat-labels a:hover { background: var(--heading); color: var(--bg); }
+/* Journalistic format of a post (SPEC §5.2): breaking news on the accent, the others outlined. */
+.format-badge {
+  display: inline-block;
+  margin: 0 0 0.4rem;
+  padding: 0 0.45rem;
+  border: 1px solid var(--heading);
+  border-radius: var(--radius);
+  color: var(--heading);
+  font-family: var(--font-heading);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.5;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.format-badge.format-breaking { border-color: var(--accent-strong); background: var(--accent-strong); color: var(--on-accent); }
+.ticker-bar .ticker .format-badge { display: none; }
 .post-grid { list-style: none; margin: 0; padding: 0; }
 .card-media { display: block; overflow: hidden; border-radius: var(--radius-media); background: var(--surface); }
 .card-media img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform 0.4s ease; }

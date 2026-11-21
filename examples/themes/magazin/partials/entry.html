@@ -2,7 +2,7 @@
 <article class="entry">
   <header class="entry-header">
     {#include partials/breadcrumbs current=content.title terms=content.categories /}
-    {#if content.type == 'post'}{#include partials/categories terms=content.categories /}{/if}
+    {#if content.type == 'post'}{#include partials/format format=content.format /}{#include partials/categories terms=content.categories /}{/if}
     <h1 class="entry-title">{content.title}</h1>
     {#if content.type == 'post'}
     <p class="entry-meta">

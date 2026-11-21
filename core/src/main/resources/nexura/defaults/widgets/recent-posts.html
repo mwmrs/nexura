@@ -4,6 +4,7 @@
     {#for post in posts}
     <li class="nx-post-item">
       <article>
+        {#if post.format}<span class="nx-format nx-format-{post.format.code}">{post.format.label}</span>{/if}
         <h3 class="nx-post-title"><a href="{post.url}">{post.title}</a></h3>
         {#if post.publishedIso}<time datetime="{post.publishedIso}">{post.publishedLabel}</time>{/if}
         {#if widget.settings.style != 'list' && post.excerpt}<p class="nx-post-excerpt">{post.excerpt}</p>{/if}

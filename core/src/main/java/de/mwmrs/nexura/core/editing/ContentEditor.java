@@ -16,6 +16,7 @@ import de.mwmrs.nexura.core.content.AclPermission;
 import de.mwmrs.nexura.core.content.Content;
 import de.mwmrs.nexura.core.content.ContentAcl;
 import de.mwmrs.nexura.core.content.ContentAcl.PrincipalType;
+import de.mwmrs.nexura.core.content.ContentFormat;
 import de.mwmrs.nexura.core.content.ContentStatus;
 import de.mwmrs.nexura.core.content.ContentType;
 import de.mwmrs.nexura.core.content.Visibility;
@@ -528,6 +529,7 @@ public class ContentEditor {
         content.menuOrder = input.menuOrder() != null ? input.menuOrder() : content.menuOrder;
         content.commentsEnabled = input.commentsEnabled() != null ? input.commentsEnabled() : content.commentsEnabled;
         content.layout = layout(input.layout(), violations);
+        content.format = format(content.type, input.format(), violations);
         content.seo = seo(input.seo() == null ? Seo.EMPTY : input.seo(), violations);
         hierarchy(viewer, content, input, violations);
         schedule(content, input, violations);
@@ -555,6 +557,7 @@ public class ContentEditor {
         to.parentId = from.parentId;
         to.menuOrder = from.menuOrder;
         to.layout = from.layout;
+        to.format = from.format;
         to.commentsEnabled = from.commentsEnabled;
         to.seo = from.seo;
         to.featuredMediaId = from.featuredMediaId;
@@ -600,6 +603,13 @@ public class ContentEditor {
         }
         if (value.length() > 100 || !LAYOUT.matcher(value).matches()) {
             violations.add(new Violation("layout", "must be the name of a layout variant"));
+        }
+        return value;
+    }
+
+    private static ContentFormat format(ContentType type, ContentFormat value, List<Violation> violations) {
+        if (value != null && type != ContentType.POST) {
+            violations.add(new Violation("format", "only posts have a format"));
         }
         return value;
     }
@@ -953,8 +963,8 @@ public class ContentEditor {
         return new ContentDetail(content.id, content.type, content.status, content.visibility, content.aclInherit,
                 content.title, content.slug, content.excerpt, content.body, content.bodyLegacyHtml != null,
                 content.authorId, authorName, content.parentId, content.menuOrder, content.layout,
-                content.commentsEnabled, seo(content.seo), featured, content.publishedAt, content.createdAt,
-                content.updatedAt, termIds, content.version, permissions(viewer, List.of(content)).get(content.id));
+                content.format, content.commentsEnabled, seo(content.seo), featured, content.publishedAt,
+                content.createdAt, content.updatedAt, termIds, content.version, permissions(viewer, List.of(content)).get(content.id));
     }
 
     private static Seo seo(JsonNode seo) {

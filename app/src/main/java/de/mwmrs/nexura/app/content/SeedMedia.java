@@ -139,7 +139,7 @@ public class SeedMedia {
         editor.update(admin, content.id(), content.version(), new ContentInput(content.type(), content.title(),
                 content.slug(), content.excerpt(), body, content.status(), content.visibility(),
                 content.aclInherit(), content.parentId(), content.menuOrder(), content.layout(),
-                content.commentsEnabled(), content.seo(), featured, content.publishedAt(), content.termIds()),
+                content.format(), content.commentsEnabled(), content.seo(), featured, content.publishedAt(), content.termIds()),
                 CLIENT);
     }
 
