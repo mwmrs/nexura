@@ -1,6 +1,7 @@
 package de.mwmrs.nexura.core.editing;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import de.mwmrs.nexura.core.content.ContentFormat;
 import de.mwmrs.nexura.core.content.ContentStatus;
 import de.mwmrs.nexura.core.content.ContentType;
 import de.mwmrs.nexura.core.content.Visibility;
@@ -30,6 +31,7 @@ public record ContentDetail(
         Long parentId,
         @NotNull Integer menuOrder,
         String layout,
+        ContentFormat format,
         @NotNull Boolean commentsEnabled,
         @NotNull Seo seo,
         UUID featuredMediaId,

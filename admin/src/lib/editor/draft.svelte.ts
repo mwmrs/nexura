@@ -2,6 +2,7 @@ import type { JSONContent } from '@tiptap/core';
 import { api } from '../api/client';
 import { ifMatch, send, type Problem } from '../api/problem';
 import type { components } from '../api/schema';
+import type { ContentFormat } from '../formats';
 import { fromLocalInput, localInput } from '../format';
 import { blockIssues, hasHtmlBlock } from './document';
 
@@ -24,6 +25,8 @@ export interface Form {
   parentId: number | null;
   menuOrder: number;
   layout: string;
+  /** Empty for an ordinary news item without a label; posts only. */
+  format: ContentFormat | '';
   commentsEnabled: boolean;
   seo: { title: string; description: string; canonical: string; noindex: boolean };
   /** Public ID of the featured image. */
@@ -48,6 +51,7 @@ export function emptyForm(): Form {
     parentId: null,
     menuOrder: 0,
     layout: '',
+    format: '',
     commentsEnabled: true,
     seo: { title: '', description: '', canonical: '', noindex: false },
     featuredMediaId: null,
@@ -68,6 +72,7 @@ function formOf(detail: Detail): Form {
     parentId: detail.parentId ?? null,
     menuOrder: detail.menuOrder,
     layout: detail.layout ?? '',
+    format: detail.format ?? '',
     commentsEnabled: detail.commentsEnabled,
     seo: {
       title: detail.seo.title ?? '',
@@ -212,6 +217,7 @@ export class ContentDraft {
       parentId: this.type === 'page' ? (form.parentId ?? undefined) : undefined,
       menuOrder: form.menuOrder,
       layout: optional(form.layout),
+      format: this.type === 'post' && form.format ? form.format : undefined,
       commentsEnabled: form.commentsEnabled,
       seo: {
         title: optional(form.seo.title),

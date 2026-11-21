@@ -161,6 +161,35 @@ describe('ContentEditor', () => {
     expect(await put.json()).toMatchObject({ title: 'Neuer Titel', body: DOC, status: 'draft' });
   });
 
+  it('saves the format of a post', async () => {
+    signIn('editor');
+    const requests = api((request) =>
+      request.method === 'PUT'
+        ? Response.json(detail({ format: 'commentary', version: 5 }))
+        : Response.json(detail()),
+    );
+    show('/admin/posts/7', { id: '7' });
+
+    const format = await screen.findByLabelText('Format');
+    expect(format).toHaveValue('');
+    await fireEvent.change(format, { target: { value: 'commentary' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+
+    expect(await screen.findByText('Gespeichert.')).toBeInTheDocument();
+    const put = requests.find((r) => r.method === 'PUT')!;
+    expect(await put.json()).toMatchObject({ format: 'commentary' });
+  });
+
+  it('offers no format for pages', async () => {
+    signIn('editor');
+    api(() => Response.json(detail({ type: 'page' })));
+    history.replaceState(null, '', '/admin/pages/7');
+    render(ContentEditor, { router: new Router([]), params: { id: '7' }, type: 'page' });
+
+    expect(await screen.findByLabelText('Titel')).toHaveValue('Mein Beitrag');
+    expect(screen.queryByLabelText('Format')).not.toBeInTheDocument();
+  });
+
   it('has no unsaved changes right after loading', async () => {
     signIn('editor');
     const requests = api(() => Response.json(detail()));

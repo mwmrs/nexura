@@ -223,6 +223,8 @@ components:
           format: int32
         layout:
           type: string
+        format:
+          $ref: "#/components/schemas/ContentFormat"
         commentsEnabled:
           type: boolean
         seo:
@@ -245,6 +247,20 @@ components:
           format: int64
         permissions:
           $ref: "#/components/schemas/Permissions"
+    ContentFormat:
+      type: string
+      enum:
+      - breaking
+      - liveblog
+      - video
+      - commentary
+      - analysis
+      - opinion
+      - faq
+      - background
+      - interview
+      - feature
+      - fact-check
     ContentInput:
       type: object
       required:
@@ -275,6 +291,8 @@ components:
           format: int32
         layout:
           type: string
+        format:
+          $ref: "#/components/schemas/ContentFormat"
         commentsEnabled:
           type: boolean
         seo:

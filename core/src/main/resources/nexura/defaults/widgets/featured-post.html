@@ -1,5 +1,6 @@
 <section class="nx-widget nx-widget-featured-post" id="{widget.id}" aria-label="Aufmacher">
   <article>
+    {#if post.format}<span class="nx-format nx-format-{post.format.code}">{post.format.label}</span>{/if}
     <h2 class="nx-post-title"><a href="{post.url}">{post.title}</a></h2>
     {#if post.publishedIso}<p class="nx-post-meta"><time datetime="{post.publishedIso}">{post.publishedLabel}</time>{#if post.author} · {post.author.name}{/if}</p>{/if}
     {#if post.excerpt}<p class="nx-post-excerpt">{post.excerpt}</p>{/if}

@@ -66,6 +66,10 @@ public class Content extends PanacheEntityBase {
     /** Layout variant declared by the theme (SPEC §10.6), or null for the default template. */
     public String layout;
 
+    /** Journalistic format of a post, or null for an ordinary news item and for pages. */
+    @Convert(converter = ContentFormat.Converter.class)
+    public ContentFormat format;
+
     @Column(name = "featured_media_id")
     public Long featuredMediaId;
 

@@ -1,6 +1,7 @@
 {! A post or page with its header. Parameter: footer (true: tags, author and post navigation) !}
 <article class="entry">
   <header class="entry-header">
+    {#if content.format}<p class="format-label format-{content.format.code}">{content.format.label}</p>{/if}
     <h1 class="entry-title">{content.title}</h1>
     {#if content.type == 'post'}
     <p class="entry-meta">

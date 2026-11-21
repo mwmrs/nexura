@@ -152,6 +152,19 @@ class PublicSiteTest {
                 .body(not(containsString(">Neuigkeiten</a> <span")));
     }
 
+    /** SPEC §5.2: the seed post "ohne-seitenleiste" is a commentary; posts without a format carry no label. */
+    @Test
+    void formatsAreLabelledInListsAndOnThePost() {
+        String label = "<span class=\"format-badge format-commentary\">Kommentar</span>";
+        get("/category/allgemeines").statusCode(200)
+                .body(containsString(label))
+                .body(not(containsString("format-analysis")));
+        get(post("ohne-seitenleiste")).statusCode(200)
+                .body(containsString("<p class=\"entry-format\">" + label + "</p>"));
+        get(post("sommerfest")).statusCode(200)
+                .body(not(containsString("entry-format")));
+    }
+
     @Test
     void layoutVariantsSelectTheirTemplates() {
         get(post("sommerfest")).statusCode(200)
@@ -284,7 +297,7 @@ class PublicSiteTest {
     void pagesLinkTheHashedStylesheet() {
         String html = get("/").extract().body().asString();
         String href = html.replaceAll("(?s).*<link rel=\"stylesheet\" href=\"([^\"]+)\">.*", "$1");
-        assertTrue(href.matches("/theme-assets/default/1\\.2\\.0/css/theme\\.[0-9a-f]{16}\\.css"), href);
+        assertTrue(href.matches("/theme-assets/default/1\\.3\\.0/css/theme\\.[0-9a-f]{16}\\.css"), href);
         get(href).statusCode(200)
                 .header("Content-Type", containsString("text/css"))
                 .header("Cache-Control", "public, max-age=31536000, immutable")
@@ -293,12 +306,12 @@ class PublicSiteTest {
 
     @Test
     void themeAssetsAreServedImmutable() {
-        get("/theme-assets/default/1.2.0/js/site.js").statusCode(200)
+        get("/theme-assets/default/1.3.0/js/site.js").statusCode(200)
                 .header("Cache-Control", "public, max-age=31536000, immutable")
                 .header("Content-Type", containsString("text/javascript"));
-        get("/theme-assets/default/1.2.0/../theme.json").statusCode(404);
-        get("/theme-assets/default/1.2.0/%2e%2e/theme.json").statusCode(404);
-        get("/theme-assets/default/1.2.0/theme.json").statusCode(404);
+        get("/theme-assets/default/1.3.0/../theme.json").statusCode(404);
+        get("/theme-assets/default/1.3.0/%2e%2e/theme.json").statusCode(404);
+        get("/theme-assets/default/1.3.0/theme.json").statusCode(404);
         get("/theme-assets/other/1.0.0/js/site.js").statusCode(404);
     }
 

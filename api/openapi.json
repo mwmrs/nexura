@@ -247,6 +247,9 @@
           "layout" : {
             "type" : "string"
           },
+          "format" : {
+            "$ref" : "#/components/schemas/ContentFormat"
+          },
           "commentsEnabled" : {
             "type" : "boolean"
           },
@@ -280,6 +283,10 @@
             "$ref" : "#/components/schemas/Permissions"
           }
         }
+      },
+      "ContentFormat" : {
+        "type" : "string",
+        "enum" : [ "breaking", "liveblog", "video", "commentary", "analysis", "opinion", "faq", "background", "interview", "feature", "fact-check" ]
       },
       "ContentInput" : {
         "type" : "object",
@@ -319,6 +326,9 @@
           },
           "layout" : {
             "type" : "string"
+          },
+          "format" : {
+            "$ref" : "#/components/schemas/ContentFormat"
           },
           "commentsEnabled" : {
             "type" : "boolean"

@@ -44,7 +44,7 @@ import org.junit.jupiter.api.Test;
 @WithTestResource(PostgresTestResource.class)
 class MagazinThemeSiteTest {
 
-    private static final String ASSETS = "/theme-assets/magazin/1.2.0/";
+    private static final String ASSETS = "/theme-assets/magazin/1.3.0/";
     private static final Pattern TITLE_LINK = Pattern.compile("class=\"card-title\"><a href=\"([^\"]+)\"");
 
     @Inject
@@ -177,6 +177,21 @@ class MagazinThemeSiteTest {
                 .body(not(containsString("with-sidebar")));
         // Layout variants of the default theme fall back to the standard templates.
         get(post("sommerfest")).statusCode(200).body(containsString("nx-template-single\""));
+    }
+
+    @Test
+    void formatsAreLabelled() {
+        String label = "<span class=\"format-badge format-commentary\">Kommentar</span>";
+        get("/category/allgemeines").statusCode(200).body(containsString(label));
+        assertTrue(entryHeader(post("ohne-seitenleiste")).contains(label));
+        assertFalse(entryHeader(post("willkommen-bei-nexura")).contains("format-badge"));
+    }
+
+    /** The header of a single post, without the lists in the sidebar. */
+    private static String entryHeader(String path) {
+        String html = get(path).extract().body().asString();
+        return html.substring(html.indexOf("<header class=\"entry-header\">"), html.indexOf("</header>",
+                html.indexOf("<header class=\"entry-header\">")));
     }
 
     @Test

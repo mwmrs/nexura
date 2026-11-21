@@ -74,11 +74,11 @@ BEGIN
          u_author, 'wide-hero', now() - interval '3 days') RETURNING id INTO c_id;
     INSERT INTO content_term VALUES (c_id, t_club), (c_id, t_dates);
 
-    INSERT INTO content (type, status, visibility, title, slug, excerpt, body, author_id, layout, published_at) VALUES
+    INSERT INTO content (type, status, visibility, title, slug, excerpt, body, author_id, layout, format, published_at) VALUES
         ('post', 'published', 'public', 'Lesen ohne Seitenleiste', 'ohne-seitenleiste',
          'Ein längerer Text in der Variante „Ohne Seitenleiste“.',
          pg_temp.doc('Manche Texte brauchen Ruhe. Diese Variante blendet die Seitenleiste aus.'),
-         u_editor, 'no-sidebar', now() - interval '4 days') RETURNING id INTO c_id;
+         u_editor, 'no-sidebar', 'commentary', now() - interval '4 days') RETURNING id INTO c_id;
     INSERT INTO content_term VALUES (c_id, t_general);
 
     INSERT INTO content (type, status, visibility, title, slug, excerpt, body, author_id, published_at) VALUES

@@ -23,6 +23,7 @@ function detail(overrides: Record<string, unknown> = {}) {
     authorName: 'Anna',
     menuOrder: 0,
     layout: 'wide-hero',
+    format: 'analysis',
     commentsEnabled: true,
     seo: { title: 'SEO' },
     publishedAt: '2026-10-01T10:15:30.500Z',
@@ -81,6 +82,7 @@ describe('ContentDraft', () => {
       visibility: 'public',
       menuOrder: 0,
       layout: 'wide-hero',
+      format: 'analysis',
       commentsEnabled: true,
       seo: { title: 'SEO', noindex: false },
       // Unchanged: keeps its seconds although the input has minutes only.
