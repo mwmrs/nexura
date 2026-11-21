@@ -18,6 +18,18 @@ export const de = {
   'nav.themes': 'Design',
   'nav.website': 'Zur Website',
   'session.logout': 'Abmelden',
+  'session.profile': 'Mein Profil',
+  'profile.title': 'Mein Profil',
+  'profile.accountHint':
+    'Name, Benutzername und Rolle ändern Administratoren in der Benutzerverwaltung; Passwort und Zwei-Faktor-Anmeldung auf der Kontoseite.',
+  'photo.title': 'Autorenfoto',
+  'photo.none': 'Kein Autorenfoto.',
+  'photo.choose': 'Auswählen …',
+  'photo.change': 'Ändern …',
+  'photo.pick': 'Autorenfoto wählen',
+  'photo.hint':
+    'Ein öffentliches Bild aus der Mediathek. Es erscheint auf der Website neben deinem Namen.',
+  'photo.hintAdmin': 'Ein öffentliches Bild aus der Mediathek. Wird mit „Speichern“ übernommen.',
   'session.logoutFailed':
     'Abmelden ist fehlgeschlagen. Bitte die Seite neu laden und erneut versuchen.',
   'noAccess.title': 'Kein Zugang',
@@ -159,7 +171,8 @@ export const de = {
     'Dieser Inhalt wurde importiert. Sein Text lässt sich hier noch nicht bearbeiten; alle anderen Angaben können Sie ändern.',
   'editor.bodyInvalid': 'Der Text enthält ungültige Blöcke.',
   'editor.details': 'Einzelheiten',
-  'editor.issue.embedUrl': 'Ein Video-Block braucht eine YouTube-, Vimeo- oder Datawrapper-Adresse.',
+  'editor.issue.embedUrl':
+    'Ein Video-Block braucht eine YouTube-, Vimeo- oder Datawrapper-Adresse.',
   'editor.issue.buttonText': 'Ein Button braucht eine Beschriftung.',
   'editor.issue.buttonUrl': 'Ein Button braucht eine http-, https-, mailto- oder relative Adresse.',
   'editor.issue.htmlEmpty': 'Ein HTML-Block ist leer.',
@@ -332,6 +345,8 @@ export const de = {
   'media.usage': 'Verwendet in',
   'media.unused': 'Wird nirgends verwendet.',
   'media.usageFeatured': 'Beitragsbild',
+  'media.usagePhoto': 'Autorenfoto von {count} Benutzern.',
+  'media.usagePhotoOne': 'Autorenfoto eines Benutzers.',
   'media.usageHidden': 'Dazu kommen {count} weitere Inhalte, die Sie nicht sehen können.',
   'media.usageHiddenOne': 'Dazu kommt ein weiterer Inhalt, den Sie nicht sehen können.',
   'media.usageOnlyHidden': 'Verwendet in {count} Inhalten, die Sie nicht sehen können.',

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { REAUTH_REQUIRED } from '../lib/api/problem';
 import { Router } from '../lib/router.svelte';
 import { page, problem, signIn, stubApi } from '../testing/api';
+import { ID, medium } from '../testing/media';
 import UserDetail from './UserDetail.svelte';
 import UserList from './UserList.svelte';
 
@@ -111,6 +112,33 @@ describe('UserDetail', () => {
       role: 'author',
       active: true,
     });
+  });
+
+  it('saves the author photo with the account', async () => {
+    const requests = stubApi((request, url) => {
+      if (url.pathname === '/api/v1/media') {
+        return page([medium()]);
+      }
+      if (url.pathname === `/api/v1/media/${ID}`) {
+        return Response.json(medium());
+      }
+      return request.method === 'PUT'
+        ? Response.json({ ...detail(2, { version: 4 }), photoMediaId: ID })
+        : Response.json(detail(2));
+    });
+    showDetail(2);
+
+    await screen.findByLabelText('Anzeigename');
+    await fireEvent.click(screen.getByRole('button', { name: 'Auswählen …' }));
+    const dialog = await screen.findByRole('dialog');
+    await fireEvent.click(await within(dialog).findByRole('button', { name: /strand\.jpg/ }));
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Übernehmen' }));
+    expect(requests.some((r) => r.method === 'PUT')).toBe(false);
+    await fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+
+    expect(await screen.findByText('Gespeichert.')).toBeInTheDocument();
+    const put = requests.find((r) => r.method === 'PUT')!;
+    expect(await put.json()).toMatchObject({ photoMediaId: ID });
   });
 
   it('sends the browser to the re-authentication when the API asks for it', async () => {

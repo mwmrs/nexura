@@ -141,4 +141,35 @@ public class Fixtures {
                 .setParameter(1, mediaId)
                 .getSingleResult();
     }
+
+    /**
+     * A medium without a file in the bucket, for tests that only refer to it. {@code mimeType} is
+     * {@code image/jpeg} or {@code application/pdf}; {@code uploadedBy} may be null.
+     */
+    @Transactional
+    public UUID medium(String visibility, String mimeType, Long uploadedBy) {
+        UUID id = UUID.randomUUID();
+        boolean image = mimeType.startsWith("image/");
+        entityManager.createNativeQuery("INSERT INTO media (public_id, storage_key, original_filename, mime_type,"
+                        + " size_bytes, sha256, width, height, alt_text, visibility, uploaded_by)"
+                        + " VALUES (?1, ?2, 'x', ?3, 1, repeat('0', 64), " + (image ? "1600, 1200" : "NULL, NULL")
+                        + ", 'Foto', ?4, CAST(?5 AS bigint))")
+                .setParameter(1, id)
+                .setParameter(2, "media/" + id + "/original")
+                .setParameter(3, mimeType)
+                .setParameter(4, visibility)
+                .setParameter(5, uploadedBy == null ? null : uploadedBy.toString())
+                .executeUpdate();
+        return id;
+    }
+
+    /** Sets the author photo of a user; null removes it. */
+    @Transactional
+    public void photo(long userId, UUID mediaId) {
+        entityManager.createNativeQuery("UPDATE app_user SET photo_media_id = (SELECT id FROM media"
+                        + " WHERE public_id = ?2) WHERE id = ?1")
+                .setParameter(1, userId)
+                .setParameter(2, mediaId)
+                .executeUpdate();
+    }
 }

@@ -52,6 +52,11 @@
           <DropdownMenu.Content class="min-w-40 rounded border border-gray-200 bg-white p-1 shadow">
             <DropdownMenu.Item
               class="cursor-pointer rounded px-3 py-2 data-highlighted:bg-gray-100"
+              onSelect={() => router.navigate(BASE + '/profile')}
+              >{t('session.profile')}</DropdownMenu.Item
+            >
+            <DropdownMenu.Item
+              class="cursor-pointer rounded px-3 py-2 data-highlighted:bg-gray-100"
               onSelect={logout}>{t('session.logout')}</DropdownMenu.Item
             >
           </DropdownMenu.Content>

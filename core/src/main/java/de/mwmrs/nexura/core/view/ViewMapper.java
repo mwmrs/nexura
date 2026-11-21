@@ -91,6 +91,8 @@ public class ViewMapper {
      */
     public List<PostSummaryView> summaries(List<Content> posts, SiteSettings site) {
         Map<Long, AppUser> authors = userService.findByIds(posts.stream().map(c -> c.authorId).distinct().toList());
+        Map<Long, ImageView> photos = mediaImages.publicById(authors.values().stream().map(u -> u.photoMediaId)
+                .filter(Objects::nonNull).distinct().toList());
         Map<Long, List<Term>> terms = termService.termsOf(posts.stream().map(c -> c.id).toList());
         Map<Long, ImageView> images = mediaImages.byId(posts.stream().map(c -> c.featuredMediaId)
                 .filter(Objects::nonNull).distinct().toList());
@@ -100,7 +102,7 @@ public class ViewMapper {
                         excerpt(post),
                         iso(post.publishedAt),
                         label(post.publishedAt, site),
-                        author(authors.get(post.authorId)),
+                        author(authors.get(post.authorId), photos),
                         terms(terms.getOrDefault(post.id, List.of()), Taxonomy.CATEGORY),
                         post.featuredMediaId == null ? null : images.get(post.featuredMediaId),
                         FormatView.of(post.format)))
@@ -136,7 +138,7 @@ public class ViewMapper {
                         content.bodyLegacyHtml),
                 content.featuredMediaId == null ? null
                         : mediaImages.byId(List.of(content.featuredMediaId)).get(content.featuredMediaId),
-                userService.findById(content.authorId).map(ViewMapper::author).orElse(null),
+                userService.findById(content.authorId).map(this::author).orElse(null),
                 iso(content.publishedAt),
                 label(content.publishedAt, site),
                 terms(terms, Taxonomy.CATEGORY),
@@ -210,8 +212,15 @@ public class ViewMapper {
                 term.description, count, term.taxonomy == Taxonomy.CATEGORY ? Permalinks.feed(term) : null);
     }
 
-    public static AuthorView author(AppUser user) {
-        return user == null ? null : new AuthorView(user.displayName, Permalinks.author(user));
+    /** The author with a public author photo, if there is one. */
+    public AuthorView author(AppUser user) {
+        return author(user, user == null || user.photoMediaId == null ? Map.of()
+                : mediaImages.publicById(List.of(user.photoMediaId)));
+    }
+
+    private static AuthorView author(AppUser user, Map<Long, ImageView> photos) {
+        return user == null ? null : new AuthorView(user.displayName, Permalinks.author(user),
+                user.photoMediaId == null ? null : photos.get(user.photoMediaId));
     }
 
     public List<MenuItemView> menu(List<MenuEntry> entries, SiteSettings site, String currentPath) {

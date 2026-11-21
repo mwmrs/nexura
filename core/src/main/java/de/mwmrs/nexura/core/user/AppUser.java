@@ -74,6 +74,10 @@ public class AppUser extends PanacheEntityBase {
     @Column(name = "last_login_at")
     public OffsetDateTime lastLoginAt;
 
+    /** Author photo, a public image (SPEC §5.1); null for none. */
+    @Column(name = "photo_media_id")
+    public Long photoMediaId;
+
     /**
      * Version for the user management. Deliberately no {@code @Version}: only admin changes bump
      * it (in {@code UserManager}), not logins or account actions; the one exception is a confirmed

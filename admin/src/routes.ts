@@ -26,6 +26,7 @@ export const routes: Route[] = [
   { path: '/groups/:id', load: () => import('./routes/GroupDetail.svelte') },
   { path: '/themes', load: () => import('./routes/ThemeList.svelte') },
   { path: '/plugins', load: () => import('./routes/PluginList.svelte') },
+  { path: '/profile', load: () => import('./routes/Profile.svelte') },
   // Admin pages of plugins; "/plugin", so that the entry "Plugins" does not count as active.
   { path: PLUGIN_PAGE_ROUTE, load: () => import('./routes/PluginPage.svelte') },
 ];

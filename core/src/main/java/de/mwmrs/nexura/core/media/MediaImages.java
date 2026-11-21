@@ -43,6 +43,20 @@ public class MediaImages {
                 .collect(Collectors.toMap(m -> m.publicId, this::view));
     }
 
+    /** Like {@link #byId}, but only public images: for pictures on public pages such as author photos. */
+    public Map<Long, ImageView> publicById(Collection<Long> ids) {
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        return entityManager.createQuery("from Media m where m.id in :ids and m.deletedAt is null"
+                        + " and m.format <> :pdf and m.visibility = :public", Media.class)
+                .setParameter("ids", ids)
+                .setParameter("pdf", MediaFormat.PDF)
+                .setParameter("public", MediaVisibility.PUBLIC)
+                .getResultStream()
+                .collect(Collectors.toMap(m -> m.id, this::view));
+    }
+
     public Map<Long, ImageView> byId(Collection<Long> ids) {
         if (ids.isEmpty()) {
             return Map.of();

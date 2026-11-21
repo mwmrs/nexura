@@ -44,7 +44,7 @@ import org.junit.jupiter.api.Test;
 @WithTestResource(PostgresTestResource.class)
 class MagazinThemeSiteTest {
 
-    private static final String ASSETS = "/theme-assets/magazin/1.3.0/";
+    private static final String ASSETS = "/theme-assets/magazin/1.4.0/";
     private static final Pattern TITLE_LINK = Pattern.compile("class=\"card-title\"><a href=\"([^\"]+)\"");
 
     @Inject
@@ -192,6 +192,24 @@ class MagazinThemeSiteTest {
         String html = get(path).extract().body().asString();
         return html.substring(html.indexOf("<header class=\"entry-header\">"), html.indexOf("</header>",
                 html.indexOf("<header class=\"entry-header\">")));
+    }
+
+    @Test
+    void authorPhotosAppearBesideTheName() {
+        long author = fixtures.user("magazin-photo-author", Role.AUTHOR);
+        fixtures.content(ContentType.POST, "magazin-mit-autorenfoto", Visibility.PUBLIC, author, null, false, null);
+        UUID photo = fixtures.medium("public", "image/jpeg", null);
+        fixtures.photo(author, photo);
+        String src = "src=\"/media/" + photo + "/";
+        assertTrue(entryHeader("/2000/01/magazin-mit-autorenfoto")
+                .contains("<img class=\"author-photo author-photo-small\" " + src));
+        get("/2000/01/magazin-mit-autorenfoto").statusCode(200)
+                .body(containsString("<aside class=\"author-box\" aria-label=\"Autor\">"))
+                .body(containsString("<img class=\"author-photo author-photo-large\" " + src))
+                .body(containsString("Alle Beiträge von magazin-photo-author"));
+        get("/author/magazin-photo-author").statusCode(200)
+                .body(containsString("<div class=\"archive-author\">"))
+                .body(containsString("<span class=\"card-author\"><img class=\"author-photo author-photo-small\""));
     }
 
     @Test

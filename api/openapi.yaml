@@ -543,6 +543,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PluginPage"
+        photoMediaId:
+          $ref: "#/components/schemas/UUID"
     MediaDetail:
       type: object
       required:
@@ -647,6 +649,7 @@ components:
       - items
       - total
       - hidden
+      - photoUsers
       properties:
         items:
           type: array
@@ -656,6 +659,9 @@ components:
           type: integer
           format: int64
         hidden:
+          type: integer
+          format: int64
+        photoUsers:
           type: integer
           format: int64
     MediaUse:
@@ -935,6 +941,11 @@ components:
       enum:
       - user
       - group
+    ProfilePhoto:
+      type: object
+      properties:
+        mediaId:
+          $ref: "#/components/schemas/UUID"
     RedirectDetail:
       type: object
       required:
@@ -1162,6 +1173,8 @@ components:
         activeSessions:
           type: integer
           format: int32
+        photoMediaId:
+          $ref: "#/components/schemas/UUID"
     UserInput:
       type: object
       properties:
@@ -1177,6 +1190,8 @@ components:
           $ref: "#/components/schemas/Role"
         active:
           type: boolean
+        photoMediaId:
+          $ref: "#/components/schemas/UUID"
     UserList:
       type: object
       required:
@@ -2490,6 +2505,57 @@ paths:
       summary: Search
       tags:
       - Principal Api
+      security:
+      - SecurityScheme:
+        - admin
+        - editor
+        - author
+        - contributor
+  /api/v1/profile/photo:
+    put:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProfilePhoto"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfilePhoto"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+        "400":
+          description: Bad Request
+      summary: Update Photo
+      tags:
+      - Profile Api
+      security:
+      - SecurityScheme:
+        - admin
+        - editor
+        - author
+        - contributor
+    get:
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfilePhoto"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      summary: Photo
+      tags:
+      - Profile Api
       security:
       - SecurityScheme:
         - admin

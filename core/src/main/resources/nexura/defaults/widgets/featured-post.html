@@ -2,7 +2,7 @@
   <article>
     {#if post.format}<span class="nx-format nx-format-{post.format.code}">{post.format.label}</span>{/if}
     <h2 class="nx-post-title"><a href="{post.url}">{post.title}</a></h2>
-    {#if post.publishedIso}<p class="nx-post-meta"><time datetime="{post.publishedIso}">{post.publishedLabel}</time>{#if post.author} · {post.author.name}{/if}</p>{/if}
+    {#if post.publishedIso}<p class="nx-post-meta"><time datetime="{post.publishedIso}">{post.publishedLabel}</time>{#if post.author} · {#if post.author.photo}<img class="nx-author-photo" src="{post.author.photo.src}" srcset="{post.author.photo.srcset}" sizes="2rem" width="{post.author.photo.width}" height="{post.author.photo.height}" alt="" loading="lazy" decoding="async">{/if}{post.author.name}{/if}</p>{/if}
     {#if post.excerpt}<p class="nx-post-excerpt">{post.excerpt}</p>{/if}
     <a class="nx-read-more" href="{post.url}">Weiterlesen<span class="nx-sr-only">: {post.title}</span></a>
   </article>

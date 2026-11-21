@@ -6,7 +6,7 @@
     <h1 class="entry-title">{content.title}</h1>
     {#if content.type == 'post'}
     <p class="entry-meta">
-      {#if content.author}<span class="entry-author">Von <a href="{content.author.url}">{content.author.name}</a></span>{/if}
+      {#if content.author}<span class="entry-author">{#if content.author.photo}{#include partials/author-photo photo=content.author.photo size='small' /}{/if}Von <a href="{content.author.url}">{content.author.name}</a></span>{/if}
       <time datetime="{content.publishedIso}">{content.publishedLabel}</time>
       {#if content.readingTime??}<span>{content.readingTime} Min. Lesezeit</span>{/if}
     </p>
@@ -17,6 +17,15 @@
   {/if}
   <div class="entry-content nx-content">{content.body}</div>
   {#if footer??}
+  {#if content.type == 'post' && content.author}
+  <aside class="author-box" aria-label="Autor">
+    {#if content.author.photo}{#include partials/author-photo photo=content.author.photo size='large' /}{/if}
+    <div>
+      <p class="author-box-name">{content.author.name}</p>
+      <a class="author-box-link" href="{content.author.url}">Alle Beiträge von {content.author.name}</a>
+    </div>
+  </aside>
+  {/if}
   {#if content.tags}
   <div class="entry-tags">
     <span class="entry-tags-label">Markiert:</span>

@@ -9,7 +9,7 @@
   {#if content.type == 'post'}
   <p class="entry-meta">
     <time datetime="{content.publishedIso}">{content.publishedLabel}</time>
-    {#if content.author} · <a href="{content.author.url}">{content.author.name}</a>{/if}
+    {#if content.author} · <a class="entry-meta-author" href="{content.author.url}">{#if content.author.photo}{#include partials/author-photo photo=content.author.photo size='small' /}{/if}{content.author.name}</a>{/if}
     {! content.readingTime comes from the plugin reading-time and is null while it is disabled. !}
     {#if content.readingTime??} · <span class="entry-reading-time">{content.readingTime} Min. Lesezeit</span>{/if}
   </p>

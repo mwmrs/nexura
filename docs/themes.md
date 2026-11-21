@@ -163,11 +163,11 @@ Zugriffskontrolle bereits für den Betrachter gefiltert.
 | `regions` | `regions.<bereich>` ist wahr, wenn der Bereich für diesen Betrachter Widgets enthält |
 | `layout` | aktive Layout-Variante oder leer |
 | `template` | Name des gewählten Templates (z. B. für eine Klasse am `<body>`) |
-| `content` | Beitrag oder Seite: `type`, `title`, `slug`, `url`, `excerpt`, `body` (fertiges HTML), `featuredImage` (Beitragsbild als Bild-Objekt, sonst leer), `author` (`name`, `url`), `publishedIso`, `publishedLabel`, `categories`, `tags`, `layout`, `format` (siehe unten), `seo` (wie oben), `isPublic`; dazu Werte aus Plugins, siehe [Daten aus Plugins](#daten-aus-plugins) |
+| `content` | Beitrag oder Seite: `type`, `title`, `slug`, `url`, `excerpt`, `body` (fertiges HTML), `featuredImage` (Beitragsbild als Bild-Objekt, sonst leer), `author` (`name`, `url`, `photo`, siehe unten), `publishedIso`, `publishedLabel`, `categories`, `tags`, `layout`, `format` (siehe unten), `seo` (wie oben), `isPublic`; dazu Werte aus Plugins, siehe [Daten aus Plugins](#daten-aus-plugins) |
 | `posts` | Beitragsliste: `items` (je `title`, `url`, `excerpt`, `publishedIso`, `publishedLabel`, `author`, `categories`, `featuredImage` (Beitragsbild als Bild-Objekt, sonst leer), `format`) und `pagination` (`page`, `pageCount`, `total`, `previousUrl`, `nextUrl`) |
 | `previous`, `next` | Nachbarbeiträge in der Einzelansicht (oder leer), mit denselben Feldern wie die Einträge von `posts` |
 | `term` | Kategorie oder Schlagwort im Archiv: `taxonomy`, `name`, `slug`, `url`, `description`, `feedUrl` (RSS-Feed der Kategorie, bei Schlagwörtern leer) |
-| `author` | Autor im Archiv: `name`, `url` |
+| `author` | Autor im Archiv: `name`, `url`, `photo` |
 | `front` | Art der Startseite: `posts`, `widgets` oder die ID der statischen Seite |
 | `search` | nur auf der Suchseite: `query` (der gesuchte Text, leer ohne Suche), `hits` (je `title`, `url`, `type` (`post` oder `page`), `publishedIso` und `publishedLabel` (bei Seiten leer), `snippet`) und `pagination` wie bei `posts`. `snippet` ist eine Liste von Textteilen (`text`, `match`); gefundene Begriffe haben `match` gesetzt, z. B. `{#for part in hit.snippet}{#if part.match}<mark>{part.text}</mark>{#else}{part.text}{/if}{/for}`. Zusätzlich stehen die Treffer als `posts` bereit, damit Themes ohne `search`-Template sie mit `index` als Liste zeigen |
 | `auth` | nur in den Konto-Templates, siehe [Konto-Seiten](#konto-seiten) |
@@ -196,6 +196,15 @@ sonst leer (normale Meldung, alle Seiten). Die Redaktion wählt es im Editor aus
 `{#if post.format}<span class="format-badge format-{post.format.code}">{post.format.label}</span>{/if}`.
 Die Standard-Widgets `recent-posts` und `featured-post` geben das Format als
 `<span class="nx-format nx-format-<code>">` aus.
+
+**Autorenfoto.** Jeder Autor (`content.author`, `posts.items[].author`, `author` im Archiv) hat
+`photo`: das Autorenfoto als Bild-Objekt (`src`, `srcset`, `width`, `height`, `alt`) oder leer.
+Es ist immer ein öffentliches Bild; geschützte Fotos kommen nie bei Templates an. Da der Name
+daneben steht, bekommt das Foto ein leeres `alt`. Die Fotos sind nicht zwingend quadratisch, also
+mit `aspect-ratio: 1` und `object-fit: cover` zuschneiden, zum Beispiel:
+`{#if post.author.photo}<img class="author-photo" src="{post.author.photo.src}" srcset="{post.author.photo.srcset}" sizes="2rem" width="{post.author.photo.width}" height="{post.author.photo.height}" alt="" loading="lazy">{/if}`.
+Die mitgelieferten Themes haben dafür das Partial `partials/author-photo` (Parameter `photo`, `size`
+`small` oder `large`).
 
 ### Daten aus Plugins
 
