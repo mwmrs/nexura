@@ -9,8 +9,13 @@
   {#if term.description}<p class="archive-description">{term.description}</p>{/if}
   {#else if author}
   {#include partials/breadcrumbs current=author.name terms=null /}
-  <p class="archive-kind">Autor</p>
-  <h1>{author.name}</h1>
+  <div class="archive-author">
+    {#if author.photo}{#include partials/author-photo photo=author.photo size='large' /}{/if}
+    <div>
+      <p class="archive-kind">Autor</p>
+      <h1>{author.name}</h1>
+    </div>
+  </div>
   {/if}
 </header>
 {#include partials/post-list /}

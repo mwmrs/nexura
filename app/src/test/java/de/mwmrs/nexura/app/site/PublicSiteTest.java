@@ -9,10 +9,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.mwmrs.nexura.app.testing.Fixtures;
 import de.mwmrs.nexura.core.access.Role;
 import de.mwmrs.nexura.core.access.Viewer;
 import de.mwmrs.nexura.core.content.ContentLookup;
 import de.mwmrs.nexura.core.content.ContentService;
+import de.mwmrs.nexura.core.content.ContentType;
+import de.mwmrs.nexura.core.content.Visibility;
 import de.mwmrs.nexura.core.link.Permalinks;
 import de.mwmrs.nexura.core.setting.SettingsService;
 import de.mwmrs.nexura.core.testing.PostgresTestResource;
@@ -24,6 +27,7 @@ import jakarta.inject.Inject;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -44,6 +48,9 @@ class PublicSiteTest {
 
     @Inject
     SettingsService settingsService;
+
+    @Inject
+    Fixtures fixtures;
 
     /** Permalink of a seed post, whatever the current date is. */
     private String post(String slug) {
@@ -163,6 +170,29 @@ class PublicSiteTest {
                 .body(containsString("<p class=\"entry-format\">" + label + "</p>"));
         get(post("sommerfest")).statusCode(200)
                 .body(not(containsString("entry-format")));
+    }
+
+    /** SPEC §5.1: the author photo in the byline, the author box, the author archive and post cards. */
+    @Test
+    void authorPhotosAppearBesideTheName() {
+        long author = fixtures.user("site-photo-author", Role.AUTHOR);
+        fixtures.content(ContentType.POST, "site-mit-autorenfoto", Visibility.PUBLIC, author, null, false, null);
+        UUID photo = fixtures.medium("public", "image/jpeg", null);
+        fixtures.photo(author, photo);
+        String src = "src=\"/media/" + photo + "/";
+        get("/2000/01/site-mit-autorenfoto").statusCode(200)
+                .body(containsString("<img class=\"author-photo author-photo-small\" " + src))
+                .body(containsString("<img class=\"author-photo author-photo-large\" " + src))
+                .body(containsString("alt=\"\" loading=\"lazy\""));
+        get("/author/site-photo-author").statusCode(200)
+                .body(containsString("<div class=\"archive-author\">"))
+                .body(containsString("author-photo-large"))
+                .body(containsString("<span class=\"post-card-author\"><img class=\"author-photo author-photo-small\""));
+
+        // Protected images never appear as author photos.
+        fixtures.photo(author, fixtures.medium("protected", "image/jpeg", null));
+        get("/2000/01/site-mit-autorenfoto").statusCode(200).body(not(containsString("author-photo")));
+        get(post("willkommen-bei-nexura")).statusCode(200).body(not(containsString("author-photo")));
     }
 
     @Test
@@ -297,7 +327,7 @@ class PublicSiteTest {
     void pagesLinkTheHashedStylesheet() {
         String html = get("/").extract().body().asString();
         String href = html.replaceAll("(?s).*<link rel=\"stylesheet\" href=\"([^\"]+)\">.*", "$1");
-        assertTrue(href.matches("/theme-assets/default/1\\.3\\.0/css/theme\\.[0-9a-f]{16}\\.css"), href);
+        assertTrue(href.matches("/theme-assets/default/1\\.4\\.0/css/theme\\.[0-9a-f]{16}\\.css"), href);
         get(href).statusCode(200)
                 .header("Content-Type", containsString("text/css"))
                 .header("Cache-Control", "public, max-age=31536000, immutable")
@@ -306,12 +336,12 @@ class PublicSiteTest {
 
     @Test
     void themeAssetsAreServedImmutable() {
-        get("/theme-assets/default/1.3.0/js/site.js").statusCode(200)
+        get("/theme-assets/default/1.4.0/js/site.js").statusCode(200)
                 .header("Cache-Control", "public, max-age=31536000, immutable")
                 .header("Content-Type", containsString("text/javascript"));
-        get("/theme-assets/default/1.3.0/../theme.json").statusCode(404);
-        get("/theme-assets/default/1.3.0/%2e%2e/theme.json").statusCode(404);
-        get("/theme-assets/default/1.3.0/theme.json").statusCode(404);
+        get("/theme-assets/default/1.4.0/../theme.json").statusCode(404);
+        get("/theme-assets/default/1.4.0/%2e%2e/theme.json").statusCode(404);
+        get("/theme-assets/default/1.4.0/theme.json").statusCode(404);
         get("/theme-assets/other/1.0.0/js/site.js").statusCode(404);
     }
 

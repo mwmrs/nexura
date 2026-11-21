@@ -240,8 +240,17 @@
               {#if usage.failed}
                 <Alert message={t('common.loadFailed')} />
               {:else if usage.value}
+                {#if usage.value.photoUsers > 0}
+                  <p class="mb-1 text-sm">
+                    {usage.value.photoUsers === 1
+                      ? t('media.usagePhotoOne')
+                      : t('media.usagePhoto', { count: String(usage.value.photoUsers) })}
+                  </p>
+                {/if}
                 {#if usage.value.items.length === 0 && usage.value.hidden === 0}
-                  <p class="text-sm text-gray-600">{t('media.unused')}</p>
+                  {#if usage.value.photoUsers === 0}
+                    <p class="text-sm text-gray-600">{t('media.unused')}</p>
+                  {/if}
                 {:else}
                   <ul class="space-y-1">
                     {#each usage.value.items as item (item.id)}

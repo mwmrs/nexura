@@ -5,7 +5,7 @@
   <li class="post-list-item">
     {#if post.format}<p class="format-label format-{post.format.code}">{post.format.label}</p>{/if}
     <h2 class="post-list-title"><a href="{post.url}">{post.title}</a></h2>
-    <p class="post-list-meta"><time datetime="{post.publishedIso}">{post.publishedLabel}</time>{#if post.author} · {post.author.name}{/if}</p>
+    <p class="post-list-meta"><time datetime="{post.publishedIso}">{post.publishedLabel}</time>{#if post.author} · {#if post.author.photo}{#include partials/author-photo photo=post.author.photo size='small' /}{/if}{post.author.name}{/if}</p>
     {#if theme.settings.showExcerpts && post.excerpt}<p class="post-list-excerpt">{post.excerpt}</p>{/if}
   </li>
   {/for}

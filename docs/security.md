@@ -435,6 +435,16 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 | Der Bericht enthält keine E-Mail-Adressen und keine Hashes: Benutzer erscheinen mit WordPress-ID und Login (Logins mit `@` ohne Login), Fehlermeldungen werden von Adressen befreit | [ImportReport](../importer/src/main/java/de/mwmrs/nexura/importer/report/ImportReport.java), [Importer](../importer/src/main/java/de/mwmrs/nexura/importer/Importer.java) | `WordPressImportTest` |
 | Jedes importierte Konto erzeugt `user_imported` im Auditlog, erst nach dem Commit und nie im Probelauf | [UsersStep](../importer/src/main/java/de/mwmrs/nexura/importer/steps/UsersStep.java) | `WordPressImportTest` |
 
+## Umgesetzte Maßnahmen (vor M8)
+
+### V8 Authorization
+
+| Maßnahme | Umsetzung | Test |
+|---|---|---|
+| Autorenfoto: Redaktionsmitglieder ändern nur ihr eigenes (`/api/v1/profile/photo`, `@RolesAllowed` ohne `member`, CSRF und Origin wie überall); fremde Fotos setzen nur Admins in der Benutzerverwaltung mit frischer Re-Auth. Die eigene Änderung erhöht die Benutzerversion, ein veraltetes Admin-Formular bekommt 409 | [ProfileApi](../app/src/main/java/de/mwmrs/nexura/app/api/ProfileApi.java), [UserManager](../core/src/main/java/de/mwmrs/nexura/core/admin/UserManager.java) | `ProfileApiTest.membersHaveNoProfileAndChangesNeedTheCsrfToken`, `ProfileApiTest.adminsSetPhotosAndAnOldFormDoesNotWriteBackTheOldOne` |
+| Als Autorenfoto neu gesetzt werden nur öffentliche Bilder, die die setzende Person in der Mediathek sieht (`MediaRules.libraryVisible`, 422 sonst); fremde geschützte Medien wirken wie unbekannte. Templates erhalten nur öffentliche Fotos (`MediaImages.publicById`), ein später geschütztes Foto erscheint nicht mehr | `UserManager`, `ViewMapper`, [MediaImages](../core/src/main/java/de/mwmrs/nexura/core/media/MediaImages.java) | `ProfileApiTest.onlyPublicImagesFromTheVisibleLibraryAreAccepted`, `PublicSiteTest.authorPhotosAppearBesideTheName` |
+| Medien, die als Autorenfoto dienen, lassen sich nicht löschen (409 `media-in-use`), der Verwendungsnachweis nennt sie | [MediaManager](../core/src/main/java/de/mwmrs/nexura/core/admin/MediaManager.java) | `ProfileApiTest.photosInUseCannotBeDeleted` |
+
 ## DAST (OWASP ZAP Baseline)
 
 Lauf gegen den Compose-Stack im CI-Job `stack`. Die Jobs `stack`, `image` und `sonar` laufen nur auf `main` und bei manuellem Start, nicht für Pull Requests. Stand M0: **0 FAIL, 2 WARN** (lokal geprüft am 2026-10-26).

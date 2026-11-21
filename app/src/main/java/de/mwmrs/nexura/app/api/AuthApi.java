@@ -2,6 +2,7 @@ package de.mwmrs.nexura.app.api;
 
 import de.mwmrs.nexura.app.auth.SessionCookies;
 import de.mwmrs.nexura.app.web.ClientAddress;
+import de.mwmrs.nexura.core.admin.UserManager;
 import de.mwmrs.nexura.core.auth.AuthService;
 import de.mwmrs.nexura.core.auth.Client;
 import de.mwmrs.nexura.core.auth.CsrfTokens;
@@ -22,6 +23,7 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * The signed-in user for the admin. Login, second factor and re-authentication stay on the
@@ -34,10 +36,10 @@ public class AuthApi {
 
     /**
      * The current user, the token that state-changing API requests send as {@value ApiCsrfFilter#HEADER},
-     * and the admin pages of enabled plugins for the user's role.
+     * the admin pages of enabled plugins for the user's role, and the public ID of the author photo.
      */
     public record Me(@NotNull Long id, @NotNull String username, @NotNull String displayName, @NotNull String role,
-            @NotNull String csrfToken, @NotNull List<PluginPage> pluginPages) {
+            @NotNull String csrfToken, @NotNull List<PluginPage> pluginPages, UUID photoMediaId) {
     }
 
     private final SecurityIdentity identity;
@@ -47,10 +49,12 @@ public class AuthApi {
     private final ClientAddress clientAddress;
     private final RoutingContext routing;
     private final PluginStates plugins;
+    private final UserManager userManager;
 
     AuthApi(SecurityIdentity identity, UserService users, AuthService auth, CsrfTokens csrf,
-            ClientAddress clientAddress, RoutingContext routing, PluginStates plugins) {
+            ClientAddress clientAddress, RoutingContext routing, PluginStates plugins, UserManager userManager) {
         this.plugins = plugins;
+        this.userManager = userManager;
         this.identity = identity;
         this.users = users;
         this.auth = auth;
@@ -66,7 +70,7 @@ public class AuthApi {
         AppUser user = users.findById(session.userId()).orElseThrow(() -> new NotAuthorizedException("Session"));
         List<PluginPage> pages = session.role().isStaff() ? plugins.adminPages(session.role()) : List.of();
         return new Me(user.id, user.username, user.displayName, session.role().code(),
-                csrf.forSession(session.idHash()), pages);
+                csrf.forSession(session.idHash()), pages, userManager.ownPhoto(session).mediaId());
     }
 
     @POST

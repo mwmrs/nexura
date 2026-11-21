@@ -1,0 +1,6 @@
+{!
+  An author photo beside the author's name, so with an empty alt text. Parameters:
+    photo  ImageView
+    size   'small' (in a line of text) or 'large' (author box, author archive)
+!}
+<img class="author-photo author-photo-{size}" src="{photo.src}" srcset="{photo.srcset}" sizes="{#if size == 'large'}5rem{#else}2rem{/if}" width="{photo.width}" height="{photo.height}" alt="" loading="lazy" decoding="async">

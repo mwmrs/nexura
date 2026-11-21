@@ -160,7 +160,11 @@ public class MediaManager {
                 .getResultStream()
                 .map(c -> new MediaUse(c.id, c.type, c.status, c.title, media.id.equals(c.featuredMediaId)))
                 .toList();
-        return new MediaUsage(items, total, all - total);
+        long photoUsers = entityManager.createQuery("select count(u) from AppUser u where u.photoMediaId = :media",
+                        Long.class)
+                .setParameter("media", media.id)
+                .getSingleResult();
+        return new MediaUsage(items, total, all - total, photoUsers);
     }
 
     /**
@@ -264,7 +268,7 @@ public class MediaManager {
 
     /**
      * Deletes softly; the file stays in the bucket. Refused while content refers to the medium
-     * (SPEC §5.4).
+     * (SPEC §5.4) or a user has it as author photo.
      */
     @Transactional
     public void delete(Viewer viewer, Client client, UUID id, long expectedVersion) {
@@ -275,7 +279,8 @@ public class MediaManager {
         }
         requireVersion(media.version, expectedVersion);
         long references = ((Number) entityManager.createNativeQuery("SELECT (SELECT count(*) FROM content_media"
-                        + " WHERE media_id = ?1) + (SELECT count(*) FROM content WHERE featured_media_id = ?1)")
+                        + " WHERE media_id = ?1) + (SELECT count(*) FROM content WHERE featured_media_id = ?1)"
+                        + " + (SELECT count(*) FROM app_user WHERE photo_media_id = ?1)")
                 .setParameter(1, media.id)
                 .getSingleResult()).longValue();
         if (references > 0) {

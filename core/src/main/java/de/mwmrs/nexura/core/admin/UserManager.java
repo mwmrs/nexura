@@ -1,6 +1,7 @@
 package de.mwmrs.nexura.core.admin;
 
 import de.mwmrs.nexura.core.access.Role;
+import de.mwmrs.nexura.core.access.Viewer;
 import de.mwmrs.nexura.core.auth.AuthService;
 import de.mwmrs.nexura.core.auth.Client;
 import de.mwmrs.nexura.core.auth.CurrentSession;
@@ -12,11 +13,15 @@ import de.mwmrs.nexura.core.auth.SecurityEvents;
 import de.mwmrs.nexura.core.auth.SecurityEvents.Type;
 import de.mwmrs.nexura.core.auth.SessionService;
 import de.mwmrs.nexura.core.cache.SiteChanged;
+import de.mwmrs.nexura.core.content.AccessControl.Condition;
 import de.mwmrs.nexura.core.content.ContentAcl.PrincipalType;
 import de.mwmrs.nexura.core.editing.InvalidInputException;
 import de.mwmrs.nexura.core.editing.Slugs;
 import de.mwmrs.nexura.core.editing.StaleVersionException;
 import de.mwmrs.nexura.core.editing.Violation;
+import de.mwmrs.nexura.core.media.Media;
+import de.mwmrs.nexura.core.media.MediaRules;
+import de.mwmrs.nexura.core.media.MediaVisibility;
 import de.mwmrs.nexura.core.user.AppUser;
 import de.mwmrs.nexura.core.user.EmailAddresses;
 import de.mwmrs.nexura.core.user.UserGroup;
@@ -32,6 +37,9 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -113,6 +121,11 @@ public class UserManager {
         return detail(find(id));
     }
 
+    /** The own author photo. */
+    public ProfilePhoto ownPhoto(CurrentSession actor) {
+        return new ProfilePhoto(photoPublicId(find(actor.userId())));
+    }
+
     // Writing
 
     /** Creates an account without password and sends the invitation (SPEC §13.1). */
@@ -166,6 +179,7 @@ public class UserManager {
         String email = email(input.email(), user.id, violations);
         String displayName = displayName(input.displayName(), violations);
         String slug = slug(input.slug(), user.id, violations);
+        Long photo = photo(mediaViewer(actor), user, input.photoMediaId(), violations);
         if (input.role() == null) {
             violations.add(new Violation("role", "is required"));
         } else if (self && input.role() != user.role) {
@@ -192,6 +206,9 @@ public class UserManager {
         if (!slug.equals(user.slug)) {
             fields.add("slug");
         }
+        if (!Objects.equals(photo, user.photoMediaId)) {
+            fields.add("photo");
+        }
         Role previousRole = user.role;
         boolean wasActive = user.active;
         if (fields.isEmpty() && previousRole == input.role() && wasActive == input.active()) {
@@ -201,6 +218,7 @@ public class UserManager {
         user.email = email;
         user.displayName = displayName;
         user.slug = slug;
+        user.photoMediaId = photo;
         user.role = input.role();
         user.active = input.active();
         user.version++;
@@ -228,6 +246,32 @@ public class UserManager {
                     Map.of("by", actor.userId()));
         }
         return detail(user);
+    }
+
+    /**
+     * Sets or removes the own author photo (SPEC §5.1). Staff only and without re-authentication:
+     * the photo is a public image without any effect on access. Raises the version, so that an open
+     * admin form does not write back the old photo.
+     */
+    @Transactional
+    public ProfilePhoto updateOwnPhoto(CurrentSession actor, UUID mediaId) {
+        if (actor == null || !actor.role().isStaff()) {
+            throw new ActionForbiddenException("change the author photo");
+        }
+        AppUser user = entityManager.find(AppUser.class, actor.userId(), LockModeType.PESSIMISTIC_WRITE);
+        if (user == null || !user.active) {
+            throw new ActionForbiddenException("change the author photo");
+        }
+        List<Violation> violations = new ArrayList<>();
+        Long photo = photo(mediaViewer(actor), user, mediaId, violations);
+        Lists.throwIfAny(violations);
+        if (!Objects.equals(photo, user.photoMediaId)) {
+            user.photoMediaId = photo;
+            user.version++;
+            entityManager.flush();
+            siteChanged.fire(new SiteChanged("author photo changed"));
+        }
+        return new ProfilePhoto(photoPublicId(user));
     }
 
     /** Lifts a temporary lock after failed logins (SPEC §13.4). */
@@ -437,6 +481,53 @@ public class UserManager {
         return slug;
     }
 
+    /**
+     * The author photo to store. A new photo must be a public image that the viewer sees in the media
+     * library (the rule for content, SPEC §6.1); the current photo may stay even if it is no longer
+     * public, the themes then just do not show it.
+     */
+    private Long photo(Viewer viewer, AppUser user, UUID value, List<Violation> violations) {
+        if (value == null) {
+            return null;
+        }
+        Media media = entityManager.createQuery("from Media m where m.publicId = :id and m.deletedAt is null",
+                        Media.class)
+                .setParameter("id", value)
+                .getResultStream()
+                .findFirst()
+                .orElse(null);
+        if (media != null && media.id.equals(user.photoMediaId)) {
+            return media.id;
+        }
+        Condition visible = MediaRules.libraryVisible(viewer);
+        boolean usable = media != null && visible.bind(entityManager.createQuery(
+                        "select count(m) from Media m where m.id = :id and " + visible.hql(), Long.class))
+                .setParameter("id", media.id)
+                .getSingleResult() > 0;
+        if (!usable) {
+            violations.add(new Violation("photoMediaId", "refers to an unknown medium"));
+        } else if (!media.format.isImage()) {
+            violations.add(new Violation("photoMediaId", "must be an image"));
+        } else if (media.visibility != MediaVisibility.PUBLIC) {
+            violations.add(new Violation("photoMediaId", "must be public"));
+        } else {
+            return media.id;
+        }
+        return user.photoMediaId;
+    }
+
+    /** Media rules only look at user and role. */
+    private static Viewer mediaViewer(CurrentSession actor) {
+        return Viewer.user(actor.userId(), actor.role(), actor.username(), Set.of());
+    }
+
+    private UUID photoPublicId(AppUser user) {
+        return user.photoMediaId == null ? null : entityManager.createQuery(
+                        "select m.publicId from Media m where m.id = :id", UUID.class)
+                .setParameter("id", user.photoMediaId)
+                .getSingleResult();
+    }
+
     private UserSummary summary(AppUser user) {
         OffsetDateTime lockedUntil = user.lockedUntil != null && user.lockedUntil.isAfter(OffsetDateTime.now(clock))
                 ? user.lockedUntil : null;
@@ -452,6 +543,6 @@ public class UserManager {
                 .getResultStream()
                 .map(g -> new GroupRef(g.id, g.name))
                 .toList();
-        return new UserDetail(summary(user), groups, sessions.list(user.id).size());
+        return new UserDetail(summary(user), groups, sessions.list(user.id).size(), photoPublicId(user));
     }
 }

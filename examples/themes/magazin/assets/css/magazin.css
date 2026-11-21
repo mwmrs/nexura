@@ -615,6 +615,16 @@ button:hover, .nx-button:hover { background: var(--heading); border-color: var(-
 }
 .entry-author a { color: var(--heading); font-weight: 700; text-decoration: none; }
 .entry-author a:hover { color: var(--link); }
+/* Author photo (SPEC §5.1): round, cropped to a square whatever the image's proportions. */
+.author-photo { display: inline-block; flex: none; border-radius: 50%; aspect-ratio: 1; object-fit: cover; vertical-align: middle; background: var(--surface); }
+.author-photo-small { width: 1.5rem; height: 1.5rem; margin-right: 0.4rem; }
+.author-photo-large { width: 4.5rem; height: 4.5rem; }
+.card-author, .entry-author { display: inline-flex; align-items: center; gap: 0.25rem; }
+.card-author .author-photo-small { width: 1.25rem; height: 1.25rem; margin-right: 0.2rem; }
+.author-box { display: flex; align-items: center; gap: 1rem; margin: 2rem 0 0; padding: 1.25rem; border-radius: var(--radius); background: var(--surface); }
+.author-box-name { margin: 0 0 0.25rem; font-family: var(--font-heading); font-size: 1.125rem; font-weight: 700; color: var(--heading); }
+.author-box-link { color: var(--link); font-size: 0.875rem; }
+.archive-author { display: flex; align-items: center; gap: 1rem; }
 .entry-image { margin: 0 0 1.75rem; }
 .entry-image img { display: block; width: 100%; border-radius: var(--radius-media); }
 .entry-content { font-size: 1.0625rem; line-height: 1.75; }

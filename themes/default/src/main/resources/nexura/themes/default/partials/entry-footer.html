@@ -2,7 +2,10 @@
 <p class="entry-tags">Schlagwörter: {#for term in content.tags}<a href="{term.url}" rel="tag">{term.name}</a>{#if term_hasNext}, {/if}{/for}</p>
 {/if}
 {#if content.type == 'post' && theme.settings.showAuthorBox && content.author}
-<p class="entry-author">Geschrieben von <a href="{content.author.url}">{content.author.name}</a></p>
+<aside class="author-box" aria-label="Autor">
+  {#if content.author.photo}{#include partials/author-photo photo=content.author.photo size='large' /}{/if}
+  <p class="entry-author">Geschrieben von <a href="{content.author.url}">{content.author.name}</a></p>
+</aside>
 {/if}
 {#if previous || next}
 <nav class="post-navigation" aria-label="Beiträge">

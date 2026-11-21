@@ -100,6 +100,7 @@ describe('MediaLibrary', () => {
           items: [{ id: 7, type: 'post', status: 'published', title: 'Sommer', featured: true }],
           total: 1,
           hidden: 2,
+          photoUsers: 1,
         });
       }
       if (request.method === 'PUT') {
@@ -115,6 +116,7 @@ describe('MediaLibrary', () => {
     expect(link).toHaveAttribute('href', '/admin/posts/7');
     expect(within(dialog).getByText(/Beitragsbild/)).toBeInTheDocument();
     expect(within(dialog).getByText(/Dazu kommen 2 weitere Inhalte/)).toBeInTheDocument();
+    expect(within(dialog).getByText('Autorenfoto eines Benutzers.')).toBeInTheDocument();
 
     await fireEvent.input(within(dialog).getByLabelText('Alternativtext'), {
       target: { value: ' Möwen am Strand ' },
@@ -135,7 +137,7 @@ describe('MediaLibrary', () => {
     signIn('editor');
     const requests = stubApi((request, url) => {
       if (url.pathname.endsWith('/usage')) {
-        return Response.json({ items: [], total: 0, hidden: 1 });
+        return Response.json({ items: [], total: 0, hidden: 1, photoUsers: 0 });
       }
       if (request.method === 'DELETE') {
         return problem(409, { type: 'urn:nexura:problem:media-in-use' });
@@ -161,7 +163,7 @@ describe('MediaLibrary', () => {
     signIn('author');
     stubApi((_, url) =>
       url.pathname.endsWith('/usage')
-        ? Response.json({ items: [], total: 0, hidden: 0 })
+        ? Response.json({ items: [], total: 0, hidden: 0, photoUsers: 0 })
         : page([medium({ permissions: { write: false, delete: false } })]),
     );
     show();

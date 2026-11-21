@@ -619,6 +619,9 @@
             "items" : {
               "$ref" : "#/components/schemas/PluginPage"
             }
+          },
+          "photoMediaId" : {
+            "$ref" : "#/components/schemas/UUID"
           }
         }
       },
@@ -739,7 +742,7 @@
       },
       "MediaUsage" : {
         "type" : "object",
-        "required" : [ "items", "total", "hidden" ],
+        "required" : [ "items", "total", "hidden", "photoUsers" ],
         "properties" : {
           "items" : {
             "type" : "array",
@@ -752,6 +755,10 @@
             "format" : "int64"
           },
           "hidden" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "photoUsers" : {
             "type" : "integer",
             "format" : "int64"
           }
@@ -1095,6 +1102,14 @@
         "type" : "string",
         "enum" : [ "user", "group" ]
       },
+      "ProfilePhoto" : {
+        "type" : "object",
+        "properties" : {
+          "mediaId" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }
+      },
       "RedirectDetail" : {
         "type" : "object",
         "required" : [ "id", "sourcePath", "statusCode", "hits", "createdAt", "version" ],
@@ -1360,6 +1375,9 @@
           "activeSessions" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "photoMediaId" : {
+            "$ref" : "#/components/schemas/UUID"
           }
         }
       },
@@ -1383,6 +1401,9 @@
           },
           "active" : {
             "type" : "boolean"
+          },
+          "photoMediaId" : {
+            "$ref" : "#/components/schemas/UUID"
           }
         }
       },
@@ -3094,6 +3115,71 @@
         },
         "summary" : "Search",
         "tags" : [ "Principal Api" ],
+        "security" : [ {
+          "SecurityScheme" : [ "admin", "editor", "author", "contributor" ]
+        } ]
+      }
+    },
+    "/api/v1/profile/photo" : {
+      "put" : {
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ProfilePhoto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProfilePhoto"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Update Photo",
+        "tags" : [ "Profile Api" ],
+        "security" : [ {
+          "SecurityScheme" : [ "admin", "editor", "author", "contributor" ]
+        } ]
+      },
+      "get" : {
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProfilePhoto"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "summary" : "Photo",
+        "tags" : [ "Profile Api" ],
         "security" : [ {
           "SecurityScheme" : [ "admin", "editor", "author", "contributor" ]
         } ]

@@ -21,6 +21,7 @@
   import Alert from '../lib/ui/Alert.svelte';
   import ConfirmDialog from '../lib/ui/ConfirmDialog.svelte';
   import Field from '../lib/ui/Field.svelte';
+  import PhotoField from '../lib/media/PhotoField.svelte';
   import FormDialog from '../lib/ui/FormDialog.svelte';
   import UserBadges from './UserBadges.svelte';
 
@@ -28,7 +29,7 @@
   type Principal = components['schemas']['Principal'];
   type Confirm = 'endSessions' | 'resetTotp' | 'delete';
 
-  const FIELDS = ['username', 'email', 'displayName', 'slug', 'role', 'active'];
+  const FIELDS = ['username', 'email', 'displayName', 'slug', 'role', 'active', 'photoMediaId'];
 
   let { router, params }: { router: Router; params: { id: string } } = $props();
 
@@ -41,6 +42,7 @@
     slug: '',
     role: 'contributor' as Role,
     active: true,
+    photoMediaId: null as string | null,
   });
   let problem = $state<Problem | null>(null);
   let message = $state('');
@@ -69,7 +71,15 @@
 
   function fill(value: UserDetail) {
     const { username, email, displayName, slug, role, active } = value.user;
-    form = { username, email, displayName, slug, role, active };
+    form = {
+      username,
+      email,
+      displayName,
+      slug,
+      role,
+      active,
+      photoMediaId: value.photoMediaId ?? null,
+    };
   }
 
   function apply(outcome: Outcome<UserDetail>, done = t('user.done')): boolean {
@@ -101,6 +111,7 @@
           slug: form.slug.trim(),
           role: form.role,
           active: form.active,
+          photoMediaId: form.photoMediaId ?? undefined,
         },
       }),
     );
@@ -284,6 +295,13 @@
     </form>
 
     <aside class="space-y-4">
+      {#if form.role !== 'member' || form.photoMediaId}
+        <PhotoField
+          bind:value={form.photoMediaId}
+          error={errors.photoMediaId}
+          hint={t('photo.hintAdmin')}
+        />
+      {/if}
       <section class="rounded border border-gray-200 bg-white p-4">
         <dl class="space-y-1 text-sm">
           <div>

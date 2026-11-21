@@ -166,6 +166,7 @@ const RULES: [RegExp, (match: RegExpMatchArray) => string][] = [
   ],
   [/^must not lead back to the source$/, () => 'darf nicht wieder zum alten Pfad führen.'],
   [/^must be an image$/, () => 'muss ein Bild sein.'],
+  [/^must be public$/, () => 'muss öffentlich sein.'],
   // Settings of plugins and themes (SettingsSchema)
   [/^required$/, () => 'ist erforderlich.'],
   [/^unknown setting$/, () => 'ist keine bekannte Einstellung.'],

@@ -7,8 +7,13 @@
   <h1 class="archive-title">{term.name}</h1>
   {#if term.description}<p class="archive-description">{term.description}</p>{/if}
   {#else if author}
-  <p class="archive-kind">Autor</p>
-  <h1 class="archive-title">{author.name}</h1>
+  <div class="archive-author">
+    {#if author.photo}{#include partials/author-photo photo=author.photo size='large' /}{/if}
+    <div>
+      <p class="archive-kind">Autor</p>
+      <h1 class="archive-title">{author.name}</h1>
+    </div>
+  </div>
   {/if}
 </header>
 {#include partials/post-list /}

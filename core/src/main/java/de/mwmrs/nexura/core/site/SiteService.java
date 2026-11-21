@@ -173,7 +173,7 @@ public class SiteService {
         if (author.isEmpty()) {
             return notFound(request);
         }
-        request.data().put("author", ViewMapper.author(author.get()));
+        request.data().put("author", viewMapper.author(author.get()));
         request.data().put("seo", viewMapper.page(author.get().displayName, "Beiträge von " + author.get().displayName,
                 Permalinks.paged(Permalinks.author(author.get()), page), false));
         return postList(request, TemplateResolver.author(), ContentFilter.author(author.get().id), page,

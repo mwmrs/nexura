@@ -312,6 +312,33 @@ a {
   color: inherit;
 }
 
+/* Author photo (SPEC §5.1): round, cropped to a square whatever the image's proportions. */
+.author-photo,
+.nx-author-photo {
+  @apply inline-block rounded-full align-middle;
+  aspect-ratio: 1;
+  object-fit: cover;
+  background: var(--color-surface);
+}
+
+.author-photo-small,
+.nx-author-photo {
+  @apply me-1.5 h-6 w-6;
+}
+
+.author-photo-large {
+  @apply h-16 w-16;
+}
+
+.author-box,
+.archive-author {
+  @apply flex items-center gap-4;
+}
+
+.author-box .entry-author {
+  @apply m-0;
+}
+
 /* Journalistic format of a post (SPEC §5.2); breaking news stands out, the others stay quiet. */
 .format-badge,
 .nx-format {
