@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Nexura is a self-hosted, security-first CMS (Quarkus + Svelte), built milestone by milestone. **[SPEC.md](SPEC.md) is the source of truth.** Read the relevant section before implementing anything. Open decisions are listed in SPEC §22: ask about them instead of guessing. The current milestone is shown in [README.md](README.md); M1–M7 are done, M8 is next.
+Nexura is a self-hosted, security-first CMS (Quarkus + Svelte), built milestone by milestone. **[SPEC.md](SPEC.md) is the source of truth.** Read the relevant section before implementing anything. Open decisions are listed in SPEC §22: ask about them instead of guessing. M1–M7 are done; before M8 come extensions for news portals and a theme for FamZ.
 
 ## Commands
 
