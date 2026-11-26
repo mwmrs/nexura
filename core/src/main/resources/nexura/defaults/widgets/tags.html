@@ -1,8 +1,9 @@
+{! Style list (by name, with counts) or cloud: each term has the class nx-term-level-1 … -5 by weight. !}
 <section class="nx-widget nx-widget-tags" id="{widget.id}" aria-labelledby="{widget.id}-title">
   <h2 class="nx-widget-title" id="{widget.id}-title">{widget.settings.title ?: 'Schlagwörter'}</h2>
-  <ul class="nx-term-list">
+  <ul class="nx-term-list nx-style-{widget.settings.style}">
     {#for term in terms}
-    <li><a href="{term.url}">{term.name}</a>{#if widget.settings.showCount} <span class="nx-term-count">({term.count})</span>{/if}</li>
+    <li{#if widget.settings.style == 'cloud'} class="nx-term-level-{term.level}"{/if}><a href="{term.url}">{term.name}</a>{#if widget.settings.showCount} <span class="nx-term-count">({term.count})</span>{/if}</li>
     {/for}
   </ul>
 </section>

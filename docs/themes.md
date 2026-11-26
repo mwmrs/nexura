@@ -87,7 +87,8 @@ Diagrammhöhe anpassen):
   `recent-posts` mit `style` `hero` als vier Kacheln; darunter „Im Fokus“ (`focus`) und die
   neuesten Beiträge (`cards`). Alle diese Widgets haben `unique`, deshalb erscheint kein Beitrag
   doppelt, auch wenn `featured-post` einen bestimmten Beitrag nennt. In der Seitenleiste zeigt
-  „Vereinsleben“ eine Kategorie als Schlagzeilen mit Link zum Archiv (`moreLink`).
+  „Vereinsleben“ eine Kategorie als Schlagzeilen mit Link zum Archiv (`moreLink`), darunter die
+  20 schwersten Schlagwörter des letzten halben Jahres als Wolke.
 - **Darstellungen:** `list` (kleines Bild neben Titel und Datum), `cards` (erster Beitrag groß,
   die übrigen im Raster) und `hero` (Kacheln mit Text über dem Bild), dazu die eigenen
   (`widgetStyles`) `focus` (ein großer Beitrag, daneben Schlagzeilen) und `headlines` (nur Titel
@@ -281,7 +282,7 @@ Widget-Typen in v1:
 | `search` | `label` | – |
 | `recent-posts` | `title`, `count` (1–24, Standard 5), `offset` (0–24, Standard 0: so viele der neuesten Beiträge überspringen), `category`, `tag` (Slugs), `style` (`list`, `cards`, `hero` oder eine Darstellung aus `widgetStyles`), `moreLink` (Link zum Archiv von `category`/`tag`), `unique` (siehe unten) | `posts` (Einträge wie bei `posts.items`) |
 | `featured-post` | `post` (Slug), `category`, `tag`, `unique` | `post` (wie ein Eintrag von `posts.items`) |
-| `categories`, `tags` | `title`, `showCount` (Standard `true`) | `terms` (mit `count`) |
+| `categories`, `tags` | `title`, `showCount` (Standard `true`), `limit` (0–200, 0 = alle), `days` (nur Beiträge der letzten Tage, 0 = alle), `halfLife` (Halbwertszeit in Tagen, 0 = keine), `order` (`name`, `weight`), `style` (`list`, `cloud`) | `terms` (mit `count` und `level`) |
 
 Ein Widget ohne Daten (z. B. keine lesbaren Beiträge) wird nicht angezeigt. Jedes Widget-Partial
 erhält zusätzlich `widget` (`type`, `id`, `settings`, `moreUrl`), `site`, `theme` und `viewer`.
@@ -292,6 +293,19 @@ es mit `{#if widget.moreUrl??}`.
 andere Namen zeigt es wie `list`. Eigene Darstellungen deklariert das Theme in `widgetStyles` und
 setzt sie in seinem `widgets/recent-posts.html` um, das Partial bekommt dazu die Klasse
 `nx-style-<name>`.
+
+**Schlagwort-Wolke:** Ohne weitere Einstellungen zeigen `categories` und `tags` alle Begriffe
+mit lesbaren Beiträgen alphabetisch. Mit `limit`, `days` und `halfLife` werden sie gewichtet:
+Jeder lesbare Beitrag im Zeitfenster zählt `0,5^(Alter in Tagen / halfLife)`, ein heutiger also 1,
+einer im Alter der Halbwertszeit ½. Häufige Schlagwörter werden schwer, solche mit nur alten
+Beiträgen rücken nach hinten und fallen nach `days` Tagen ganz heraus. `limit` behält die
+schwersten, `order` `weight` sortiert nach Gewicht statt nach Namen. `count` zählt dann nur die
+Beiträge im Zeitfenster. `term.level` (1–5, logarithmisch zwischen dem leichtesten und dem
+schwersten gezeigten Begriff) gibt die Größe an; das Standard-Partial setzt bei `style` `cloud` die
+Klassen `nx-term-level-1` bis `nx-term-level-5`, nie ein `style`-Attribut. Die Alterung schreitet
+ohne Änderung an Inhalten voran; im Render-Cache bleibt eine Seite höchstens so lange wie seine
+Lebensdauer (`nexura.site.cache.render.*`). Vorschlag für ein Nachrichtenportal: `limit` 20,
+`days` 180, `halfLife` 30, `order` `weight`, `style` `cloud`, `showCount` `false` (so im Magazin-Theme).
 
 **Keine Dopplungen:** Widgets mit `unique` lassen Beiträge weg, die ein anderes Widget mit
 `unique` auf derselben Seite schon gezeigt hat. Maßgeblich ist die Reihenfolge, in der die

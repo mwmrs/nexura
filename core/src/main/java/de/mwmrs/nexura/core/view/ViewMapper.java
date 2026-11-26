@@ -208,8 +208,13 @@ public class ViewMapper {
     }
 
     public static TermView term(Term term, long count) {
+        return term(term, count, 0);
+    }
+
+    /** With the size level of a tag cloud (1–5, 0 outside a cloud). */
+    public static TermView term(Term term, long count, int level) {
         return new TermView(term.taxonomy.name().toLowerCase(Locale.ROOT), term.name, term.slug, Permalinks.term(term),
-                term.description, count, term.taxonomy == Taxonomy.CATEGORY ? Permalinks.feed(term) : null);
+                term.description, count, term.taxonomy == Taxonomy.CATEGORY ? Permalinks.feed(term) : null, level);
     }
 
     /** The author with a public author photo, if there is one. */

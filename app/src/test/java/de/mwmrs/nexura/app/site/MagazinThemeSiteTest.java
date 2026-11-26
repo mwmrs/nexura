@@ -44,7 +44,7 @@ import org.junit.jupiter.api.Test;
 @WithTestResource(PostgresTestResource.class)
 class MagazinThemeSiteTest {
 
-    private static final String ASSETS = "/theme-assets/magazin/1.5.0/";
+    private static final String ASSETS = "/theme-assets/magazin/1.6.0/";
     private static final Pattern TITLE_LINK = Pattern.compile("class=\"(?:card|headline)-title\"><a href=\"([^\"]+)\"");
 
     @Inject
@@ -108,6 +108,10 @@ class MagazinThemeSiteTest {
         // The sidebar may repeat posts (no unique); its category block links to the archive.
         String club = between(html, "<span><a href=\"/category/vereinsleben\">Vereinsleben</a></span>", "</section>");
         assertTrue(club.contains("class=\"headline-title\""), club);
+        // Tags as a cloud sized by weight, without counts.
+        String tags = between(html, "nx-widget-tags", "</section>");
+        assertTrue(tags.contains("<li class=\"term-level-"), tags);
+        assertFalse(tags.contains("term-count"), tags);
         assertTrue(club.contains("<p class=\"section-more\"><a href=\"/category/vereinsleben\">Mehr aus Vereinsleben</a>"),
                 club);
         // Guests never see members content, not even in the lead.

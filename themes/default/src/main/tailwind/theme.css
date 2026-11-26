@@ -532,6 +532,17 @@ a {
   color: var(--color-muted);
 }
 
+/* Tag cloud (style cloud): terms side by side, sized by weight (SPEC §10.6). */
+.nx-term-list.nx-style-cloud {
+  @apply flex-row flex-wrap items-baseline gap-x-3 gap-y-1;
+}
+
+.nx-term-level-1 { font-size: 0.8125rem; }
+.nx-term-level-2 { font-size: 0.9375rem; }
+.nx-term-level-3 { font-size: 1.0625rem; }
+.nx-term-level-4 { font-size: 1.25rem; font-weight: 600; }
+.nx-term-level-5 { font-size: 1.5rem; font-weight: 700; }
+
 .front-widgets {
   @apply mx-auto flex max-w-7xl flex-col gap-12 px-4 sm:px-6 lg:px-8;
 }
