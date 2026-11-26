@@ -1,2 +1,2 @@
-{! Section heading with the accent label and rule. Parameters: id (widget id; the heading gets id-title), text !}
-<h2 class="section-title" id="{id}-title"><span>{text}</span></h2>
+{! Section heading with the accent label and rule. Parameters: id (widget id; the heading gets id-title), text, url (optional: link to more) !}
+<h2 class="section-title" id="{id}-title"><span>{#if url??}<a href="{url}">{text}</a>{#else}{text}{/if}</span></h2>

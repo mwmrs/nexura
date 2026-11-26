@@ -1,5 +1,6 @@
+{! Styles: list (titles), cards and hero (with excerpts). Styles of other themes fall back to list. !}
 <section class="nx-widget nx-widget-recent-posts nx-style-{widget.settings.style}" id="{widget.id}" aria-labelledby="{widget.id}-title">
-  <h2 class="nx-widget-title" id="{widget.id}-title">{widget.settings.title}</h2>
+  <h2 class="nx-widget-title" id="{widget.id}-title">{#if widget.moreUrl??}<a href="{widget.moreUrl}">{widget.settings.title}</a>{#else}{widget.settings.title}{/if}</h2>
   <ul class="nx-post-list">
     {#for post in posts}
     <li class="nx-post-item">
@@ -7,9 +8,10 @@
         {#if post.format}<span class="nx-format nx-format-{post.format.code}">{post.format.label}</span>{/if}
         <h3 class="nx-post-title"><a href="{post.url}">{post.title}</a></h3>
         {#if post.publishedIso}<time datetime="{post.publishedIso}">{post.publishedLabel}</time>{/if}
-        {#if widget.settings.style != 'list' && post.excerpt}<p class="nx-post-excerpt">{post.excerpt}</p>{/if}
+        {#if (widget.settings.style == 'cards' || widget.settings.style == 'hero') && post.excerpt}<p class="nx-post-excerpt">{post.excerpt}</p>{/if}
       </article>
     </li>
     {/for}
   </ul>
+  {#if widget.moreUrl??}<p class="nx-widget-more"><a href="{widget.moreUrl}">Mehr zu {widget.settings.title}</a></p>{/if}
 </section>

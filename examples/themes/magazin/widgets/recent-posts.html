@@ -1,10 +1,12 @@
 {!
-  Recent posts in three styles: list (small image beside the title), cards (the first post large,
-  the others in a grid) and hero (tiles with the text over the image, used for the lead stories).
+  Recent posts in five styles: list (small image beside the title), cards (the first post large,
+  the others in a grid), hero (tiles with the text over the image, used for the lead stories),
+  focus (one large story beside a column of headlines, "Im Fokus") and headlines (titles only,
+  compact). The last two are this theme's own (widgetStyles in theme.json).
   Inside the ticker bar the theme's CSS shows only the titles as a running line.
 !}
 <section class="nx-widget nx-widget-recent-posts nx-style-{widget.settings.style}" id="{widget.id}" aria-labelledby="{widget.id}-title">
-  {#include partials/section-title id=widget.id text=widget.settings.title /}
+  {#include partials/section-title id=widget.id text=widget.settings.title url=widget.moreUrl /}
   <ul class="post-grid">
     {#for post in posts}
     <li>
@@ -12,6 +14,10 @@
       {#include partials/card post=post sizes='6.5rem' excerpt=false /}
       {#else if widget.settings.style == 'hero'}
       {#include partials/card post=post sizes='(min-width: 64rem) 21rem, (min-width: 40rem) 50vw, 100vw' excerpt=false /}
+      {#else if widget.settings.style == 'headlines'}
+      {#include partials/headline post=post /}
+      {#else if widget.settings.style == 'focus' && !post_isFirst}
+      {#include partials/headline post=post /}
       {#else if post_isFirst}
       {#include partials/card post=post sizes='(min-width: 64rem) 52rem, 100vw' excerpt=true /}
       {#else}
@@ -20,4 +26,5 @@
     </li>
     {/for}
   </ul>
+  {#if widget.moreUrl??}<p class="section-more"><a href="{widget.moreUrl}">Mehr aus {widget.settings.title}</a></p>{/if}
 </section>

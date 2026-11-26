@@ -8,7 +8,6 @@ import jakarta.enterprise.context.ApplicationScoped;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 
 /** The menu assigned to a theme menu location; items the viewer may not see are left out. */
 @ApplicationScoped
@@ -50,8 +49,8 @@ public class MenuWidget implements WidgetType {
     }
 
     @Override
-    public List<String> checkAgainstTheme(Map<String, Object> settings, Set<String> menuLocations) {
+    public List<String> checkAgainstTheme(Map<String, Object> settings, ThemeFacts theme) {
         Object location = settings.get("location");
-        return menuLocations.contains(location) ? List.of() : List.of("location: unknown menu location " + location);
+        return theme.menuLocations().contains(location) ? List.of() : List.of("location: unknown menu location " + location);
     }
 }

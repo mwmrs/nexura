@@ -1,0 +1,11 @@
+{
+  "name": "broken-styles",
+  "version": "1",
+  "regions": {
+    "sidebar": "S"
+  },
+  "widgetStyles": {
+    "recent-posts": ["Big Story"],
+    "slider": ["wide"]
+  }
+}

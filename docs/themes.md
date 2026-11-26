@@ -32,6 +32,7 @@ nennt alle gefundenen Probleme:
 - Namen von Menü-Orten, Bereichen und Layout-Varianten bestehen aus Kleinbuchstaben, Ziffern und Bindestrichen.
 - Zu jeder Layout-Variante gibt es das Template `single-layout-<name>.html` (Beiträge) bzw. `page-layout-<name>.html` (Seiten).
 - `defaultWidgets` nennt nur deklarierte Bereiche und bekannte Widget-Typen. Die Einstellungen passen zum Schema des Typs, `display` ist `all`, `guests` oder `members`.
+- `widgetStyles` (optional) nennt je Widget-Typ die zusätzlichen Darstellungen des Themes, z. B. `{"recent-posts": ["focus", "headlines"]}` (Kleinbuchstaben, Ziffern, Bindestriche). Ein `style` in `defaultWidgets` muss eingebaut oder hier deklariert sein.
 - `settings` nutzt nur die unterstützte Schema-Teilmenge (siehe unten).
 
 `assets/manifest.json` (optional) nennt das Stylesheet: `{"stylesheet": "css/theme.<hash>.css"}`.
@@ -83,12 +84,15 @@ Diagrammhöhe anpassen):
   (Aufmacher über den Spalten der Startseite, nur bei der Startseite `widgets`), `front-page`,
   `front-page-members`, `sidebar` und `footer` (dunkler Fußbereich).
 - **Startseite:** `featured-post` als großer Aufmacher mit Text über dem Bild, daneben
-  `recent-posts` mit `offset` 1 und `style` `hero` als vier Kacheln; darunter `recent-posts` mit
-  `offset` 5 und `style` `cards`, damit kein Beitrag doppelt erscheint.
+  `recent-posts` mit `style` `hero` als vier Kacheln; darunter „Im Fokus“ (`focus`) und die
+  neuesten Beiträge (`cards`). Alle diese Widgets haben `unique`, deshalb erscheint kein Beitrag
+  doppelt, auch wenn `featured-post` einen bestimmten Beitrag nennt. In der Seitenleiste zeigt
+  „Vereinsleben“ eine Kategorie als Schlagzeilen mit Link zum Archiv (`moreLink`).
 - **Darstellungen:** `list` (kleines Bild neben Titel und Datum), `cards` (erster Beitrag groß,
-  die übrigen im Raster) und `hero` (Kacheln mit Text über dem Bild). Im Bereich `ticker` zeigt das
-  CSS nur die Titel als Laufschrift; bei `prefers-reduced-motion` steht sie still und lässt sich
-  seitlich scrollen.
+  die übrigen im Raster) und `hero` (Kacheln mit Text über dem Bild), dazu die eigenen
+  (`widgetStyles`) `focus` (ein großer Beitrag, daneben Schlagzeilen) und `headlines` (nur Titel
+  und Datum). Im Bereich `ticker` zeigt das CSS nur die Titel als Laufschrift; bei
+  `prefers-reduced-motion` steht sie still und lässt sich seitlich scrollen.
 - **Beiträge:** Brotkrümelnavigation (Start, erste Kategorie, Titel), Kategorie-Labels,
   Schlagwörter, Links zum vorigen und nächsten Beitrag. Layout-Variante `full-width` für Beiträge
   und Seiten.
@@ -275,12 +279,26 @@ Widget-Typen in v1:
 | `site-branding` | `showTagline` (Standard `true`) | – (nutzt `site`) |
 | `menu` | `location` (Pflicht, ein Menü-Ort des Themes) | `items` |
 | `search` | `label` | – |
-| `recent-posts` | `title`, `count` (1–24, Standard 5), `offset` (0–24, Standard 0: so viele der neuesten Beiträge überspringen, z. B. die unter einem Aufmacher), `category`, `tag` (Slugs), `style` (`list`, `cards`, `hero`) | `posts` (Einträge wie bei `posts.items`) |
-| `featured-post` | `post` (Slug), `category`, `tag` | `post` (wie ein Eintrag von `posts.items`) |
+| `recent-posts` | `title`, `count` (1–24, Standard 5), `offset` (0–24, Standard 0: so viele der neuesten Beiträge überspringen), `category`, `tag` (Slugs), `style` (`list`, `cards`, `hero` oder eine Darstellung aus `widgetStyles`), `moreLink` (Link zum Archiv von `category`/`tag`), `unique` (siehe unten) | `posts` (Einträge wie bei `posts.items`) |
+| `featured-post` | `post` (Slug), `category`, `tag`, `unique` | `post` (wie ein Eintrag von `posts.items`) |
 | `categories`, `tags` | `title`, `showCount` (Standard `true`) | `terms` (mit `count`) |
 
 Ein Widget ohne Daten (z. B. keine lesbaren Beiträge) wird nicht angezeigt. Jedes Widget-Partial
-erhält zusätzlich `widget` (`type`, `id`, `settings`), `site`, `theme` und `viewer`.
+erhält zusätzlich `widget` (`type`, `id`, `settings`, `moreUrl`), `site`, `theme` und `viewer`.
+`widget.moreUrl` ist nur bei `moreLink` mit Kategorie oder Schlagwort gesetzt; im Partial prüft man
+es mit `{#if widget.moreUrl??}`.
+
+**Darstellungen:** Das Standard-Partial von `recent-posts` kennt `list`, `cards` und `hero`;
+andere Namen zeigt es wie `list`. Eigene Darstellungen deklariert das Theme in `widgetStyles` und
+setzt sie in seinem `widgets/recent-posts.html` um, das Partial bekommt dazu die Klasse
+`nx-style-<name>`.
+
+**Keine Dopplungen:** Widgets mit `unique` lassen Beiträge weg, die ein anderes Widget mit
+`unique` auf derselben Seite schon gezeigt hat. Maßgeblich ist die Reihenfolge, in der die
+Templates die Bereiche zuerst anfassen (auch `{#if regions.x}` zählt), innerhalb eines Bereichs
+die Reihenfolge in `theme.json`. Aufmacher und Startseiten-Blöcke bekommen deshalb `unique`,
+Laufband und Seitenleiste nicht: Sie werden im Layout vor dem Hauptinhalt ausgewertet und würden
+sonst die neuesten Beiträge für sich beanspruchen.
 Die Standard-Partials liegen in Nexura selbst; ein Theme überschreibt sie mit `widgets/<typ>.html`.
 
 ## Konto-Seiten

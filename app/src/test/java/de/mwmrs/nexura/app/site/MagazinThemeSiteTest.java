@@ -44,8 +44,8 @@ import org.junit.jupiter.api.Test;
 @WithTestResource(PostgresTestResource.class)
 class MagazinThemeSiteTest {
 
-    private static final String ASSETS = "/theme-assets/magazin/1.4.0/";
-    private static final Pattern TITLE_LINK = Pattern.compile("class=\"card-title\"><a href=\"([^\"]+)\"");
+    private static final String ASSETS = "/theme-assets/magazin/1.5.0/";
+    private static final Pattern TITLE_LINK = Pattern.compile("class=\"(?:card|headline)-title\"><a href=\"([^\"]+)\"");
 
     @Inject
     Themes themes;
@@ -87,21 +87,29 @@ class MagazinThemeSiteTest {
                 java.util.regex.Pattern.compile("<script[^>]*>[^<]*</script>").matcher(html).results()
                         .map(java.util.regex.MatchResult::group).toList());
 
-        // The lead: the newest post as the lead story, the next four as tiles (offset 1). Other test
-        // classes add posts, so the test compares links instead of expecting particular seed posts.
+        // The lead: the newest post as the lead story, the next four as tiles. Other test classes add
+        // posts, so the test compares links instead of expecting particular seed posts.
         String lead = between(html, "<section class=\"container lead\"", "<div class=\"container frame");
         assertTrue(lead.contains("card card-lead"), lead);
         List<String> story = links(between(lead, "nx-widget-featured-post", "nx-widget-recent-posts"));
         List<String> tiles = links(lead.substring(lead.indexOf("nx-widget-recent-posts")));
         assertEquals(1, story.size(), lead);
         assertEquals(4, tiles.size(), lead);
-        // The main column continues after them (offset 5) and repeats none of them.
+        // The main column ("Im Fokus", then cards) continues after them: all these widgets are unique.
         List<String> main = links(between(html, "<main id=\"main\"", "</main>"));
         assertFalse(main.isEmpty());
         Set<String> all = new HashSet<>(story);
         all.addAll(tiles);
         all.addAll(main);
         assertEquals(story.size() + tiles.size() + main.size(), all.size(), "no post twice: " + all);
+        String focus = between(html, "nx-style-focus", "</section>");
+        assertTrue(focus.contains("class=\"headline-title\""), focus);
+        assertTrue(html.indexOf("nx-style-focus") < html.indexOf("nx-style-cards"), "Im Fokus comes first");
+        // The sidebar may repeat posts (no unique); its category block links to the archive.
+        String club = between(html, "<span><a href=\"/category/vereinsleben\">Vereinsleben</a></span>", "</section>");
+        assertTrue(club.contains("class=\"headline-title\""), club);
+        assertTrue(club.contains("<p class=\"section-more\"><a href=\"/category/vereinsleben\">Mehr aus Vereinsleben</a>"),
+                club);
         // Guests never see members content, not even in the lead.
         assertFalse(html.contains("Neuigkeiten für Mitglieder"));
     }
@@ -231,6 +239,12 @@ class MagazinThemeSiteTest {
                 .body(containsString("nx-template-front-page-members"))
                 .body(containsString("Neu für Mitglieder"))
                 .body(containsString("<section class=\"container lead\""));
+        // Members get their own list below the lead, again without repeating it.
+        String html = get("/").statusCode(200).extract().asString();
+        List<String> lead = links(between(html, "<section class=\"container lead\"", "<div class=\"container frame"));
+        List<String> main = links(between(html, "<main id=\"main\"", "</main>"));
+        assertFalse(main.isEmpty());
+        assertTrue(main.stream().noneMatch(lead::contains), "no post twice: " + lead + " / " + main);
     }
 
     @Test

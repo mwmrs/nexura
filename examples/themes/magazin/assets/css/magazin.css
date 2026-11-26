@@ -498,6 +498,34 @@ button:hover, .nx-button:hover { background: var(--heading); border-color: var(-
   .nx-style-cards .post-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
+/* Linked section headings and the "more" link below a widget (setting moreLink). */
+.section-title a { color: inherit; text-decoration: none; }
+.section-title a:hover { text-decoration: underline; }
+.section-more { margin: 1rem 0 0; font-family: var(--font-heading); font-size: 0.875rem; font-weight: 700; }
+.section-more a { color: var(--link); text-decoration: none; }
+.section-more a::after { content: " →"; }
+.section-more a:hover { text-decoration: underline; }
+
+/* Headlines (style headlines and the column of style focus): title and date, no image. */
+.headline-title { margin: 0; font-size: 0.9375rem; line-height: 1.35; font-weight: 700; }
+.headline-title a { color: var(--heading); text-decoration: none; }
+.headline-title a:hover { color: var(--link); }
+.headline .card-meta { margin-top: 0.2rem; font-size: 0.75rem; }
+.nx-style-headlines .post-grid > li { padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
+.nx-style-headlines .post-grid > li:first-child { padding-top: 0; }
+
+/* Style focus ("Im Fokus"): the first post large, the next ones as headlines beside it. */
+.nx-style-focus .post-grid { display: grid; gap: 0 1.5rem; }
+.nx-style-focus .post-grid > li:first-child { padding-bottom: 1.25rem; }
+.nx-style-focus .post-grid > li:first-child .card-media { aspect-ratio: 3 / 2; margin-bottom: 0.85rem; }
+.nx-style-focus .post-grid > li:first-child .card-title { font-size: clamp(1.25rem, 1rem + 1vw, 1.75rem); line-height: 1.25; }
+.nx-style-focus .post-grid > li + li { padding: 0.6rem 0; border-top: 1px solid var(--line); }
+@media (min-width: 48rem) {
+  .nx-style-focus .post-grid { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); grid-auto-flow: dense; }
+  .nx-style-focus .post-grid > li:first-child { grid-row: span 10; padding-bottom: 0; }
+  .nx-style-focus .post-grid > li:nth-child(2) { border-top: 0; padding-top: 0; }
+}
+
 /* Overlay cards: the lead story and the style hero (text over the image). */
 .card-lead, .nx-style-hero .card {
   position: relative;

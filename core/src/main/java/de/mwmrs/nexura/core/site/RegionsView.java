@@ -21,7 +21,9 @@ import org.jboss.logging.Logger;
 /**
  * The regions of the active theme for one request (SPEC §10.6). As a map, {@code regions.sidebar}
  * tells a template whether the region has visible widgets; {@code {#region 'sidebar' /}} renders
- * them. Widget data is loaded lazily, once per region, through the permission-checking services.
+ * them. Widget data is loaded lazily, once per region, through the permission-checking services,
+ * in the order the templates first touch the regions; widgets with {@code unique} therefore claim
+ * posts in that order (shared through {@link WidgetContext#shown()}).
  */
 final class RegionsView extends AbstractMap<String, Boolean> implements RegionContent {
 
@@ -84,7 +86,7 @@ final class RegionsView extends AbstractMap<String, Boolean> implements RegionCo
         TemplateInstance rendering = template.instance();
         baseData.forEach(rendering::data);
         rendering.data("widget", new WidgetView(instance.type().id(), "nx-widget-" + instance.id(),
-                instance.settings()));
+                instance.settings(), instance.type().moreUrl(instance.settings()).orElse(null)));
         if (instance.type().dataName() != null) {
             rendering.data(instance.type().dataName(), widget.data());
         }
