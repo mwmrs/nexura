@@ -1,7 +1,10 @@
 {! No request to the provider until the visitor clicks (SPEC §7.2). The link loads the page again with
    ?embeds=1, which renders the player directly, so it works without JavaScript; theme scripts load it in
    place instead (data-nx-embed-src, data-nx-embed-height). A known height (charts) is an attribute, not a
-   style, and theme scripts may adjust it to the chart's real height. !}
+   style, and theme scripts may adjust it to the chart's real height. The placeholder is compact: an icon
+   link whose tooltip (title) and screen reader text (nx-sr-only) carry the notice about the data
+   transfer, plus one short line naming the provider. Icons are inline SVG sized by attributes, so they
+   stay small in themes without matching CSS. !}
 <figure class="{block.classes}" id="{block.attrs.embed.anchor}">
   {#if block.attrs.load}
   <div class="nx-embed{#if block.attrs.embed.chart} nx-embed-chart{/if}">
@@ -9,15 +12,15 @@
   </div>
   {#else if block.attrs.embed.chart}
   <div class="nx-embed nx-embed-chart" data-nx-embed-src="{block.attrs.embed.playerUrl}" data-nx-embed-title="{#if block.attrs.title??}{block.attrs.title}{#else}Diagramm bei {block.attrs.embed.providerName}{/if}"{#if block.attrs.height??} data-nx-embed-height="{block.attrs.height}"{/if}>
-    <p class="nx-embed-notice">Dieses Diagramm wird von {block.attrs.embed.providerName} bereitgestellt. Beim Anzeigen werden Daten an {block.attrs.embed.providerName} übertragen.</p>
-    <a class="nx-embed-play" href="?embeds=1#{block.attrs.embed.anchor}" rel="nofollow">Diagramm anzeigen</a>
-    <a class="nx-embed-link" href="{block.attrs.embed.watchUrl}" rel="noopener noreferrer">Auf {block.attrs.embed.providerName} ansehen</a>
+    <a class="nx-embed-play" href="?embeds=1#{block.attrs.embed.anchor}" rel="nofollow" title="Diagramm anzeigen – dabei werden Daten an {block.attrs.embed.providerName} übertragen"><svg class="nx-embed-icon" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 3v18h18"/><path d="M8 17v-5"/><path d="M13 17V8"/><path d="M18 17v-9"/></svg><span class="nx-sr-only">Diagramm anzeigen (dabei werden Daten an {block.attrs.embed.providerName} übertragen)</span></a>
+    <p class="nx-embed-notice">Inhalt von {block.attrs.embed.providerName}
+      <a class="nx-embed-link" href="{block.attrs.embed.watchUrl}" rel="noopener noreferrer" title="Auf {block.attrs.embed.providerName} ansehen"><svg class="nx-embed-icon-small" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg><span class="nx-sr-only">Auf {block.attrs.embed.providerName} ansehen</span></a></p>
   </div>
   {#else}
   <div class="nx-embed" data-nx-embed-src="{block.attrs.embed.playerUrl}" data-nx-embed-title="{#if block.attrs.title??}{block.attrs.title}{#else}Video bei {block.attrs.embed.providerName}{/if}"{#if block.attrs.height??} data-nx-embed-height="{block.attrs.height}"{/if}>
-    <p class="nx-embed-notice">Dieses Video wird von {block.attrs.embed.providerName} bereitgestellt. Beim Abspielen werden Daten an {block.attrs.embed.providerName} übertragen.</p>
-    <a class="nx-embed-play" href="?embeds=1#{block.attrs.embed.anchor}" rel="nofollow">Video abspielen</a>
-    <a class="nx-embed-link" href="{block.attrs.embed.watchUrl}" rel="noopener noreferrer">Auf {block.attrs.embed.providerName} ansehen</a>
+    <a class="nx-embed-play" href="?embeds=1#{block.attrs.embed.anchor}" rel="nofollow" title="Video abspielen – dabei werden Daten an {block.attrs.embed.providerName} übertragen"><svg class="nx-embed-icon" width="48" height="48" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M8 5.5v13l11-6.5z"/></svg><span class="nx-sr-only">Video abspielen (dabei werden Daten an {block.attrs.embed.providerName} übertragen)</span></a>
+    <p class="nx-embed-notice">Inhalt von {block.attrs.embed.providerName}
+      <a class="nx-embed-link" href="{block.attrs.embed.watchUrl}" rel="noopener noreferrer" title="Auf {block.attrs.embed.providerName} ansehen"><svg class="nx-embed-icon-small" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg><span class="nx-sr-only">Auf {block.attrs.embed.providerName} ansehen</span></a></p>
   </div>
   {/if}
   {#if block.attrs.caption??}<figcaption>{block.attrs.caption}</figcaption>{/if}

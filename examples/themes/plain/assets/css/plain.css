@@ -223,10 +223,16 @@ button, .nx-button {
 .nx-layout-full-width .nx-content > :not(.nx-align-wide):not(.nx-align-full) { max-width: var(--measure); }
 
 .nx-embed { padding: 1.25rem; border: 1px solid var(--line); font-family: var(--font-ui); }
-.nx-embed-notice { margin-top: 0; color: var(--muted); }
-/* The theme has no JavaScript: "Video abspielen" loads the page again with ?embeds=1, then the
-   server renders the player (SPEC §7.2). */
-.nx-embed-play { display: inline-block; margin-right: 1rem; font-weight: 700; }
+/* Compact placeholder (SPEC §7.2), centred and as tall as the player will be: a round icon link whose
+   title is the tooltip with the data transfer notice, and one short line naming the provider. Without
+   JavaScript the link loads the page again with ?embeds=1, then the server renders the player. */
+.nx-embed:not(:has(.nx-embed-frame)) { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.75rem; aspect-ratio: 16 / 9; text-align: center; }
+.nx-embed-chart:not(:has(.nx-embed-frame)) { aspect-ratio: 4 / 3; }
+.nx-embed-play { display: inline-flex; align-items: center; justify-content: center; width: 4rem; height: 4rem; border-radius: 50%; background: var(--accent); color: var(--bg); transition: transform 0.15s; }
+.nx-embed-play:is(:hover, :focus-visible) { color: var(--bg); transform: scale(1.08); }
+.nx-embed-icon { width: 2rem; height: 2rem; }
+.nx-embed-notice { display: inline-flex; align-items: center; gap: 0.25rem; margin: 0; font-size: 0.875rem; color: var(--muted); }
+.nx-embed-link { display: inline-flex; align-items: center; padding: 0.2rem; color: inherit; }
 .nx-embed:has(.nx-embed-frame) { padding: 0; border: 0; }
 .nx-embed-frame { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; }
 .nx-embed-chart .nx-embed-frame { aspect-ratio: 4 / 3; }
