@@ -226,6 +226,9 @@ class PublicSiteTest {
         get(path).statusCode(200)
                 .body(containsString("id=\"nx-embed-youtube-dQw4w9WgXcQ\""))
                 .body(containsString("href=\"?embeds=1#nx-embed-youtube-dQw4w9WgXcQ\""))
+                // the compact placeholder still names the data transfer, as tooltip and for screen readers
+                .body(containsString("title=\"Video abspielen – dabei werden Daten an YouTube übertragen\""))
+                .body(containsString("<span class=\"nx-sr-only\">Video abspielen (dabei werden Daten an YouTube übertragen)</span>"))
                 .body(not(containsString("<iframe")));
         // after the click the server renders the player, without autoplay
         get(path + "?embeds=1").statusCode(200)

@@ -379,9 +379,13 @@ entfällt.
 Embeds (`blocks/embed.html`) erhalten `block.attrs.embed` mit `providerName`, `kind` (`video` oder
 `chart`, dazu `chart` als Wahrheitswert), `playerUrl` (mit Autoplay, für das Laden per Skript),
 `frameUrl` (ohne Autoplay), `watchUrl` und `anchor` (eindeutige ID), außerdem `block.attrs.load`.
-Ohne `load` zeigt das Partial einen Hinweis und den Link „Video abspielen“ bzw. „Diagramm
-anzeigen“ (`nx-embed-play`) auf dieselbe Seite mit `?embeds=1#<anchor>`; mit `load` (nach diesem
-Klick) rendert es das iframe (`nx-embed-frame`) direkt. So laden Embeds auch in Themes ohne
+Ohne `load` zeigt das Partial einen kompakten Platzhalter: einen Symbol-Link „Video abspielen“
+bzw. „Diagramm anzeigen“ (`nx-embed-play`, SVG `nx-embed-icon`) auf dieselbe Seite mit
+`?embeds=1#<anchor>`, dessen Tooltip (`title`) und Screenreader-Text (`nx-sr-only`) auf die
+Datenübertragung an den Anbieter hinweisen, darunter die kurze Zeile „Inhalt von <Anbieter>“
+(`nx-embed-notice`) mit dem Symbol-Link „Auf <Anbieter> ansehen“ (`nx-embed-link`). Die SVGs haben
+`width`/`height`-Attribute, bleiben also auch ohne passendes CSS klein. Mit `load` (nach dem Klick)
+rendert das Partial das iframe (`nx-embed-frame`) direkt. So laden Embeds auch in Themes ohne
 JavaScript erst nach dem Klick. Ein Theme mit Skript kann den Klick abfangen und den Player an Ort
 und Stelle einsetzen (das Standard-Theme tut das mit `data-nx-embed-src`). Diagramme können
 `block.attrs.height` (Pixel bei Inhaltsbreite) und `block.attrs.title` haben; das Partial gibt die

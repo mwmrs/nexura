@@ -508,7 +508,6 @@ a {
 }
 
 .nx-search-row button,
-.nx-embed-play,
 .nx-button {
   @apply inline-block cursor-pointer rounded-md px-4 py-2 font-semibold no-underline;
   background: var(--color-primary);
@@ -874,7 +873,34 @@ a {
 }
 
 .nx-embed-notice {
-  @apply m-0 max-w-prose text-sm;
+  @apply m-0 inline-flex items-center gap-1 text-sm;
+  color: var(--color-muted);
+}
+
+/* Compact placeholder: a round icon link; its title is the tooltip with the data transfer notice. */
+.nx-embed-play {
+  @apply inline-flex size-16 cursor-pointer items-center justify-center rounded-full;
+  background: var(--color-primary);
+  color: var(--color-background);
+  transition: transform 0.15s;
+}
+
+.nx-embed-play:hover,
+.nx-embed-play:focus-visible {
+  transform: scale(1.08);
+}
+
+.nx-embed-icon {
+  @apply size-8;
+}
+
+.nx-embed-link {
+  @apply inline-flex items-center rounded p-1;
+  color: inherit;
+}
+
+.nx-embed-link:hover {
+  color: var(--color-primary);
 }
 
 .nx-embed-frame {
