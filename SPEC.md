@@ -412,7 +412,7 @@ Die Kommentarfunktion ist ein mitgeliefertes, standardmäßig aktives Plugin `co
 
 - **Mobile-first:** Basisstile für kleine Bildschirme, Erweiterungen über Breakpoints nach oben. Komponenten nutzen wo sinnvoll Container Queries.
 - **Große Bildschirme nutzen:** Fließtext bleibt in lesbarer Breite (ca. 65–75 Zeichen); der Platz wird über Layout genutzt (Seitenleisten, mehrspaltige Archive, Blöcke mit `align: wide` und `full`).
-- Fließende Typografie (`clamp()`), helles und dunkles Farbschema über `prefers-color-scheme`, Berücksichtigung von `prefers-reduced-motion`.
+- Fließende Typografie (`clamp()`), helles und dunkles Farbschema über `prefers-color-scheme`, umschaltbar per Schalter im Kopf (Themes mit JavaScript; Wahl im `localStorage`), Berücksichtigung von `prefers-reduced-motion`.
 - Barrierefreiheit nach WCAG 2.2 AA (Kontraste, Fokus sichtbar, Skip-Link, semantisches HTML, Tastaturbedienung).
 - Kein JavaScript für die Grundfunktion der öffentlichen Seite; JavaScript nur zur Verbesserung (z. B. Embed-Klick, Menü-Toggle) und ausschließlich als externe Datei. *Präzisiert nach M7.3:* Das gilt für alle Themes (progressive Verbesserung): Skripte nur als Dateien unter `assets/`, keine Inline-Skripte, keine Skripte von Dritten. Embeds laden ohne Skript über `?embeds=1` (7.2); mit Skript an Ort und Stelle, und Datawrapper-Diagramme passen ihre Höhe an (Nachricht `datawrapper-height`, nur vom Origin `https://datawrapper.dwcdn.net` angenommen, Höhe per CSSOM). Das Beispiel-Theme `magazin` hat dafür ein kleines Skript, `plain` bleibt ohne JavaScript.
 

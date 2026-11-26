@@ -78,7 +78,7 @@ Theme-Verzeichnis; für einen Compose-Stack kopiert man es nach `deploy/themes/p
 
 [`examples/themes/magazin`](../examples/themes/magazin) zeigt ein Nachrichtenmagazin, ebenfalls
 ohne Build-Schritt; JavaScript nur in `assets/js/magazin.js` für Embeds (an Ort und Stelle laden,
-Diagrammhöhe anpassen):
+Diagrammhöhe anpassen) und in `assets/js/color-scheme.js` für den Hell/Dunkel-Schalter:
 
 - **Bereiche:** `ticker` (Laufband über dem Kopf), `header` (Titel, Hauptmenü, Suche), `lead`
   (Aufmacher über den Spalten der Startseite, nur bei der Startseite `widgets`), `front-page`,
@@ -98,7 +98,7 @@ Diagrammhöhe anpassen):
   Schlagwörter, Links zum vorigen und nächsten Beitrag. Layout-Variante `full-width` für Beiträge
   und Seiten.
 - **Einstellungen:** `accent` (`red`, `blue`, `green`, `orange`) und `showExcerpts`. Hell und dunkel
-  folgen `prefers-color-scheme`; Text- und Label-Farben erreichen in beiden Schemata mindestens 4,5:1.
+  folgen `prefers-color-scheme` oder dem Schalter im Kopf (siehe unten); Text- und Label-Farben erreichen in beiden Schemata mindestens 4,5:1.
 - **Schriften:** Oxygen und Encode Sans Condensed liegen als WOFF2 in `assets/fonts`
   (SIL Open Font License, Text in `FONTS-LICENSE.txt` im Theme-Verzeichnis).
 
@@ -394,6 +394,32 @@ für iframes mit `height` keine CSS-Höhe setzen (sie überschriebe das Attribut
 die tatsächliche Höhe per `postMessage` (`datawrapper-height`); ein Theme-Skript prüft den Origin
 `https://datawrapper.dwcdn.net` und setzt die Höhe per CSSOM (`frame.style.height`). Vorlage:
 `assets/js/magazin.js`.
+
+## Hell/Dunkel-Schalter
+
+Die Themes `default`, `magazin` und FamZ haben im Kopf einen Schalter zwischen hellem und dunklem
+Farbschema; `plain` folgt ohne JavaScript nur der Systemeinstellung. Ein eigenes Theme übernimmt
+ihn so:
+
+- `assets/js/color-scheme.js` (aus einem der Themes kopieren) im `<head>` **ohne** `defer`
+  einbinden. Das Skript setzt vor dem ersten Zeichnen `data-color-scheme="light|dark"` auf `<html>`:
+  die gespeicherte Wahl (`localStorage`, Schlüssel `nexura-color-scheme`), sonst die
+  Systemeinstellung, der es dann auch bei Änderungen folgt. Kein Cookie, der Server merkt nichts
+  davon; der Seiten-Cache bleibt unberührt.
+- Im Kopf einen `<button type="button" class="nx-color-scheme-toggle" hidden aria-pressed="false">`
+  mit Beschriftung (`aria-label`, `title`) und den Symbolen `.nx-icon-moon`/`.nx-icon-sun`. Das
+  Skript zeigt ihn an, hält `aria-pressed` (gedrückt = dunkel) aktuell und schaltet beim Klick um.
+  Ohne Skript bleibt er verborgen; das CSS muss `.nx-color-scheme-toggle[hidden]` verstecken, falls
+  es `display` für den Knopf setzt.
+- Im CSS stehen die dunklen Werte zweimal: in
+  `@media (prefers-color-scheme: dark) { :root:not([data-color-scheme="light"]) { … } }` (System,
+  auch ohne Skript) und in `:root[data-color-scheme="dark"] { … }` (Schalter). Dazu
+  `:root[data-color-scheme="light|dark"] { color-scheme: light|dark; }`, damit auch Formularfelder
+  und Bildlaufleisten mitwechseln. Das Standard-Theme definiert dafür Tailwinds Variante `dark:`
+  neu (`@custom-variant dark`).
+- Die Konto-Seiten brauchen eigene Templates `login`, `account` und `password-reset` im Layout
+  (siehe [Konto-Seiten](#konto-seiten)). Die eingebauten Ersatz-Templates haben einen eigenen
+  `<head>` ohne das Skript; dort gälte wieder die Systemeinstellung.
 
 ## Sicherheitsregeln für Themes
 

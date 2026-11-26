@@ -348,6 +348,18 @@ class PublicSiteTest {
         get("/theme-assets/other/1.0.0/js/site.js").statusCode(404);
     }
 
+    /** The light/dark switch is hidden without JavaScript; its script runs before the first paint. */
+    @Test
+    void headerHasColorSchemeSwitch() {
+        get("/").statusCode(200)
+                .body(containsString("<script src=\"/theme-assets/default/1.4.0/js/color-scheme.js\"></script>"))
+                .body(containsString("<button type=\"button\" class=\"nx-color-scheme-toggle\" hidden"
+                        + " aria-pressed=\"false\" title=\"Dunkles Farbschema\" aria-label=\"Dunkles Farbschema\">"));
+        get("/theme-assets/default/1.4.0/js/color-scheme.js").statusCode(200)
+                .header("Content-Type", containsString("text/javascript"))
+                .body(containsString("nexura-color-scheme"));
+    }
+
     /** Strict CSP (SPEC §2.2): no inline scripts, styles or style attributes on any page. */
     @Test
     void pagesContainNoInlineScriptsOrStyles() {

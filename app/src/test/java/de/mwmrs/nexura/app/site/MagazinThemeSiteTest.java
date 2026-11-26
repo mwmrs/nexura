@@ -44,7 +44,7 @@ import org.junit.jupiter.api.Test;
 @WithTestResource(PostgresTestResource.class)
 class MagazinThemeSiteTest {
 
-    private static final String ASSETS = "/theme-assets/magazin/1.6.1/";
+    private static final String ASSETS = "/theme-assets/magazin/1.7.0/";
     private static final Pattern TITLE_LINK = Pattern.compile("class=\"(?:card|headline)-title\"><a href=\"([^\"]+)\"");
 
     @Inject
@@ -80,10 +80,14 @@ class MagazinThemeSiteTest {
                 .body(containsString("<div class=\"ticker-bar\">"))
                 .body(containsString("<aside class=\"sidebar\""))
                 .body(containsString("<footer class=\"site-footer\">"))
+                .body(containsString("<button type=\"button\" class=\"nx-color-scheme-toggle\" hidden"
+                        + " aria-pressed=\"false\""))
                 .body(not(containsString("style=")))
                 .extract().asString();
-        // JavaScript only as progressive enhancement: one file of the theme, no inline code.
-        assertEquals(List.of("<script src=\"" + ASSETS + "js/magazin.js\" defer></script>"),
+        // JavaScript only as progressive enhancement: files of the theme, no inline code. The colour
+        // scheme script runs before the first paint, so it is not deferred.
+        assertEquals(List.of("<script src=\"" + ASSETS + "js/color-scheme.js\"></script>",
+                        "<script src=\"" + ASSETS + "js/magazin.js\" defer></script>"),
                 java.util.regex.Pattern.compile("<script[^>]*>[^<]*</script>").matcher(html).results()
                         .map(java.util.regex.MatchResult::group).toList());
 
@@ -261,7 +265,12 @@ class MagazinThemeSiteTest {
                 .body(containsString("nx-template-404"))
                 .body(containsString("<body class=\"magazin"));
         get("/ueber-uns").statusCode(200).body(containsString("nx-template-page\""));
-        get("/login").statusCode(200).body(containsString("href=\"" + ASSETS + "css/magazin.css\""));
+        // Account pages use the theme layout, so the light/dark switch and its script are there too.
+        get("/login").statusCode(200)
+                .body(containsString("href=\"" + ASSETS + "css/magazin.css\""))
+                .body(containsString("<script src=\"" + ASSETS + "js/color-scheme.js\"></script>"))
+                .body(containsString("class=\"nx-color-scheme-toggle\""))
+                .body(containsString("<div class=\"nx-auth-page\">"));
     }
 
     @Test
