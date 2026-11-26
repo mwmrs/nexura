@@ -53,6 +53,34 @@ public class TermService {
         return rows.stream().map(row -> new TermCount((Term) row[0], (Long) row[1])).toList();
     }
 
+    /**
+     * Tag cloud scores: terms with readable live posts published in the last {@code days} days
+     * (0 = any time), each post weighted by its age (see {@link TermRanking}).
+     */
+    public List<TermRanking.Scored> scored(Viewer viewer, Taxonomy taxonomy, int days, int halfLifeDays) {
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        if (days <= 0 && halfLifeDays <= 0) {
+            return withReadableCounts(viewer, taxonomy).stream()
+                    .map(count -> new TermRanking.Scored(count.term(), count.count(), count.count()))
+                    .toList();
+        }
+        Condition readable = accessControl.readable(viewer, "c");
+        List<Object[]> rows = readable.bind(entityManager.createQuery("""
+                        select t, c.publishedAt from Term t, ContentTerm ct, Content c
+                        where t.taxonomy = :taxonomy and ct.termId = t.id and c.id = ct.contentId
+                          and c.type = :post and c.status = :live and c.publishedAt <= :now
+                          and c.publishedAt >= :since and %s""".formatted(readable.hql()), Object[].class))
+                .setParameter("taxonomy", taxonomy)
+                .setParameter("post", ContentType.POST)
+                .setParameter("live", ContentStatus.PUBLISHED)
+                .setParameter("now", now)
+                .setParameter("since", days > 0 ? now.minusDays(days) : OffsetDateTime.parse("1970-01-01T00:00Z"))
+                .getResultList();
+        return TermRanking.score(rows.stream()
+                .map(row -> Map.entry((Term) row[0], (OffsetDateTime) row[1]))
+                .toList(), now, halfLifeDays);
+    }
+
     /** Terms per content ID, ordered by name. The caller has already checked read access. */
     public Map<Long, List<Term>> termsOf(Collection<Long> contentIds) {
         if (contentIds.isEmpty()) {

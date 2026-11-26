@@ -1,7 +1,7 @@
 {
   "name": "magazin",
   "title": "Nexura Magazin",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "menuLocations": { "primary": "Hauptmenü", "footer": "Fußzeile" },
   "regions": {
     "ticker": "Laufband",
@@ -40,7 +40,7 @@
     "sidebar": [
       { "type": "recent-posts", "settings": { "title": "Top-Nachrichten", "count": 6, "style": "list" } },
       { "type": "recent-posts", "settings": { "title": "Vereinsleben", "category": "vereinsleben", "count": 4, "style": "headlines", "moreLink": true } },
-      { "type": "tags" }
+      { "type": "tags", "settings": { "limit": 20, "days": 180, "halfLife": 30, "order": "weight", "style": "cloud", "showCount": false } }
     ],
     "footer": [
       { "type": "categories" },

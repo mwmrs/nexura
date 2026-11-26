@@ -621,6 +621,12 @@ button:hover, .nx-button:hover { background: var(--heading); border-color: var(-
 .tag-cloud a, .entry-tags a { color: var(--text); text-decoration: none; }
 .tag-cloud a:hover, .entry-tags a:hover { color: var(--link); }
 .tag-cloud .term-count { font-size: 0.75rem; }
+/* Style cloud: size by weight (frequent and recent tags larger, SPEC §10.6). */
+.tag-cloud .term-level-1 { font-size: 0.75rem; }
+.tag-cloud .term-level-2 { font-size: 0.8125rem; }
+.tag-cloud .term-level-3 { font-size: 0.9375rem; }
+.tag-cloud .term-level-4 { font-size: 1.0625rem; font-weight: 700; }
+.tag-cloud .term-level-5 { font-size: 1.25rem; font-weight: 700; border-color: var(--accent); }
 
 /* ---------- Posts and pages ---------- */
 .breadcrumbs { font-size: 0.8125rem; color: var(--meta); margin-bottom: 0.9rem; }

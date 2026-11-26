@@ -11,7 +11,8 @@
     "front-page": [
       { "type": "featured-post", "settings": { "unique": true } },
       { "type": "recent-posts", "settings": { "title": "Laufband", "style": "ticker", "count": 3, "unique": true } },
-      { "type": "recent-posts", "settings": { "title": "Vereinsleben", "category": "vereinsleben", "moreLink": true } }
+      { "type": "recent-posts", "settings": { "title": "Vereinsleben", "category": "vereinsleben", "moreLink": true } },
+      { "type": "tags", "settings": { "limit": 50, "days": 90, "halfLife": 10, "order": "weight", "style": "cloud" } }
     ]
   }
 }

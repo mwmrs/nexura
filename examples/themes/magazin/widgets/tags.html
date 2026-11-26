@@ -1,8 +1,9 @@
+{! Tags as labels; in style cloud sized by weight (term-level-1 … -5). !}
 <section class="nx-widget nx-widget-tags" id="{widget.id}" aria-labelledby="{widget.id}-title">
   <h2 class="section-title" id="{widget.id}-title"><span>{widget.settings.title ?: 'Schlagwörter'}</span></h2>
   <ul class="tag-cloud">
     {#for term in terms}
-    <li><a href="{term.url}">{term.name}</a>{#if widget.settings.showCount} <span class="term-count">{term.count}</span>{/if}</li>
+    <li{#if widget.settings.style == 'cloud'} class="term-level-{term.level}"{/if}><a href="{term.url}">{term.name}</a>{#if widget.settings.showCount} <span class="term-count">{term.count}</span>{/if}</li>
     {/for}
   </ul>
 </section>
