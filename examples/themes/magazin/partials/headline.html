@@ -1,0 +1,6 @@
+{! A post as a headline only: format, title and date, no image. Parameter: post (PostSummaryView) !}
+<article class="headline">
+  {#include partials/format format=post.format /}
+  <h3 class="headline-title"><a href="{post.url}">{post.title}</a></h3>
+  <p class="card-meta"><time datetime="{post.publishedIso}">{post.publishedLabel}</time></p>
+</article>

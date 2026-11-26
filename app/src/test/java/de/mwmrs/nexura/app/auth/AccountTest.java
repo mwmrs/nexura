@@ -38,6 +38,16 @@ class AccountTest {
     }
 
     @Test
+    void staffFindTheAdminFromTheirAccount() {
+        long editor = accounts.create("account-staff", Role.EDITOR, true);
+        assertThat(accounts.signedIn("account-staff", editor).get("/account").body().asString(),
+                containsString("<a href=\"/admin/profile\">Mein Profil</a>"));
+        accounts.create("account-member", Role.MEMBER, false);
+        assertThat(signedIn("account-member").get("/account").body().asString(),
+                not(containsString("/admin/")));
+    }
+
+    @Test
     void sensitiveActionsNeedAFreshConfirmation() {
         long id = accounts.create("account-reauth", Role.MEMBER, false);
         Browser browser = signedIn("account-reauth");

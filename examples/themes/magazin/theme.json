@@ -1,7 +1,7 @@
 {
   "name": "magazin",
   "title": "Nexura Magazin",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "menuLocations": { "primary": "Hauptmenü", "footer": "Fußzeile" },
   "regions": {
     "ticker": "Laufband",
@@ -16,6 +16,7 @@
     "post": { "full-width": "Ohne Seitenleiste" },
     "page": { "full-width": "Ohne Seitenleiste" }
   },
+  "widgetStyles": { "recent-posts": ["focus", "headlines"] },
   "defaultWidgets": {
     "ticker": [
       { "type": "recent-posts", "settings": { "title": "Eilmeldung", "count": 6, "style": "list" } }
@@ -26,17 +27,19 @@
       { "type": "search" }
     ],
     "lead": [
-      { "type": "featured-post" },
-      { "type": "recent-posts", "settings": { "title": "Weitere Schlagzeilen", "offset": 1, "count": 4, "style": "hero" } }
+      { "type": "featured-post", "settings": { "unique": true } },
+      { "type": "recent-posts", "settings": { "title": "Weitere Schlagzeilen", "count": 4, "style": "hero", "unique": true } }
     ],
     "front-page": [
-      { "type": "recent-posts", "settings": { "title": "Neueste Beiträge", "offset": 5, "count": 9, "style": "cards" } }
+      { "type": "recent-posts", "settings": { "title": "Im Fokus", "count": 4, "style": "focus", "unique": true } },
+      { "type": "recent-posts", "settings": { "title": "Neueste Beiträge", "count": 9, "style": "cards", "unique": true } }
     ],
     "front-page-members": [
-      { "type": "recent-posts", "settings": { "title": "Neu für Mitglieder", "offset": 5, "count": 9, "style": "cards" } }
+      { "type": "recent-posts", "settings": { "title": "Neu für Mitglieder", "count": 9, "style": "cards", "unique": true } }
     ],
     "sidebar": [
       { "type": "recent-posts", "settings": { "title": "Top-Nachrichten", "count": 6, "style": "list" } },
+      { "type": "recent-posts", "settings": { "title": "Vereinsleben", "category": "vereinsleben", "count": 4, "style": "headlines", "moreLink": true } },
       { "type": "tags" }
     ],
     "footer": [

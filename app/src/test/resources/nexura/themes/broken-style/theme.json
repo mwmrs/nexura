@@ -1,0 +1,16 @@
+{
+  "name": "broken-style",
+  "version": "1",
+  "regions": {
+    "sidebar": "S"
+  },
+  "widgetStyles": {
+    "recent-posts": ["focus"]
+  },
+  "defaultWidgets": {
+    "sidebar": [
+      { "type": "recent-posts", "settings": { "style": "focus" } },
+      { "type": "recent-posts", "settings": { "style": "carousel" } }
+    ]
+  }
+}

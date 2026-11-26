@@ -19,6 +19,14 @@
     </dl>
   </section>
 
+  {#if viewer.role != 'member'}
+  <section class="nx-account-section" aria-labelledby="account-admin">
+    <h2 id="account-admin">Redaktion</h2>
+    <p>Beiträge, Medien und dein öffentliches Profil mit Autorenfoto bearbeitest du im Admin-Bereich.</p>
+    <p><a class="nx-button" href="/admin/">Zum Admin-Bereich</a> <a href="/admin/profile">Mein Profil</a></p>
+  </section>
+  {/if}
+
   {#if !auth.account.reauthFresh}
   <section class="nx-account-section">
     <p>Um E-Mail-Adresse, Passwort oder Zwei-Faktor-Authentifizierung zu ändern, bestätige zuerst noch einmal dein Passwort.</p>

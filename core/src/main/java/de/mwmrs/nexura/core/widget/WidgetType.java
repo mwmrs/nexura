@@ -4,7 +4,6 @@ import de.mwmrs.nexura.core.schema.SettingsSchema;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 
 /**
  * A widget type (SPEC §10.6): supplies the data for the partial {@code widgets/<id>.html} and
@@ -29,8 +28,16 @@ public interface WidgetType {
      */
     Optional<Object> data(WidgetContext context, Map<String, Object> settings);
 
-    /** Checks settings that depend on the theme, e.g. a menu location. */
-    default List<String> checkAgainstTheme(Map<String, Object> settings, Set<String> menuLocations) {
+    /** Checks settings that depend on the theme, e.g. a menu location or a display style. */
+    default List<String> checkAgainstTheme(Map<String, Object> settings, ThemeFacts theme) {
         return List.of();
+    }
+
+    /**
+     * Link to a page with more of what the instance shows (e.g. the category archive), for the
+     * partial's heading; empty if there is none or the instance does not want one.
+     */
+    default Optional<String> moreUrl(Map<String, Object> settings) {
+        return Optional.empty();
     }
 }

@@ -4,15 +4,18 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import de.mwmrs.nexura.core.schema.SettingsSchema;
 import de.mwmrs.nexura.core.widget.Display;
+import de.mwmrs.nexura.core.widget.ThemeFacts;
 import de.mwmrs.nexura.core.widget.WidgetType;
 import de.mwmrs.nexura.core.widget.WidgetTypes;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
@@ -25,6 +28,8 @@ final class ThemeLoader {
     private static final Pattern NAME = ThemeCatalog.NAME;
     private static final SettingsSchema NO_SETTINGS = SettingsSchema.of(JSON.createObjectNode()
             .put("type", "object").put("additionalProperties", false));
+    /** Style names end up in CSS class names. */
+    private static final Pattern STYLE = Pattern.compile("^[a-z][a-z0-9-]{0,39}$");
     private static final Pattern VERSION = Pattern.compile("^[0-9A-Za-z.+-]{1,40}$");
 
     private ThemeLoader() {
@@ -68,6 +73,8 @@ final class ThemeLoader {
             layouts.put(entry.getKey(), variants);
         });
 
+        ThemeFacts facts = new ThemeFacts(menuLocations.keySet(),
+                widgetStyles(json.path("widgetStyles"), widgetTypes, errors));
         Map<String, List<WidgetInstance>> widgets = new LinkedHashMap<>();
         json.path("defaultWidgets").fields().forEachRemaining(entry -> {
             String region = entry.getKey();
@@ -79,7 +86,7 @@ final class ThemeLoader {
             int index = 0;
             for (JsonNode widget : entry.getValue()) {
                 String where = "defaultWidgets." + region + "[" + index + "]";
-                widget(widget, region, index++, where, widgetTypes, menuLocations, errors).ifPresent(instances::add);
+                widget(widget, region, index++, where, widgetTypes, facts, errors).ifPresent(instances::add);
             }
             widgets.put(region, List.copyOf(instances));
         });
@@ -112,7 +119,7 @@ final class ThemeLoader {
     }
 
     private static Optional<WidgetInstance> widget(JsonNode widget, String region, int index, String where,
-            WidgetTypes widgetTypes, Map<String, String> menuLocations, List<String> errors) {
+            WidgetTypes widgetTypes, ThemeFacts facts, List<String> errors) {
         Optional<WidgetType> type = widgetTypes.find(widget.path("type").asText());
         if (type.isEmpty()) {
             errors.add(where + ": unknown widget type '" + widget.path("type").asText() + "'");
@@ -129,13 +136,46 @@ final class ThemeLoader {
             settings.errors().forEach(error -> errors.add(where + ".settings." + error));
             return Optional.empty();
         }
-        List<String> themeErrors = type.get().checkAgainstTheme(settings.values(), menuLocations.keySet());
+        List<String> themeErrors = type.get().checkAgainstTheme(settings.values(), facts);
         themeErrors.forEach(error -> errors.add(where + ".settings." + error));
         if (!themeErrors.isEmpty()) {
             return Optional.empty();
         }
         return Optional.of(new WidgetInstance(region + "-" + (index + 1), region, type.get(), settings.values(),
                 display.get()));
+    }
+
+    /** {@code widgetStyles}: extra display styles per widget type, implemented by the theme's partials. */
+    private static Map<String, Set<String>> widgetStyles(JsonNode node, WidgetTypes widgetTypes, List<String> errors) {
+        Map<String, Set<String>> styles = new LinkedHashMap<>();
+        if (node.isMissingNode()) {
+            return styles;
+        }
+        if (!node.isObject()) {
+            errors.add("widgetStyles: must be an object");
+            return styles;
+        }
+        node.fields().forEachRemaining(entry -> {
+            String where = "widgetStyles." + entry.getKey();
+            if (widgetTypes.find(entry.getKey()).isEmpty()) {
+                errors.add(where + ": unknown widget type");
+                return;
+            }
+            if (!entry.getValue().isArray()) {
+                errors.add(where + ": must be an array of style names");
+                return;
+            }
+            Set<String> names = new LinkedHashSet<>();
+            for (JsonNode style : entry.getValue()) {
+                if (style.isTextual() && STYLE.matcher(style.asText()).matches()) {
+                    names.add(style.asText());
+                } else {
+                    errors.add(where + ": invalid style name " + style);
+                }
+            }
+            styles.put(entry.getKey(), names);
+        });
+        return styles;
     }
 
     private static Map<String, String> labels(JsonNode node, String where, List<String> errors) {

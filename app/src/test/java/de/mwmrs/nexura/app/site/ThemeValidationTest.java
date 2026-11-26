@@ -58,6 +58,9 @@ class ThemeValidationTest {
                 theme.regions().keySet());
         assertEquals("red", theme.settings().get("accent"));
         assertEquals("css/magazin.css", theme.stylesheet());
+        // Its own display styles (widgetStyles) are accepted beside the built-in ones.
+        assertEquals(List.of("focus", "cards"), theme.widgets().get("front-page").stream()
+                .map(widget -> widget.settings().get("style")).toList());
     }
 
     @Test
@@ -77,7 +80,10 @@ class ThemeValidationTest {
             "broken-display  | display: must be all, guests or members",
             "broken-layout   | template single-layout-hero.html is missing",
             "broken-schema   | unsupported type object",
-            "broken-noindex  | templates/index.html is missing"})
+            "broken-noindex  | templates/index.html is missing",
+            "broken-style    | defaultWidgets.sidebar[1].settings.style: 'carousel' is neither built in nor declared",
+            "broken-styles   | widgetStyles.recent-posts: invalid style name \"Big Story\"",
+            "broken-styles   | widgetStyles.slider: unknown widget type"})
     void invalidThemesAreRejected(String theme, String error) {
         ThemeException e = assertThrows(ThemeException.class, () -> themes.load(theme));
         assertTrue(e.getMessage().contains(error), e.getMessage());

@@ -214,6 +214,10 @@ public class ContentService {
             hql.append(" and c.authorId = :author");
             parameters.put("author", filter.authorId());
         }
+        if (!filter.excluded().isEmpty()) {
+            hql.append(" and c.id not in :excluded");
+            parameters.put("excluded", filter.excluded());
+        }
         return new Query(hql.toString(), parameters);
     }
 

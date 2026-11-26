@@ -14,7 +14,8 @@ import java.util.Optional;
 
 /**
  * A lead post: the chosen post if the viewer may read it, otherwise the newest readable post
- * (optionally from one category or tag).
+ * (optionally from one category or tag). With {@code unique}, posts other {@code unique} widgets
+ * have already shown are skipped, and the lead post is not repeated further down.
  */
 @ApplicationScoped
 public class FeaturedPostWidget implements WidgetType {
@@ -23,7 +24,8 @@ public class FeaturedPostWidget implements WidgetType {
             {'type':'object','additionalProperties':false,'properties':{
               'post':{'type':'string','maxLength':200,'title':'Beitrag (Slug)'},
               'category':{'type':'string','maxLength':200,'title':'Kategorie (Slug)'},
-              'tag':{'type':'string','maxLength':200,'title':'Schlagwort (Slug)'}}}""");
+              'tag':{'type':'string','maxLength':200,'title':'Schlagwort (Slug)'},
+              'unique':{'type':'boolean','default':false,'title':'Keine Beiträge, die schon weiter oben stehen'}}}""");
 
     private final ContentService contentService;
     private final TermFilters termFilters;
@@ -52,14 +54,20 @@ public class FeaturedPostWidget implements WidgetType {
 
     @Override
     public Optional<Object> data(WidgetContext context, Map<String, Object> settings) {
+        boolean unique = (Boolean) settings.get("unique");
         Optional<Content> post = Optional.empty();
         if (settings.get("post") instanceof String slug
-                && contentService.findPost(context.viewer(), slug) instanceof ContentLookup.Found found) {
+                && contentService.findPost(context.viewer(), slug) instanceof ContentLookup.Found found
+                && !(unique && context.shown().ids().contains(found.content().id))) {
             post = Optional.of(found.content());
         }
         if (post.isEmpty()) {
-            Optional<ContentFilter> filter = termFilters.from(settings);
+            Optional<ContentFilter> filter = termFilters.from(settings)
+                    .map(f -> unique ? f.excluding(context.shown().ids()) : f);
             post = filter.flatMap(f -> contentService.latestPost(context.viewer(), f));
+        }
+        if (unique) {
+            post.ifPresent(p -> context.shown().add(List.of(p.id)));
         }
         return post.map(p -> viewMapper.summaries(List.of(p), context.site()).getFirst());
     }

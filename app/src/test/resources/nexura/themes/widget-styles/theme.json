@@ -1,0 +1,17 @@
+{
+  "name": "widget-styles",
+  "version": "1",
+  "regions": {
+    "front-page": "Startseite"
+  },
+  "widgetStyles": {
+    "recent-posts": ["ticker"]
+  },
+  "defaultWidgets": {
+    "front-page": [
+      { "type": "featured-post", "settings": { "unique": true } },
+      { "type": "recent-posts", "settings": { "title": "Laufband", "style": "ticker", "count": 3, "unique": true } },
+      { "type": "recent-posts", "settings": { "title": "Vereinsleben", "category": "vereinsleben", "moreLink": true } }
+    ]
+  }
+}
