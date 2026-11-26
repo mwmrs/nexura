@@ -1,7 +1,7 @@
 /*
  * Nexura Magazin: an example theme without a build step (docs/themes.md), a news-magazine
  * look with a ticker bar, lead stories, section headings on an accent label and a dark footer.
- * Mobile-first, light and dark colour scheme (prefers-color-scheme), no inline styles (CSP),
+ * Mobile-first, light and dark colour scheme (system setting or header switch), no inline styles (CSP),
  * no JavaScript. The accent colour comes from the theme setting "accent" as a class on <body>.
  * Fonts: Oxygen and Encode Sans Condensed (SIL OFL 1.1, see FONTS-LICENSE.txt), served locally.
  */
@@ -123,8 +123,12 @@
 .accent-orange { --accent: #f97316; --accent-strong: #c2410c; }
 /* Declared on body so that it picks up the accent class there. */
 body { --link: var(--accent-strong); }
+/* Colour scheme: follows the system unless the header switch (js/color-scheme.js) has set
+   data-color-scheme on <html>. The dark values appear twice, once per way of choosing dark. */
+:root[data-color-scheme="light"] { color-scheme: light; }
+:root[data-color-scheme="dark"] { color-scheme: dark; }
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-color-scheme="light"]) {
     --bg: #161718;
     --surface: #202123;
     --heading: #f1f1f1;
@@ -134,12 +138,27 @@ body { --link: var(--accent-strong); }
     --footer-bg: #101010;
     --footer-bar: #0a0a0a;
   }
-  .accent-red { --accent: #ff6b68; }
-  .accent-blue { --accent: #60a5fa; }
-  .accent-green { --accent: #4ade80; }
-  .accent-orange { --accent: #fb923c; }
-  body { --link: var(--accent); }
+  :root:not([data-color-scheme="light"]) .accent-red { --accent: #ff6b68; }
+  :root:not([data-color-scheme="light"]) .accent-blue { --accent: #60a5fa; }
+  :root:not([data-color-scheme="light"]) .accent-green { --accent: #4ade80; }
+  :root:not([data-color-scheme="light"]) .accent-orange { --accent: #fb923c; }
+  :root:not([data-color-scheme="light"]) body { --link: var(--accent); }
 }
+:root[data-color-scheme="dark"] {
+  --bg: #161718;
+  --surface: #202123;
+  --heading: #f1f1f1;
+  --text: #b5bdc4;
+  --meta: #a3adb6;
+  --line: #2f3134;
+  --footer-bg: #101010;
+  --footer-bar: #0a0a0a;
+}
+:root[data-color-scheme="dark"] .accent-red { --accent: #ff6b68; }
+:root[data-color-scheme="dark"] .accent-blue { --accent: #60a5fa; }
+:root[data-color-scheme="dark"] .accent-green { --accent: #4ade80; }
+:root[data-color-scheme="dark"] .accent-orange { --accent: #fb923c; }
+:root[data-color-scheme="dark"] body { --link: var(--accent); }
 @media (min-width: 40rem) {
   :root { --gutter: 1.5rem; }
 }
@@ -331,6 +350,25 @@ button:hover, .nx-button:hover { background: var(--heading); border-color: var(-
 .account-link { margin: 0; font-size: 0.8125rem; }
 .account-link a { color: var(--meta); text-decoration: none; }
 .account-link a:hover { color: var(--link); }
+/* Light/dark switch: hidden until js/color-scheme.js shows it. */
+.nx-color-scheme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--meta);
+  cursor: pointer;
+}
+.nx-color-scheme-toggle:hover { background: var(--surface); color: var(--link); }
+.nx-color-scheme-toggle[hidden],
+.nx-color-scheme-toggle .nx-icon-sun,
+:root[data-color-scheme="dark"] .nx-color-scheme-toggle .nx-icon-moon { display: none; }
+:root[data-color-scheme="dark"] .nx-color-scheme-toggle .nx-icon-sun { display: block; }
 .site-title {
   font-family: var(--font-heading);
   font-weight: 700;
