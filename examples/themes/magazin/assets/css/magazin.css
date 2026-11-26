@@ -248,8 +248,16 @@ button:hover, .nx-button:hover { background: var(--heading); border-color: var(-
 .ticker .nx-widget { display: flex; align-items: center; min-height: 2.25rem; overflow: hidden; }
 .ticker .nx-widget + .nx-widget { display: none; }
 .ticker .section-title {
+  /* Above the running line, which scrolls in underneath from the right. */
+  position: relative;
+  z-index: 1;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
   flex: none;
-  margin: 0 1rem 0 0;
+  margin: 0 0.6rem 0 0;
+  padding-right: 0.6rem;
+  background: var(--accent-strong);
   font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -262,7 +270,7 @@ button:hover, .nx-button:hover { background: var(--heading); border-color: var(-
   gap: 0.4rem;
   padding: 0.15rem 0.55rem;
   border-radius: var(--radius);
-  background: rgb(0 0 0 / 0.22);
+  background: color-mix(in srgb, var(--accent-strong) 75%, #000);
 }
 .ticker .section-title span::before {
   content: "";

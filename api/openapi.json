@@ -2989,6 +2989,34 @@
         } ]
       }
     },
+    "/api/v1/plugins/fixture/ping" : {
+      "get" : {
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : { }
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "summary" : "Ping",
+        "tags" : [ "Fixture Resource" ],
+        "security" : [ {
+          "SecurityScheme" : [ ]
+        } ]
+      }
+    },
     "/api/v1/plugins/{id}" : {
       "put" : {
         "parameters" : [ {
@@ -4165,6 +4193,42 @@
         "security" : [ {
           "SecurityScheme" : [ "admin" ]
         } ]
+      }
+    },
+    "/test-only/failure" : {
+      "get" : {
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "text/plain" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Failure",
+        "tags" : [ "Test Only Resource" ]
+      }
+    },
+    "/test-only/unannotated" : {
+      "get" : {
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "text/plain" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Unannotated",
+        "tags" : [ "Test Only Resource" ]
       }
     }
   },
