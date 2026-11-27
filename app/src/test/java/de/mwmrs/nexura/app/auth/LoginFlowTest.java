@@ -183,7 +183,9 @@ class LoginFlowTest {
 
         Browser first = new Browser();
         first.login("login-recovery", Accounts.PASSWORD, null);
-        first.get("/login/2fa");
+        String form = first.get("/login/2fa").body().asString();
+        Matcher limit = Pattern.compile("name=\"code\"[^>]*maxlength=\"(\\d+)\"").matcher(form);
+        assertTrue(limit.find() && Integer.parseInt(limit.group(1)) >= recovery.length(), "the form takes a whole code");
         assertEquals(303, first.post("/login/2fa", "code", recovery).statusCode());
         assertEquals(1, accounts.events(id, "recovery_code_used"));
 
