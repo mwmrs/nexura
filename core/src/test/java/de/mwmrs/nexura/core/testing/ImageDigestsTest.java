@@ -17,4 +17,15 @@ class ImageDigestsTest {
         assertTrue(compose.contains("image: " + GarageTestResource.IMAGE.asCanonicalNameString()),
                 "GarageTestResource.IMAGE differs from deploy/compose.yaml");
     }
+
+    /** pg_dump/pg_restore of the backup (service {@code backup-db}) must match the server. */
+    @Test
+    void backupUsesTheServerImage() throws IOException {
+        String compose = Files.readString(Repository.file("deploy/compose.yaml"));
+        String image = "image: " + PostgresTestResource.IMAGE.asCanonicalNameString();
+        long postgresImages = compose.lines().filter(l -> l.strip().startsWith("image: postgres")).count();
+        long sameImage = compose.lines().filter(l -> l.strip().equals(image)).count();
+        assertTrue(postgresImages == 2 && sameImage == 2,
+                "postgres and backup-db must use the same image in deploy/compose.yaml");
+    }
 }

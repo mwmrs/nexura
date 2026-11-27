@@ -36,6 +36,9 @@ create ip_hash_key            "$(hex 32)"
 create csrf_key               "$(hex 32)"
 # SMTP password of the mail account; empty if the server needs no login. Fill in by hand.
 create smtp_password          ""
+# Encrypts the backup repository (scripts/backup.sh). Keep a copy offline: without it
+# no backup can be restored.
+create restic_password        "$(hex 32)"
 
 if [ ! -e "$deploy_dir/garage.toml" ]; then
     cp "$deploy_dir/garage.toml.example" "$deploy_dir/garage.toml"
