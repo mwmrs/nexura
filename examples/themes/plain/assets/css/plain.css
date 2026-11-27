@@ -207,6 +207,14 @@ button, .nx-button {
 .nx-content blockquote { margin-left: 0; padding-left: 1.25rem; border-left: 3px solid var(--accent); font-style: italic; }
 .nx-content pre { overflow-x: auto; padding: 1rem; background: color-mix(in srgb, var(--text) 7%, transparent); font-size: 0.9em; }
 .nx-content code { font-size: 0.9em; }
+/* Body text is justified; hyphenation (it follows <html lang>) keeps the word gaps small.
+   Only top-level paragraphs: table cells, columns, callouts and quotes stay ragged. */
+.nx-content > p {
+  text-align: justify;
+  hyphens: auto;
+  hyphenate-limit-chars: 6 3 3;
+  overflow-wrap: break-word;
+}
 .nx-content hr { border: 0; border-top: 1px solid var(--line); margin: 2.5rem 0; }
 .nx-content figure { margin-left: 0; margin-right: 0; }
 .nx-content figcaption { font-family: var(--font-ui); color: var(--muted); font-size: 0.85rem; margin-top: 0.4rem; }
