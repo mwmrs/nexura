@@ -138,20 +138,20 @@ jobs:
           image --severity CRITICAL --exit-code 1 nexura:ci
 
   stack:
-    name: Compose stack + ZAP baseline
+    name: Compose stack, backup/restore + ZAP baseline
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
+    env:
+      # Required in production (WebConfigGuard); no mail is sent in CI.
+      NEXURA_SITE_BASE_URL: https://nexura.invalid
+      NEXURA_MAIL_HOST: smtp.nexura.invalid
+      NEXURA_MAIL_FROM: ci@nexura.invalid
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Start stack
         working-directory: deploy
-        env:
-          # Required in production (WebConfigGuard); no mail is sent in CI.
-          NEXURA_SITE_BASE_URL: https://nexura.invalid
-          NEXURA_MAIL_HOST: smtp.nexura.invalid
-          NEXURA_MAIL_FROM: ci@nexura.invalid
         run: |
           ./scripts/init-secrets.sh
           docker compose up -d --build --wait --wait-timeout 300
@@ -169,6 +169,25 @@ jobs:
               echo "port $port is reachable from the host" >&2; exit 1
             fi
           done
+      - name: Backup and restore (all volumes wiped in between)
+        working-directory: deploy
+        run: |
+          psql() {
+            docker compose exec -T postgres sh -c \
+              'PGPASSWORD=$(cat /run/secrets/postgres_password) psql -h 127.0.0.1 -U postgres -d nexura -tA -v ON_ERROR_STOP=1'
+          }
+          echo "INSERT INTO nexura.setting (key, value) VALUES ('ci.backup-marker', '\"m8\"')" | psql
+          echo marker | docker compose run --rm -T --no-deps backup-media rcat garage:media/ci/marker.txt
+          ./scripts/backup.sh
+          docker compose down -v
+          docker compose up -d --wait --wait-timeout 300
+          ./scripts/garage-init.sh
+          ./scripts/restore.sh --yes
+          test "$(echo "SELECT value FROM nexura.setting WHERE key = 'ci.backup-marker'" | psql)" = '"m8"'
+          test "$(docker compose run --rm -T --no-deps backup-media cat garage:media/ci/marker.txt)" = marker
+          test "$(echo "SELECT has_table_privilege('nexura_app', 'nexura.security_event', 'UPDATE')" | psql)" = f
+          echo "DELETE FROM nexura.setting WHERE key = 'ci.backup-marker'" | psql
+          docker compose run --rm -T --no-deps backup-media deletefile garage:media/ci/marker.txt
       - name: ZAP baseline (FAIL rules break the build)
         run: |
           mkdir -p zap && chmod 777 zap

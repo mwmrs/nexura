@@ -782,6 +782,8 @@ Ziel-Datenbank und S3-Zugang kommen aus derselben Konfiguration wie die App. Pas
 
 Skript in `deploy/scripts/`: `pg_dump` plus Spiegelung des Buckets, **verschlüsselt** abgelegt (z. B. mit restic). Datenbank und Bucket werden immer gemeinsam gesichert. Wiederherstellung in `docs/operations.md` beschrieben und getestet.
 
+*Präzisiert in M8.1:* `deploy/scripts/backup.sh` schreibt `pg_dump` (Format custom) und eine Kopie des Buckets `media` (rclone) als **einen** restic-Snapshot in ein lokales Verzeichnis (`NEXURA_BACKUP_REPO`); der Dump entsteht vor der Bucket-Kopie, weil Medien nur weich gelöscht werden. Jeder Lauf löscht alte Snapshots nach der Aufbewahrung (täglich, wöchentlich, monatlich) und prüft das Repository. Das Passwort ist das Docker Secret `restic_password`. `secrets/`, `.env`, `garage.toml` und Themes sind nicht im Backup und werden getrennt offline gesichert. `deploy/scripts/restore.sh` ersetzt Datenbank (`pg_restore --clean --create`) und Bucket-Inhalt aus einem Snapshot; die Werkzeuge laufen als gehärtete Einmal-Container des Compose-Profils `backup`. Der CI-Job `stack` prüft Backup und Wiederherstellung nach dem Löschen aller Volumes.
+
 ### 17.3 Beobachtbarkeit
 
 SmallRye Health (`/q/health`), strukturierte Logs ohne personenbezogene Daten oder Geheimnisse, optional Metriken über Micrometer. Management-Endpunkte (`/q/*`) sind von außen nicht erreichbar.

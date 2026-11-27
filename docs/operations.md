@@ -64,6 +64,7 @@ PostgreSQL und Garage nur im internen Docker-Netz.
 | `ip_hash_key` | HMAC-Schlüssel für die gehashten IP-Adressen |
 | `csrf_key` | HMAC-Schlüssel der CSRF-Tokens |
 | `smtp_password` | Passwort des SMTP-Kontos (leer, wenn der Server keine Anmeldung verlangt) |
+| `restic_password` | Verschlüsselt das Backup-Repository (nur `scripts/backup.sh`, `restore.sh`) |
 
 Die Dateien werden als Docker Secrets eingebunden. Innerhalb der Container sind sie lesbar
 (0444, Nicht-Root-UIDs), der Schutz liegt im Host-Verzeichnis `secrets/` (0700).
@@ -74,7 +75,8 @@ Später: `ALTER ROLE … PASSWORD …` als `postgres` ausführen, dann die Datei
 
 **Schlüssel nicht verlieren:** Ohne `totp_encryption_key` lassen sich die gespeicherten
 TOTP-Secrets nicht mehr entschlüsseln; alle Konten mit 2FA müssten sie neu einrichten. Den
-Schlüssel deshalb zusammen mit dem Datenbank-Backup sichern. `csrf_key` und `ip_hash_key` dürfen
+Schlüssel deshalb zusammen mit dem Datenbank-Backup sichern (siehe
+[Backup und Wiederherstellung](#backup-und-wiederherstellung)). `csrf_key` und `ip_hash_key` dürfen
 jederzeit neu erzeugt werden (offene Formulare werden ungültig, IP-Hashes sind danach nicht mehr
 mit älteren vergleichbar).
 
@@ -408,4 +410,75 @@ dann mit `-Dquarkus.profile=dev` aufrufen (Passwort in `deploy/dev-secrets/wp_db
 
 ## Backup und Wiederherstellung
 
-Folgt mit Meilenstein M8 (verschlüsselt, Datenbank und Bucket gemeinsam).
+`scripts/backup.sh` sichert Datenbank und Medien **gemeinsam** in einen verschlüsselten
+[restic](https://restic.net/)-Snapshot: zuerst ein `pg_dump` der Datenbank `nexura`, dann eine
+Kopie des Buckets `media`. Die Reihenfolge ist Absicht. Medien werden nur weich gelöscht, deshalb
+liegt jedes Objekt, auf das der Dump verweist, noch im Bucket. Uploads während des Backups ergeben
+höchstens Objekte, auf die noch nichts verweist.
+
+Alle Werkzeuge laufen als kurzlebige Container aus dem Compose-Profil `backup` (`backup-db`,
+`backup-media`, `backup-restic`, Images per Digest gepinnt, schreibgeschützt, ohne Capabilities;
+restic ohne Netz). `docker compose up` startet sie nicht. Sie laufen mit der UID dessen, der das
+Skript aufruft, und das Repository gehört ihm.
+
+### Einrichten
+
+```sh
+cd deploy
+./scripts/init-secrets.sh      # legt secrets/restic_password an (bestehende Dateien bleiben)
+./scripts/backup.sh            # erster Lauf legt das Repository an
+```
+
+| Variable (Umgebung oder `.env`) | Standard | Bedeutung |
+|---|---|---|
+| `NEXURA_BACKUP_REPO` | `./backup` | Verzeichnis des Repositorys (relativ zu `deploy/`), z. B. eine eingehängte USB-Platte oder ein NAS |
+| `NEXURA_BACKUP_KEEP_DAILY` / `_WEEKLY` / `_MONTHLY` | `7` / `4` / `12` | Aufbewahrung; ältere Snapshots löscht jeder Lauf (`forget --prune`) |
+
+Jeder Lauf prüft am Ende das Repository (`restic check`). Während des Laufs liegen Dump und
+Bucket-Kopie unverschlüsselt in einem temporären Verzeichnis `deploy/.backup-stage.*` (0700),
+das am Ende gelöscht wird; dort muss Platz für Datenbank und Medien sein.
+
+Täglich per cron (als der Benutzer, dem `deploy/` gehört):
+
+```cron
+30 3 * * * cd /opt/nexura/deploy && ./scripts/backup.sh >> /var/log/nexura-backup.log 2>&1
+```
+
+Ein Repository auf demselben Datenträger schützt nur vor Bedienfehlern. Gegen Hardwareausfall
+gehört es auf ein anderes Gerät (`NEXURA_BACKUP_REPO` auf einen Mount); das ganze Verzeichnis
+darf auch kopiert werden (z. B. `rsync`), es ist vollständig verschlüsselt.
+
+### Was nicht im Backup liegt
+
+`secrets/`, `.env`, `garage.toml` und das Theme-Verzeichnis gehören nicht in das Repository: Das
+Backup ist mit einem dieser Geheimnisse verschlüsselt, und die Wiederherstellung braucht dieselben
+Schlüssel wie die gesicherte Installation. Diese Dateien einmalig (und nach jeder Änderung)
+getrennt und offline sichern, z. B. verschlüsselt auf einem Passwortmanager oder USB-Stick.
+Unverzichtbar sind `restic_password` (sonst ist kein Backup lesbar) und `totp_encryption_key`
+(sonst müssen alle Konten 2FA neu einrichten). Die Datenbankpasswörter dürfen neu erzeugt werden,
+weil eine neue Installation die Rollen damit anlegt.
+
+### Wiederherstellen
+
+```sh
+./scripts/restore.sh --list                 # Snapshots anzeigen
+./scripts/restore.sh --yes                  # neuester Snapshot
+./scripts/restore.sh --yes --snapshot 53fb090a
+```
+
+Das Skript holt den Snapshot aus dem Repository, stoppt die App, ersetzt die Datenbank
+(`pg_restore --clean --create`, mit ihren Rechten; die Rollen bleiben, wie `db-init` sie angelegt
+hat) und gleicht den Bucket an (Objekte, die nicht im Snapshot liegen, werden gelöscht). Danach
+startet es die App und wartet, bis sie gesund ist. Flyway sieht den gesicherten Stand und führt
+nur neuere Migrationen aus.
+
+Auf einem neuen Host:
+
+1. Repository und die offline gesicherten Dateien (`secrets/`, `.env`, `garage.toml`, Themes)
+   zurückkopieren.
+2. `docker compose up -d --build --wait` und `./scripts/garage-init.sh` (leerer Stack mit Bucket).
+3. `./scripts/restore.sh --yes`.
+
+Bricht `pg_restore` ab, bleibt die App gestoppt; nach Behebung der Ursache das Skript erneut
+ausführen. Der CI-Job `stack` spielt den Ablauf bei jedem Lauf auf `main` durch (Backup,
+Volumes löschen, neu aufsetzen, wiederherstellen, Daten prüfen).

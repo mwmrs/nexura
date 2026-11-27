@@ -28,7 +28,7 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 | V10 OAuth and OIDC | – | ➖ | nicht Teil von v1 |
 | V11 Cryptography | L2 | ✅ | M2 (Argon2id, AES-GCM für TOTP-Secrets, HMAC, keine eigene Kryptografie) |
 | V12 Secure Communication | L2 | 🟡 | M0 (HSTS), TLS am Reverse Proxy |
-| V13 Configuration | L2 | 🟡 | M0, M8 |
+| V13 Configuration | L2 | 🟡 | M0, M8 (Backup ✅ M8.1) |
 | V14 Data Protection | L2 | 🟡 | M0, M2 (IP-Hashes ✅), M5, M6 (Kommentar-Plugin ✅), M7.4 (Import ohne Kommentar-IPs ✅) |
 | V15 Secure Coding and Architecture | L2 | 🟡 | M0, M6 (Plugin-Grenzen ✅) |
 | V16 Security Logging and Error Handling | L2 | 🟡 | M0, M2 (Auditlog für Authentifizierung ✅), M3 (Rechteänderungen an Inhalten ✅, Benutzer- und Gruppenänderungen ✅, E-Mail-Änderung ✅; Einstellungsänderungen), M4 (abgewiesene Uploads, gelöschte Medien ✅), M6 (Plugin-Änderungen ✅, Theme-Wechsel und -Einstellungen ✅, Spam-Abwehr bei Kommentaren ✅, Moderation ✅) |
@@ -444,6 +444,16 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 | Autorenfoto: Redaktionsmitglieder ändern nur ihr eigenes (`/api/v1/profile/photo`, `@RolesAllowed` ohne `member`, CSRF und Origin wie überall); fremde Fotos setzen nur Admins in der Benutzerverwaltung mit frischer Re-Auth. Die eigene Änderung erhöht die Benutzerversion, ein veraltetes Admin-Formular bekommt 409 | [ProfileApi](../app/src/main/java/de/mwmrs/nexura/app/api/ProfileApi.java), [UserManager](../core/src/main/java/de/mwmrs/nexura/core/admin/UserManager.java) | `ProfileApiTest.membersHaveNoProfileAndChangesNeedTheCsrfToken`, `ProfileApiTest.adminsSetPhotosAndAnOldFormDoesNotWriteBackTheOldOne` |
 | Als Autorenfoto neu gesetzt werden nur öffentliche Bilder, die die setzende Person in der Mediathek sieht (`MediaRules.libraryVisible`, 422 sonst); fremde geschützte Medien wirken wie unbekannte. Templates erhalten nur öffentliche Fotos (`MediaImages.publicById`), ein später geschütztes Foto erscheint nicht mehr | `UserManager`, `ViewMapper`, [MediaImages](../core/src/main/java/de/mwmrs/nexura/core/media/MediaImages.java) | `ProfileApiTest.onlyPublicImagesFromTheVisibleLibraryAreAccepted`, `PublicSiteTest.authorPhotosAppearBesideTheName` |
 | Medien, die als Autorenfoto dienen, lassen sich nicht löschen (409 `media-in-use`), der Verwendungsnachweis nennt sie | [MediaManager](../core/src/main/java/de/mwmrs/nexura/core/admin/MediaManager.java) | `ProfileApiTest.photosInUseCannotBeDeleted` |
+
+## Umgesetzte Maßnahmen (M8)
+
+### V13 Configuration / V14 Data Protection (Backup, M8.1)
+
+| Maßnahme | Umsetzung | Test |
+|---|---|---|
+| Datenbank und Medien werden gemeinsam in einem verschlüsselten restic-Snapshot gesichert (AES-256, Passwort als Docker Secret `restic_password`); Aufbewahrung und `restic check` bei jedem Lauf. Geheimnisse liegen bewusst nicht im Repository | [backup.sh](../deploy/scripts/backup.sh), [restore.sh](../deploy/scripts/restore.sh), Profil `backup` in `deploy/compose.yaml` | CI-Job `stack`: Backup, `down -v`, Wiederherstellung, Prüfung von Datenzeile, Objekt und Rechten der App-Rolle |
+| Backup-Container wie die übrigen gehärtet (`read_only`, `cap_drop: ALL`, `no-new-privileges`, Images per Digest); restic ohne Netz; unverschlüsselte Zwischenkopie nur während des Laufs in einem 0700-Verzeichnis | `deploy/compose.yaml`, [backup-common.sh](../deploy/scripts/backup-common.sh) | Review |
+| Die Wiederherstellung erhält Rollentrennung und Rechte (`pg_restore --create` mit Datenbank-ACL, Schema-Eigentümer `nexura_migrator`, `REVOKE UPDATE, DELETE` auf `security_event`, Default-Privileges) | `restore.sh` | CI-Job `stack` (`has_table_privilege`), manuell 2026-11-27 lokal |
 
 ## DAST (OWASP ZAP Baseline)
 

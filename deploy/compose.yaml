@@ -4,6 +4,7 @@
 #   cp .env.example .env           # adjust values
 #   docker compose up -d --build
 #   scripts/garage-init.sh         # once: bucket "media" + access key
+#   scripts/backup.sh              # encrypted backup (cron), scripts/restore.sh to restore
 #
 # Only "nexura" publishes a port, and by default only on 127.0.0.1 for the
 # reverse proxy. PostgreSQL and Garage live on an internal network without
@@ -18,6 +19,19 @@ x-hardening: &hardening
   cap_drop:
     - ALL
   restart: unless-stopped
+
+# One-shot helpers of scripts/backup.sh and scripts/restore.sh. The profile keeps
+# them out of "docker compose up"; the scripts start them with "run".
+x-backup: &backup
+  profiles: ["backup"]
+  read_only: true
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  restart: "no"
+  tmpfs:
+    - /tmp:size=64m,mode=1777
 
 services:
   nexura:
@@ -159,6 +173,61 @@ services:
       - garage-data:/var/lib/garage/data
     restart: "no"
 
+  # Database dump and restore (pg_dump/pg_restore of the same PostgreSQL version).
+  backup-db:
+    <<: *backup
+    image: postgres:18-alpine@sha256:10a5c69a83035ab5239f5620d708520e8b28f5aa1f2b20143e6024532edadfb5
+    entrypoint: ["sh", "-c", 'PGPASSWORD=$$(cat /run/secrets/postgres_password) exec "$$@"', "backup-db"]
+    environment:
+      PGHOST: postgres
+      PGUSER: postgres
+    secrets:
+      - postgres_password
+    networks:
+      - internal
+
+  # Mirror of the bucket "media"; the key comes from the Docker secrets.
+  backup-media:
+    <<: *backup
+    image: rclone/rclone:1.76.0@sha256:7cbeec24a44f206067597c0368be4de90ae19a64d5113c7d1938bd737a81e466
+    entrypoint:
+      - sh
+      - -c
+      - >-
+        RCLONE_CONFIG_GARAGE_ACCESS_KEY_ID=$$(cat /run/secrets/s3_access_key)
+        RCLONE_CONFIG_GARAGE_SECRET_ACCESS_KEY=$$(cat /run/secrets/s3_secret_key)
+        exec rclone "$$@"
+      - backup-media
+    environment:
+      HOME: /tmp
+      # No config file: the remote "garage" is defined by the variables below.
+      RCLONE_CONFIG: ""
+      RCLONE_CONFIG_GARAGE_TYPE: s3
+      RCLONE_CONFIG_GARAGE_PROVIDER: Other
+      RCLONE_CONFIG_GARAGE_ENDPOINT: http://garage:3900
+      RCLONE_CONFIG_GARAGE_REGION: garage
+      RCLONE_CONFIG_GARAGE_FORCE_PATH_STYLE: "true"
+      RCLONE_S3_NO_CHECK_BUCKET: "true"
+    secrets:
+      - s3_access_key
+      - s3_secret_key
+    networks:
+      - internal
+
+  # Encrypted repository (restic) in the backup directory; no network.
+  backup-restic:
+    <<: *backup
+    image: restic/restic:0.20.0@sha256:93999df80d4ac6cb148e82d2ef1fe6a81996f17ff535e772723538211b31555a
+    # Fixed, so that "forget" groups all snapshots of this installation.
+    hostname: nexura
+    network_mode: none
+    environment:
+      HOME: /tmp
+      RESTIC_REPOSITORY: /repo
+      RESTIC_PASSWORD_FILE: /run/secrets/restic_password
+    secrets:
+      - restic_password
+
 networks:
   # Fixed subnet, so that the gateway (a reverse proxy on the host) can be trusted by default.
   edge:
@@ -197,3 +266,5 @@ secrets:
     file: ./secrets/csrf_key
   smtp_password:
     file: ./secrets/smtp_password
+  restic_password:
+    file: ./secrets/restic_password

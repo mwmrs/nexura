@@ -18,3 +18,5 @@ deploy/garage.toml
 # Installed themes of a local stack
 deploy/themes/*
 !deploy/themes/.gitkeep
+deploy/backup/
+deploy/.backup-stage.*
