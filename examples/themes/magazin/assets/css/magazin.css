@@ -713,6 +713,8 @@ button:hover, .nx-button:hover { background: var(--heading); border-color: var(-
 .entry-content { font-size: 1.0625rem; line-height: 1.75; }
 .entry-content > * { max-width: var(--measure); }
 .entry-content > .nx-align-wide, .entry-content > .nx-align-full { max-width: none; }
+/* Embeds (videos, charts) use the whole main column; the text keeps its measure. */
+.entry-content > .nx-block-embed { max-width: none; }
 /* Body text is justified; hyphenation (it follows <html lang>) keeps the word gaps small.
    Only top-level paragraphs: table cells, columns, callouts and quotes stay ragged. */
 .nx-content > p {
