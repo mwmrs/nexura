@@ -65,8 +65,8 @@ class ThemeApiTest {
         assertEquals(List.of("wide-hero", "no-sidebar"), theme.getList("postLayouts.name"));
         assertEquals(List.of("Großes Titelbild", "Ohne Seitenleiste"), theme.getList("postLayouts.label"));
         assertEquals(List.of("landing"), theme.getList("pageLayouts.name"));
-        assertEquals(List.of("primary", "footer"), theme.getList("menuLocations.name"));
-        assertEquals(List.of("Hauptmenü", "Fußzeile"), theme.getList("menuLocations.label"));
+        assertEquals(List.of("primary", "footer", "social"), theme.getList("menuLocations.name"));
+        assertEquals(List.of("Hauptmenü", "Fußzeile", "Social Media"), theme.getList("menuLocations.label"));
 
         long member = accounts.create(P + "member", Role.MEMBER, true);
         assertEquals(403, accounts.signedIn(P + "member", member).get(ACTIVE).statusCode());
@@ -86,7 +86,7 @@ class ThemeApiTest {
         assertEquals(List.of(true, false, false), list.jsonPath().getList("items.active"));
         assertEquals(List.of(true, false, false), list.jsonPath().getList("items.builtIn"));
         assertEquals("Nexura Plain", list.jsonPath().getString("items[2].title"));
-        assertEquals("1.4.1", list.jsonPath().getString("items[2].themeVersion"));
+        assertEquals("1.5.0", list.jsonPath().getString("items[2].themeVersion"));
         assertEquals("green", list.jsonPath().getString("items[2].settings.accent"));
         assertEquals(List.of("blue", "green", "red"),
                 list.jsonPath().getList("items[2].settingsSchema.properties.accent.enum"));
