@@ -154,6 +154,39 @@ failregex = \[ne\.au\.failure\] login failed ip=<ADDR> reason=
 Hinter Cloudflare sperrt Fail2ban auf dem Host nur die Verbindung des Proxys; dort die Sperre über
 die Cloudflare-API (Aktion `cloudflare`) umsetzen.
 
+## Protokollierung
+
+Die App schreibt Logs nur auf stdout (Docker-Logging-Treiber) und Sicherheitsereignisse in die
+Tabelle `security_event` (für die App-Rolle nur anhängbar). Wichtige Kategorien:
+`nexura.auth.failure` (fehlgeschlagene Anmeldungen, für Fail2ban) und `nexura.authz.refused` (jede
+Abweisung mit 403: Rollen, Rechte, CSRF, Origin; mit Methode, Pfad und Benutzer-ID). Das vollständige
+Log-Inventar steht in [asvs.md](asvs.md#protokollierung).
+
+Damit Logs einen Einbruch in den Host überstehen, sollten sie an ein getrenntes System gehen, z. B.
+mit dem Logging-Treiber `syslog` an einen zentralen Log-Server oder `journald` mit Weiterleitung.
+In `compose.override.yaml`:
+
+```yaml
+services:
+  nexura:
+    logging:
+      driver: syslog
+      options:
+        syslog-address: "tcp+tls://logs.example.org:6514"
+        tag: nexura
+```
+
+Den Docker-Daemon so konfigurieren, dass lokale Logs rotieren (`max-size`, `max-file`), damit die
+Platte nicht vollläuft. Die Zeit des Hosts per NTP synchronisieren (Zeitstempel in Log und Auditlog).
+
+**Alle Sitzungen beenden** (z. B. nach einem Verdacht auf Kompromittierung): Admins beenden die
+Sitzungen einzelner Benutzer in der Benutzerverwaltung. Für alle Benutzer zugleich:
+
+```sh
+docker compose exec -T postgres sh -c 'PGPASSWORD=$(cat /run/secrets/postgres_password) \
+  psql -h 127.0.0.1 -U postgres -d nexura -c "DELETE FROM nexura.session"'
+```
+
 ## Ressourcen
 
 `NEXURA_JAVA_OPTS` (Standard `-XX:MaxRAMPercentage=40`) und `NEXURA_MEM_LIMIT`

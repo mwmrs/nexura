@@ -16,7 +16,7 @@ Spezifikation: [SPEC.md](SPEC.md).
 | `admin/` | Admin (Svelte 5 + Vite), per Quinoa unter `/admin` in `app` eingebunden |
 | `api/` | Exportierte `openapi.yaml` |
 | `deploy/` | Docker Compose, Dockerfile, Skripte |
-| `docs/` | [Sicherheit](docs/security.md), [Betrieb](docs/operations.md), [Themes](docs/themes.md) |
+| `docs/` | [Sicherheit](docs/security.md), [ASVS-Checkliste](docs/asvs.md), [Betrieb](docs/operations.md), [Themes](docs/themes.md) |
 
 ## Bauen und testen
 
