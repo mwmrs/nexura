@@ -846,6 +846,13 @@ button:hover, .nx-button:hover { background: var(--heading); border-color: var(-
 .nx-embed:has(.nx-embed-frame) { padding: 0; border: 0; }
 .nx-embed-frame { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; }
 .nx-embed-chart .nx-embed-frame { aspect-ratio: 4 / 3; }
+/* A loaded chart stays in its box: magazin.js asks Datawrapper for a transparent background in the
+   page's scheme, so the chart sits on the theme's surface with some room around it. */
+.nx-embed-chart:has(.nx-embed-frame) { padding: 1rem; border: 1px solid var(--line); background: var(--surface); }
+/* Charts side by side in columns: the boxes stretch to the taller one, the charts stay at the top. */
+.nx-column:has(> .nx-block-embed:only-child) { display: flex; flex-direction: column; }
+.nx-column > .nx-block-embed:only-child { display: flex; flex: 1; flex-direction: column; margin-top: 0; margin-bottom: 0; }
+.nx-column > .nx-block-embed:only-child > .nx-embed { flex: 1; }
 
 /* ---------- Account pages (built-in defaults) ---------- */
 .nx-auth-page { max-width: 30rem; margin: 3rem auto; padding: 0 var(--gutter); }

@@ -1016,6 +1016,25 @@ a {
   aspect-ratio: 4 / 3;
 }
 
+/* A loaded chart keeps its padded box: site.js asks Datawrapper for a transparent background in the
+   page's scheme, so the chart sits on the surface colour. */
+.nx-embed-chart:has(.nx-embed-frame) {
+  @apply p-4;
+}
+
+/* Charts side by side in columns: the boxes stretch to the taller one, the charts stay at the top. */
+.nx-column:has(> .nx-block-embed:only-child) {
+  @apply flex flex-col;
+}
+
+.nx-column > .nx-block-embed:only-child {
+  @apply my-0 flex flex-1 flex-col;
+}
+
+.nx-column > .nx-block-embed:only-child > .nx-embed {
+  @apply flex-1;
+}
+
 .nx-block-html {
   overflow-wrap: anywhere;
 }

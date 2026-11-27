@@ -392,7 +392,11 @@ und Stelle einsetzen (das Standard-Theme tut das mit `data-nx-embed-src`). Diagr
 Höhe als `height`-Attribut des iframes bzw. als `data-nx-embed-height` aus. Ein Theme darf deshalb
 für iframes mit `height` keine CSS-Höhe setzen (sie überschriebe das Attribut). Datawrapper meldet
 die tatsächliche Höhe per `postMessage` (`datawrapper-height`); ein Theme-Skript prüft den Origin
-`https://datawrapper.dwcdn.net` und setzt die Höhe per CSSOM (`frame.style.height`). Vorlage:
+`https://datawrapper.dwcdn.net` und setzt die Höhe per CSSOM (`frame.style.height`). Datawrapper
+kennt nur die Systemeinstellung, nicht den Hell/Dunkel-Schalter der Seite. Die Skripte der
+mitgelieferten Themes hängen deshalb die Render-Flags `dark=true|false` (passend zu
+`data-color-scheme`) und `transparent=true` an die Diagramm-URL und laden das Diagramm beim
+Umschalten neu; das Diagramm liegt dann ohne eigenen Hintergrund auf der Fläche des Themes. Vorlage:
 `assets/js/magazin.js`.
 
 ## Social-Media-Links
