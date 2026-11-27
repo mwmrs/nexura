@@ -24,7 +24,7 @@ Die Prüfung Anforderung für Anforderung (ASVS 5.0.0, L2 und L3 für V6–V8) s
 | V3 Web Frontend Security | L2 | ✅ | M0, M1 (öffentliche Seite), M5, M6 (Kommentar-Plugin ✅) · ASVS-Abgleich M8.4: 17 ✅, 1 ⚠️, 1 ➖ |
 | V4 API and Web Service | L2 | ✅ | M0, M3 · ASVS-Abgleich M8.4: 4 ✅, 6 ➖ |
 | V5 File Handling | L2 | ✅ | M4 (Upload-Prüfung und Neukodierung, Auslieferung, Mediathek) · ASVS-Abgleich M8.4: 7 ✅, 1 ⚠️, 1 ➖ |
-| V6 Authentication | L3 | 🟡 | M2 ✅ (Passwort, TOTP, Recovery-Codes, Reset, Einladung), M7.1 ✅ (importierte Hashes), M7.2 ✅ (importierte Konten), später Passkeys · ASVS-Abgleich M8.4: 30 ✅, 2 🟡, 3 ⚠️, 12 ➖ |
+| V6 Authentication | L3 | 🟡 | M2 ✅ (Passwort, TOTP, Recovery-Codes, Reset, Einladung), M7.1 ✅ (importierte Hashes), M7.2 ✅ (importierte Konten), später Passkeys · ASVS-Abgleich M8.4: 29 ✅, 3 🟡, 3 ⚠️, 12 ➖ |
 | V7 Session Management | L3 | 🟡 | M2 · ASVS-Abgleich M8.4: 16 ✅, 1 🟡, 2 ➖ |
 | V8 Authorization | L3 | 🟡 | M0 (Deny by default), M1 (Lesen ✅), M2 (angemeldete Benutzer ✅), M3 (Schreiben, Löschen ✅; Benutzer, Gruppen, Taxonomien ✅), M5 (Menüs, Weiterleitungen ✅, Suche ✅), M6 (Plugin-Verwaltung und -Endpunkte ✅, Theme-Verwaltung ✅, Kommentare ✅, Moderation ✅, Plugin-Admin-Seiten ✅) · ASVS-Abgleich M8.4: 10 ✅, 2 🟡, 1 ➖ |
 | V9 Self-contained Tokens | – | ➖ | keine JWTs; Tokens sind zufällig und serverseitig gehasht · ASVS-Abgleich M8.4: 0 ✅, 7 ➖ |
@@ -90,7 +90,7 @@ Die Prüfung Anforderung für Anforderung (ASVS 5.0.0, L2 und L3 für V6–V8) s
 | Maßnahme | Umsetzung | Test |
 |---|---|---|
 | Admin nicht indexierbar | `<meta name="robots" content="noindex, nofollow">` | – |
-| Keine personenbezogenen Daten in Logs | Log-Format ohne Request-Daten; Fehler nur mit Korrelations-ID nach außen | Review |
+| Keine personenbezogenen Daten in Logs (Ausnahmen: Client-IP bei fehlgeschlagener Anmeldung für Fail2ban, Benutzer-ID bei Abweisungen seit M8.4) | Log-Format ohne Request-Daten; Fehler nur mit Korrelations-ID nach außen | Review |
 
 ### V15 Secure Coding and Architecture
 
@@ -471,7 +471,7 @@ Die Prüfung Anforderung für Anforderung (ASVS 5.0.0, L2 und L3 für V6–V8) s
 | Recovery-Codes mit 120 Bit (`XXXX-XXXX-XXXX-XXXX-XXXX-XXXX`): ab 112 Bit genügt SHA-256 ohne langsamen Hash (V6.5.2); bestehende 80-Bit-Codes bleiben bis zur Verwendung oder Neuerzeugung gültig | [RecoveryCodes](../core/src/main/java/de/mwmrs/nexura/core/auth/RecoveryCodes.java) | `RecoveryCodesTest`, `LoginFlowTest.recoveryCodeWorksExactlyOnce` |
 | Andere Sitzungen beenden (einzeln oder alle) nur mit frischer Re-Authentifizierung (V7.5.2); die eigene Sitzung beenden (Abmelden) geht immer | [AccountService](../core/src/main/java/de/mwmrs/nexura/core/auth/AccountService.java) | `AccountTest.endingSessionsNeedsAFreshConfirmation` |
 | Abmelden sendet `Clear-Site-Data: "cache"` (V14.3.1); Website und Admin legen keine Sitzungsdaten im Browser-Speicher ab | [SessionCookies](../app/src/main/java/de/mwmrs/nexura/app/auth/SessionCookies.java), `LogoutResource`, `AuthApi` | `LoginFlowTest.logoutEndsTheSession`, `AuthApiTest.logoutNeedsTheCsrfHeader` |
-| Jede Abweisung mit 403 (Rollen, Inhalts- und Aktionsrechte, CSRF, Origin) erscheint im Log `nexura.authz.refused` mit Methode, Pfad ohne Query, Benutzer-ID; Steuerzeichen entfernt (V16.3.2, V16.4.1) | [RefusalLog](../app/src/main/java/de/mwmrs/nexura/app/web/RefusalLog.java) | `RefusalLogTest` |
+| Abweisungen mit 403 (Rollenprüfung, Fallback-Sperre für `/api/*`, Inhalts- und Aktionsrechte, CSRF der API, Origin) erscheinen im Log `nexura.authz.refused` mit Methode, Pfad ohne Query und Benutzer-ID; Steuerzeichen entfernt (V16.3.2, V16.4.1). Abgelaufene Formulare der Konto-Seite antworten 400 und erscheinen nicht | [RefusalLog](../app/src/main/java/de/mwmrs/nexura/app/web/RefusalLog.java) | `RefusalLogTest` |
 
 ## DAST (OWASP ZAP)
 

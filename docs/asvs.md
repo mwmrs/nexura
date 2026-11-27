@@ -26,7 +26,7 @@ Stand: M8.4, 2026-11-27.
 | [V3 Web Frontend Security](#v3-web-frontend-security) | 19 | 17 | 0 | 1 | 1 | 0 |
 | [V4 API and Web Service](#v4-api-and-web-service) | 10 | 4 | 0 | 0 | 6 | 0 |
 | [V5 File Handling](#v5-file-handling) | 9 | 7 | 0 | 1 | 1 | 0 |
-| [V6 Authentication](#v6-authentication) | 47 | 30 | 2 | 3 | 12 | 0 |
+| [V6 Authentication](#v6-authentication) | 47 | 29 | 3 | 3 | 12 | 0 |
 | [V7 Session Management](#v7-session-management) | 19 | 16 | 1 | 0 | 2 | 0 |
 | [V8 Authorization](#v8-authorization) | 13 | 10 | 2 | 0 | 1 | 0 |
 | [V9 Self-contained Tokens](#v9-self-contained-tokens) | 7 | 0 | 0 | 0 | 7 | 0 |
@@ -38,7 +38,7 @@ Stand: M8.4, 2026-11-27.
 | [V15 Secure Coding and Architecture](#v15-secure-coding-and-architecture) | 13 | 12 | 0 | 0 | 1 | 0 |
 | [V16 Security Logging and Error Handling](#v16-security-logging-and-error-handling) | 16 | 15 | 1 | 0 | 0 | 0 |
 | [V17 WebRTC](#v17-webrtc) | 7 | 0 | 0 | 0 | 7 | 0 |
-| **Summe** | **272** | **180** | **7** | **7** | **78** | **0** |
+| **Summe** | **272** | **179** | **8** | **7** | **78** | **0** |
 
 ## Dokumentation, die der ASVS verlangt
 
@@ -166,7 +166,7 @@ keine Webhooks). PostgreSQL und Garage haben keinen Zugang zum Internet.
 | Klasse | Daten | Schutz |
 |---|---|---|
 | Geheim | Passwörter, TOTP-Secrets, Recovery-Codes, Tokens, Schlüssel, Backup-Passwort | nie im Klartext gespeichert (Hash oder AES-GCM) bzw. nur als Docker Secret; nie in Logs, URLs (außer kurz im Mail-Link) oder API-Antworten; Re-Auth vor Änderung |
-| Personenbezogen | E-Mail-Adressen, Namen, Sitzungen (Gerät, Zeit), IP-Adressen, Kommentare | E-Mail nur für Admins und die Person selbst; IP-Adressen nur als täglich wechselnder HMAC; keine personenbezogenen Daten in Logs außer der IP bei Fehlanmeldungen (Fail2ban); Auditlog append-only; Backup verschlüsselt |
+| Personenbezogen | E-Mail-Adressen, Namen, Sitzungen (Gerät, Zeit), IP-Adressen, Kommentare | E-Mail nur für Admins und die Person selbst; IP-Adressen nur als täglich wechselnder HMAC; in Logs personenbezogen nur die IP bei Fehlanmeldungen (Fail2ban) und die Benutzer-ID bei Abweisungen; Auditlog append-only; Backup verschlüsselt |
 | Eingeschränkte Inhalte | Inhalte und Medien mit Sichtbarkeit `members`/`restricted` | `AccessControl` in jeder Abfrage, 404 wie fehlend, `private, no-store`, nie im Render-Cache, Feeds oder Sitemap; geschützte Medien nur über die App |
 | Öffentlich | veröffentlichte öffentliche Inhalte, öffentliche Medien | Integrität über Rechte und optimistisches Locking; Caching erlaubt |
 
@@ -193,14 +193,14 @@ Render-Cache), Seitenaufbau (Render-Cache für Gäste), Sitemap (höchstens 50 0
 |---|---|---|---|
 | Auditlog `security_event` | Anmeldung, Abmeldung, Sperren, zweiter Faktor, Re-Auth, Passwort, E-Mail, Sitzungen, Einladungen, Benutzer, Gruppen, Rechte an Inhalten, Medien, Plugins, Themes, Kommentar-Abwehr | Zeile mit Zeit (`timestamptz`), Typ, Benutzer-ID, IP-Hash, Details (JSON) | PostgreSQL, für die App-Rolle append-only; im Backup |
 | Log `nexura.auth.failure` | fehlgeschlagene Anmeldungen | `login failed ip=… reason=…` | stdout des Containers (Fail2ban) |
-| Log `nexura.authz.refused` | jede Abweisung mit 403 | `refused status=403 method=… path=… user=…` | stdout |
+| Log `nexura.authz.refused` | Abweisungen mit 403 (Rollen, Rechte, CSRF der API, Origin) | `refused status=403 method=… path=… user=…` | stdout |
 | Anwendungslog | Start, Warnungen, Fehler mit Korrelations-ID | Quarkus-Text mit Zeitzonen-Offset | stdout |
 | Logs von PostgreSQL und Garage | eigene Betriebsmeldungen | jeweiliges Format | stdout |
 
 Die App schreibt nur auf stdout und in die Datenbank, nicht in Dateien. Den Rest übernimmt der
 Docker-Logging-Treiber; für die Weiterleitung an ein getrenntes System (V16.4.3) eignet sich der
 Treiber `journald` oder `syslog` mit einem zentralen Log-Server ([operations.md](operations.md),
-„Protokollierung“). In Logs stehen nie Passwörter, Codes, Tokens oder E-Mail-Adressen.
+„Protokollierung“). In Logs stehen nie Passwörter, Codes, Tokens oder E-Mail-Adressen. Personenbezogen sind nur die IP bei Fehlanmeldungen und die Benutzer-ID bei Abweisungen.
 
 
 ## Checkliste
@@ -352,7 +352,7 @@ Anforderungstexte: [V6 im ASVS 5.0.0](https://github.com/OWASP/ASVS/blob/v5.0.0/
 | V6.4.5 | 3 | ➖ | L3: keine ablaufenden Authentifizierungsmittel. |
 | V6.4.6 | 3 | ⚠️ | L3: Admins können keinen Passwort-Reset auslösen und kein Passwort setzen; sie können sperren, Sitzungen beenden und 2FA zurücksetzen. Den Reset fordert die Person selbst an. |
 | V6.5.1 | 2 | ✅ | TOTP-Codes je Zeitschritt nur einmal (`totp_last_step`), Recovery-Codes einmal (`LoginFlowTest.secondFactorRotatesTheSessionAndCodesCannotBeReused`, `LoginFlowTest.recoveryCodeWorksExactlyOnce`). |
-| V6.5.2 | 2 | ✅ | Recovery-Codes mit 120 Bit, als SHA-256 gespeichert (`RecoveryCodesTest`). |
+| V6.5.2 | 2 | 🟡 | Neue Recovery-Codes mit 120 Bit, als SHA-256 gespeichert (`RecoveryCodesTest`). Vor M8.4 erzeugte Codes (80 Bit, SHA-256) bleiben gültig, bis sie verwendet oder auf der Konto-Seite neu erzeugt werden. |
 | V6.5.3 | 2 | ✅ | TOTP-Secrets und Codes aus `SecureRandom` (`Tokens`). |
 | V6.5.4 | 2 | ✅ | Recovery-Codes 120 Bit, TOTP 6 Ziffern (`TotpServiceTest`). |
 | V6.5.5 | 2 | ✅ | TOTP 30 s mit ±1 Zeitschritt (`TotpServiceTest`). |
@@ -570,10 +570,10 @@ Anforderungstexte: [V16 im ASVS 5.0.0](https://github.com/OWASP/ASVS/blob/v5.0.0
 | V16.2.2 | 2 | ✅ | Zeitstempel mit Zeitzonen-Offset (Log) bzw. `timestamptz` (Auditlog); Zeit vom Host (NTP). |
 | V16.2.3 | 2 | ✅ | Logs nur auf stdout des Containers und in `security_event` (siehe „Protokollierung“). |
 | V16.2.4 | 2 | ✅ | Festes Textformat, Fail2ban-Beispiel in docs/operations.md; Auditlog als Tabelle. |
-| V16.2.5 | 2 | ✅ | Keine Passwörter, Codes, Tokens oder E-Mail-Adressen in Logs und Auditlog; IP-Adressen nur gehasht gespeichert, im Text-Log nur bei fehlgeschlagener Anmeldung (Fail2ban). |
+| V16.2.5 | 2 | ✅ | Keine Passwörter, Codes, Tokens oder E-Mail-Adressen in Logs und Auditlog; IP-Adressen nur gehasht gespeichert. Personenbezogen im Text-Log sind nur die IP bei fehlgeschlagener Anmeldung (Fail2ban) und die Benutzer-ID bei Abweisungen. |
 | V16.3.1 | 2 | ✅ | Erfolgreiche und fehlgeschlagene Anmeldungen, zweiter Faktor, Re-Auth im Auditlog (`LoginFlowTest`, `AccountTest`). |
-| V16.3.2 | 2 | ✅ | Jede 403-Abweisung im Log `nexura.authz.refused` (`RefusalLogTest`); Rechteänderungen im Auditlog. Eingeschränkte Inhalte antworten 404 und werden nicht protokolliert. |
-| V16.3.3 | 2 | ✅ | Sicherheitsereignisse laut SPEC §13 im Auditlog; CSRF- und Origin-Fehler als 403 im Log, abgewiesene Uploads und Kommentar-Spam im Auditlog. |
+| V16.3.2 | 2 | ✅ | Abweisungen mit 403 (Rollenprüfung, Fallback-Sperre für `/api/*`, Inhalts- und Aktionsrechte, CSRF der API, Origin) im Log `nexura.authz.refused` (`RefusalLogTest`; im Testlauf für alle diese Fälle beobachtet); Rechteänderungen im Auditlog. Eingeschränkte Inhalte antworten 404 und werden nicht protokolliert. |
+| V16.3.3 | 2 | ✅ | Sicherheitsereignisse laut SPEC §13 im Auditlog; CSRF-Fehler der API und Origin-Fehler als 403 im Log, abgewiesene Uploads und Kommentar-Spam im Auditlog. Abgelaufene Formulare der Konto-Seite (400) werden nicht protokolliert. |
 | V16.3.4 | 2 | ✅ | Unerwartete Fehler mit Korrelations-ID im Log (`ProblemExceptionMapper`); Fehler bei S3, vips und Mail werden protokolliert. |
 | V16.4.1 | 2 | ✅ | Benutzerdaten in Logzeilen ohne Steuerzeichen (`RefusalLog`); Auditlog-Details als JSON. |
 | V16.4.2 | 2 | ✅ | `security_event` ist für die App-Rolle append-only (`DatabaseRolesTest.securityEventIsAppendOnly`); Container-Logs nur für root auf dem Host. |
