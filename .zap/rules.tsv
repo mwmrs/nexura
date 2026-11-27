@@ -1,0 +1,5 @@
+# ZAP rule configuration for the CI job "stack" (zap-full-scan.py -c). Columns: rule ID,
+# action (IGNORE, INFO, WARN, FAIL), name. .zap/check.sh fails the build for every alert of
+# risk Medium or higher unless its rule is IGNORE here; each IGNORE needs a reason in
+# docs/security.md (section DAST).
+90004	WARN	(Cross-Origin-Embedder-Policy deliberately missing: click-to-load embeds)

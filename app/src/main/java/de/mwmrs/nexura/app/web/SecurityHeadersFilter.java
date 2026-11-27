@@ -71,6 +71,9 @@ public class SecurityHeadersFilter {
         }
         headers.set("Permissions-Policy", PERMISSIONS_POLICY);
         headers.set("Cross-Origin-Opener-Policy", "same-origin");
+        // Other sites may not embed our responses; media may, so that public images also appear in
+        // web feed readers. Protected media need the strict session cookie, which such requests lack.
+        headers.set("Cross-Origin-Resource-Policy", path.startsWith("/media/") ? "cross-origin" : "same-origin");
         headers.set("X-Frame-Options", "DENY");
         if (strictTransportSecurity != null) {
             headers.set("Strict-Transport-Security", strictTransportSecurity);

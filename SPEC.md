@@ -59,7 +59,7 @@ Sicherheit ist eine Querschnittsanforderung, kein eigener Meilenstein. Jede Funk
 - Eingaben werden validiert (Bean Validation an der API-Grenze, Schema-Validierung für Editor-Dokumente), Ausgaben kontextabhängig kodiert (Qute escaped standardmäßig; `raw` nur für sanitisiertes HTML aus genau einer Stelle).
 - HTML aus Fremdquellen (Import, `html`-Block) wird mit dem OWASP Java HTML Sanitizer und einer Allowlist-Policy bereinigt.
 - **Content Security Policy** strikt: kein `unsafe-inline`, kein `unsafe-eval`, Skripte und Styles nur von eigener Herkunft (bzw. mit Nonce). Der Renderer erzeugt keine `style`-Attribute und keine Inline-Skripte.
-- Weitere Header: HSTS (konfigurierbar), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` restriktiv, `Cross-Origin-Opener-Policy: same-origin`, `frame-ancestors 'none'`.
+- Weitere Header: HSTS (konfigurierbar), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` restriktiv, `Cross-Origin-Opener-Policy: same-origin`, `frame-ancestors 'none'`. *Ergänzt in M8.3:* `Cross-Origin-Resource-Policy: same-origin`, für `/media/` `cross-origin`; kein COEP (würde Embeds blockieren).
 - Rate-Limiting in der Anwendung für Login, 2FA, Passwort-Reset, Kommentare und Uploads.
 - **Sicherheits-Auditlog** (Tabelle `security_event`): Logins (erfolgreich/fehlgeschlagen), 2FA-Änderungen, Passwortänderungen, Rollen- und Berechtigungsänderungen, Benutzerverwaltung, Einstellungsänderungen, Plugin-/Theme-Aktivierung. Der Anwendungs-Datenbankbenutzer darf in diese Tabelle nur einfügen und lesen, nicht ändern oder löschen.
 - Datenschutz: IP-Adressen werden nur gesalzen gehasht gespeichert (Salz rotiert), E-Mail-Adressen von Kommentatoren sind nie öffentlich.
@@ -78,7 +78,7 @@ Sicherheit ist eine Querschnittsanforderung, kein eigener Meilenstein. Jede Funk
 - Abhängigkeits- und Image-Scans in CI (z. B. OWASP Dependency-Check oder Trivy für Maven, `npm audit` für den Admin, Trivy für Container-Images). Kritische Funde brechen den Build.
 - SBOM (CycloneDX) für Backend und Admin.
 - Statische Analyse (SonarQube oder vergleichbar).
-- Automatischer DAST-Scan (OWASP ZAP Baseline) gegen den laufenden Stack in CI.
+- Automatischer DAST-Scan (OWASP ZAP Baseline) gegen den laufenden Stack in CI. *Seit M8.3:* aktiver Full Scan der öffentlichen Website mit Seed-Daten; Befunde der Stufe Mittel oder höher brechen den Build (Ausnahmen nur begründet in `.zap/rules.tsv` und `docs/security.md`).
 - Berechtigungsmatrix-Tests: Für jeden Endpunkt und jede Rolle wird geprüft, dass erlaubte Zugriffe funktionieren und alle anderen abgewiesen werden.
 - Am Ende jedes Meilensteins: Sicherheitsreview gegen die Checkliste in `docs/security.md`.
 
@@ -798,7 +798,7 @@ SmallRye Health (`/q/health`), strukturierte Logs ohne personenbezogene Daten od
 - Integrationstests mit Quarkus Dev Services (PostgreSQL; S3 über die Dev Services der S3-Extension).
 - Importer-Tests gegen eine WordPress-Beispieldatenbank (MariaDB-Testcontainer mit SQL-Fixture) inkl. Uploads-Verzeichnis.
 - Sicherheitstests: Header, Cookie-Attribute, CSRF, Rate-Limits, Session-Timeouts, Re-Auth, Upload-Validierung (manipulierte Dateien), Sanitizer gegen bekannte XSS-Payloads.
-- CI: Build, Tests, Abhängigkeits- und Image-Scan, Secret-Scan, statische Analyse, ZAP-Baseline-Scan.
+- CI: Build, Tests, Abhängigkeits- und Image-Scan, Secret-Scan, statische Analyse, ZAP-Scan (seit M8.3 Full Scan).
 - Admin: Vitest für Komponenten und Services.
 - Jeder Meilenstein endet mit grünem Build (`mvn verify`), aktualisierter Dokumentation und Sicherheitsreview.
 

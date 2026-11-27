@@ -138,7 +138,7 @@ jobs:
           image --severity CRITICAL --exit-code 1 nexura:ci
 
   stack:
-    name: Compose stack, backup/restore + ZAP baseline
+    name: Compose stack, backup/restore + ZAP full scan
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     env:
@@ -169,6 +169,12 @@ jobs:
               echo "port $port is reachable from the host" >&2; exit 1
             fi
           done
+      - name: Seed data, so that the scan finds posts, pages, archives and feeds
+        working-directory: deploy
+        run: |
+          docker compose exec -T postgres sh -c \
+            'PGPASSWORD=$(cat /run/secrets/postgres_password) psql -h 127.0.0.1 -U postgres -d nexura -v ON_ERROR_STOP=1 -q -c "SET search_path = nexura" -f -' \
+            < ../core/src/main/resources/db/seed/R__seed.sql
       - name: Backup and restore (all volumes wiped in between)
         working-directory: deploy
         run: |
@@ -186,18 +192,24 @@ jobs:
           test "$(echo "SELECT value FROM nexura.setting WHERE key = 'ci.backup-marker'" | psql)" = '"m8"'
           test "$(docker compose run --rm -T --no-deps backup-media cat garage:media/ci/marker.txt)" = marker
           test "$(echo "SELECT has_table_privilege('nexura_app', 'nexura.security_event', 'UPDATE')" | psql)" = f
+          test "$(echo "SELECT count(*) > 0 FROM nexura.content" | psql)" = t
           echo "DELETE FROM nexura.setting WHERE key = 'ci.backup-marker'" | psql
           docker compose run --rm -T --no-deps backup-media deletefile garage:media/ci/marker.txt
-      - name: ZAP baseline (FAIL rules break the build)
+      - name: ZAP full scan (active, unauthenticated; Medium or higher breaks the build)
         run: |
           mkdir -p zap && chmod 777 zap
+          cp .zap/rules.tsv zap/
           docker run --rm --network host -v "$PWD/zap:/zap/wrk:rw" "$ZAP_IMAGE" \
-            zap-baseline.py -t http://127.0.0.1:8080/ -r zap-report.html -I
+            zap-full-scan.py -t http://127.0.0.1:8080/ -m 3 -T 45 -c rules.tsv -I \
+            -r zap-report.html -J zap-report.json
+          .zap/check.sh zap/zap-report.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: zap-report
-          path: zap/zap-report.html
+          path: |
+            zap/zap-report.html
+            zap/zap-report.json
       - name: Logs on failure
         if: failure()
         working-directory: deploy

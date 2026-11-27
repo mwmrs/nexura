@@ -41,7 +41,7 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 | Maßnahme | Umsetzung | Test |
 |---|---|---|
 | Strikte CSP ohne `unsafe-inline`/`unsafe-eval`, `frame-ancestors 'none'`, `object-src 'none'`, `base-uri 'self'` | [SecurityHeadersFilter](../app/src/main/java/de/mwmrs/nexura/app/web/SecurityHeadersFilter.java) – gilt für alle Antworten inkl. statischer Dateien und Fehlerseiten | `SecurityHeadersTest` |
-| `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` restriktiv, `Cross-Origin-Opener-Policy: same-origin`, `X-Frame-Options: DENY` | dito | `SecurityHeadersTest` |
+| `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` restriktiv, `Cross-Origin-Opener-Policy: same-origin`, `X-Frame-Options: DENY`; seit M8.3 `Cross-Origin-Resource-Policy: same-origin` (Medien `cross-origin`) | dito | `SecurityHeadersTest` |
 | Admin-Build ohne Inline-Skripte/-Styles: Svelte und Tailwind erzeugen CSS-Dateien, keine `data:`-Assets, keine `style`-Attribute und kein `{@html}` in Komponenten | [vite.config.ts](../admin/vite.config.ts) | `AdminDeliveryTest`, [csp.test.ts](../admin/src/csp.test.ts) |
 | Kein `Server`-Header | `SecurityHeadersFilter` | `SecurityHeadersTest` |
 
@@ -461,15 +461,24 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 |---|---|---|
 | Optional: Admin (`/admin`) und Redaktions-Endpunkte der API (`@RolesAllowed`) nur aus konfigurierten Netzen, sonst 404 (`private, no-store`); Website, Anmeldung, Konto und Endpunkte für alle Angemeldeten bleiben offen. Client-IP aus `ClientAddress` (Header nur von vertrauenswürdigen Proxies), CIDR-Listen ohne DNS, ungültige Einträge verhindern den Start | [AdminNetworks](../app/src/main/java/de/mwmrs/nexura/app/web/AdminNetworks.java), [AdminNetworkFilter](../app/src/main/java/de/mwmrs/nexura/app/api/AdminNetworkFilter.java), [Networks](../app/src/main/java/de/mwmrs/nexura/app/web/Networks.java) | `AdminNetworksTest`, `NetworksTest`, `ClientAddressTest` |
 
-## DAST (OWASP ZAP Baseline)
+## DAST (OWASP ZAP)
 
-Lauf gegen den Compose-Stack im CI-Job `stack`. Die Jobs `stack`, `image` und `sonar` laufen nur auf `main` und bei manuellem Start, nicht für Pull Requests. Stand M0: **0 FAIL, 2 WARN** (lokal geprüft am 2026-10-26).
-In M0 brechen nur FAIL-Regeln den Build (`-I`); ab M8 sollen auch Befunde der Stufe Mittel den Build brechen.
+Seit M8.3 läuft im CI-Job `stack` ein **aktiver Full Scan** (`zap-full-scan.py`, Spider 3 Minuten,
+höchstens 45 Minuten) ohne Anmeldung gegen den Compose-Stack mit den Seed-Daten (Beiträge, Seiten,
+Archive, Suche, Feeds, Anmeldung). [.zap/check.sh](../.zap/check.sh) bricht den Build bei jedem Befund
+der Stufe **Mittel oder höher** ab, sofern die Regel nicht in [.zap/rules.tsv](../.zap/rules.tsv)
+auf `IGNORE` steht. Jedes `IGNORE` braucht eine Begründung in der Tabelle unten. Admin und API
+hinter der Anmeldung decken die Tests ab (Berechtigungsmatrix, CSRF, Origin, ArchUnit). Die Jobs
+`stack`, `image` und `sonar` laufen nur auf `main` und bei manuellem Start, nicht für Pull Requests.
 
-| Regel | Befund | Bewertung |
-|---|---|---|
-| 10049 Storable and Cacheable Content | Startseite ohne `Cache-Control` | Seit M1 behoben: öffentliche Seiten `public, max-age=60, s-maxage=300` mit `ETag`, sonst `private, no-store`. Serverseitiger Render-Cache folgt in M5.4 (ohne `/search`: unbegrenzt viele Adressen). ZAP-Lauf gegen M1 steht aus (CI) |
-| 90004 Cross-Origin-Embedder-Policy fehlt | kein COEP-Header | Offen, Entscheidung in M5: `require-corp` würde Embeds nach Klick (YouTube/Vimeo) blockieren; `credentialless` prüfen |
+Stand M8.3 (lokal am 2026-11-27, 6,5 Minuten): **0 Befunde Mittel oder Hoch**, 141 Regeln ohne Befund.
+
+| Regel | Stufe | Befund | Bewertung |
+|---|---|---|---|
+| 90004 Cross-Origin-Resource-Policy | Niedrig | Header fehlte | Seit M8.3 behoben: `same-origin`, für `/media/` `cross-origin` (öffentliche Bilder in Web-Feedreadern; geschützte Medien brauchen das Strict-Sitzungscookie, das fremde Seiten nicht mitschicken) |
+| 90004 Cross-Origin-Embedder-Policy | Niedrig | kein COEP-Header | Bewusst offen (`WARN`): `require-corp` und `credentialless` verlangen auch von eingebetteten fremden Frames COEP-Unterstützung und würden die Embeds nach Klick (YouTube, Vimeo, Datawrapper) blockieren. Die Seite nutzt keine Funktionen, die Cross-Origin-Isolation brauchen (`SharedArrayBuffer`) |
+| 10049 Storable and Cacheable Content | Info | | Gewollt: öffentliche Seiten `public, max-age=60, s-maxage=300`, sonst `private, no-store` (M1) |
+| 10027 Suspicious Comments, 10109 Modern Web Application, 10111/10112 Authentication/Session Request Identified, 10104 User Agent Fuzzer, 90027 Cookie Slack Detector, 10031 User Controllable HTML Element Attribute | Info | | Nur Hinweise ohne Schwachstelle. 10031 betrifft den Suchbegriff im Suchformular, den Qute escapt |
 
 ## Offene Punkte aus M0
 
