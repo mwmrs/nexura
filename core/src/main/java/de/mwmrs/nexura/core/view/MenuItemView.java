@@ -11,4 +11,9 @@ public record MenuItemView(String label, String url, boolean newTab, boolean ext
     public MenuItemView {
         children = List.copyOf(children);
     }
+
+    /** The network the address belongs to, for an icon ({@link SocialNetwork}). */
+    public String icon() {
+        return SocialNetwork.of(url);
+    }
 }

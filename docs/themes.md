@@ -164,7 +164,7 @@ Zugriffskontrolle bereits für den Betrachter gefiltert.
 | `theme` | `name`, `version`, `assets` (URL-Präfix), `stylesheet` (URL oder leer), `settings` |
 | `viewer` | `authenticated`, `displayName`, `role`. Keine IDs, keine E-Mail-Adressen |
 | `request` | `path` |
-| `menus` | je Menü-Ort eine Liste von Einträgen: `label`, `url`, `newTab`, `external`, `current`, `children` |
+| `menus` | je Menü-Ort eine Liste von Einträgen: `label`, `url`, `newTab`, `external`, `current`, `children`, `icon` (Netzwerk der Adresse, siehe [Social-Media-Links](#social-media-links)) |
 | `regions` | `regions.<bereich>` ist wahr, wenn der Bereich für diesen Betrachter Widgets enthält |
 | `layout` | aktive Layout-Variante oder leer |
 | `template` | Name des gewählten Templates (z. B. für eine Klasse am `<body>`) |
@@ -394,6 +394,33 @@ für iframes mit `height` keine CSS-Höhe setzen (sie überschriebe das Attribut
 die tatsächliche Höhe per `postMessage` (`datawrapper-height`); ein Theme-Skript prüft den Origin
 `https://datawrapper.dwcdn.net` und setzt die Höhe per CSSOM (`frame.style.height`). Vorlage:
 `assets/js/magazin.js`.
+
+## Social-Media-Links
+
+Die Themes `default`, `magazin`, `plain` und FamZ bieten den Menü-Ort `social` („Social Media“) an.
+Redaktion und Admins legen dafür im Admin unter „Menüs“ ein Menü mit Links an (Beschriftung z. B.
+„FamZ auf Instagram“) und weisen ihm den Ort zu. Das Theme zeigt die Links als Symbole:
+`default` und `magazin`/FamZ im Kopf (magazin und FamZ erst ab 80rem Breite) und in der
+Fußleiste, `plain` in der Fußzeile.
+
+Das Symbol ergibt sich aus der Adresse (`icon` am Menüeintrag): `instagram`, `facebook`, `youtube`,
+`mastodon` (jeder Server: Host mit „mastodon“ oder Profilpfad `/@name`), `bluesky`, `x` (auch
+twitter.com), `tiktok`, `linkedin`, `whatsapp` (nur Kanäle, `whatsapp.com/channel/…`), `threads`,
+`substack`, `rss` (eigener Feed, `/feed` bzw. `…/feed`); alles andere ist `link` mit einem
+allgemeinen Link-Symbol. Die Beschriftung wird zum zugänglichen Namen (`aria-label`, `title`).
+Externe Links tragen `rel="me noopener noreferrer"`, sodass z. B. Mastodon die Website als
+bestätigt anzeigen kann.
+
+Ein eigenes Theme übernimmt das mit zwei Zeilen:
+
+- In `theme.json` unter `menuLocations` den Ort `"social": "Social Media"` eintragen.
+- Im Layout `{#include partials/social-links /}` an die gewünschte Stelle setzen. Das eingebaute
+  Partial gibt ohne Menü nichts aus und erzeugt eine Liste `ul.nx-social` mit Links
+  `a.nx-social-link.nx-social-<icon>` und Inline-SVG (`fill="currentColor"`, 20 × 20); Größe und
+  Farbe setzt das CSS des Themes. Ein Theme kann `partials/social-links.html` auch selbst
+  mitbringen und damit ersetzen.
+
+Die Markensymbole stammen aus Simple Icons (CC0 1.0).
 
 ## Hell/Dunkel-Schalter
 

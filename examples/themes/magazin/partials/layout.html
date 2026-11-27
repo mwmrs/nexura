@@ -31,6 +31,7 @@
     <div class="header-main">
       <div class="container header-row">
         {#region 'header' /}
+        {#include partials/social-links /}
         <button type="button" class="nx-color-scheme-toggle" hidden aria-pressed="false" title="Dunkles Farbschema" aria-label="Dunkles Farbschema"><svg class="nx-icon-moon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="18" height="18"><path d="M20.5 14.1A8.5 8.5 0 0 1 9.9 3.5a8.5 8.5 0 1 0 10.6 10.6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><svg class="nx-icon-sun" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
         <p class="account-link">{#if viewer.authenticated}<a href="/account">Mein Konto</a>{#else}<a href="/login">Anmelden</a>{/if}</p>
       </div>
@@ -52,6 +53,7 @@
     <div class="footer-bar">
       <div class="container footer-bar-row">
         <p class="copyright"><a href="{site.homeUrl}" rel="home">{site.title}</a>{#if site.tagline} – {site.tagline}{/if}</p>
+        {#include partials/social-links /}
         <p><a href="{site.feedUrl}">RSS-Feed</a></p>
       </div>
     </div>

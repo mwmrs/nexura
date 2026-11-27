@@ -1,8 +1,8 @@
 {
   "name": "plain",
   "title": "Nexura Plain",
-  "version": "1.4.1",
-  "menuLocations": { "primary": "Hauptmenü", "footer": "Fußzeile" },
+  "version": "1.5.0",
+  "menuLocations": { "primary": "Hauptmenü", "footer": "Fußzeile", "social": "Social Media" },
   "regions": {
     "masthead": "Kopfbereich",
     "aside": "Randspalte",

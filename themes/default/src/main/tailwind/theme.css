@@ -635,6 +635,42 @@ a {
   @apply text-sm font-semibold;
 }
 
+/* Social media (menu location "social", core partial partials/social-links); written as plain CSS
+   because Tailwind does not scan the core partial. In the header it moves to the right, next to the
+   light/dark switch. */
+.nx-social {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nx-social-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 9999px;
+  color: var(--color-muted);
+}
+
+.nx-social-link:hover {
+  background: var(--color-surface);
+  color: var(--color-primary);
+}
+
+.site-header-inner .nx-social {
+  margin-left: auto;
+}
+
+.site-header-inner .nx-social + .nx-color-scheme-toggle {
+  margin-left: 0;
+}
+
 /* Light/dark switch in the header: hidden until js/color-scheme.js shows it. */
 .nx-color-scheme-toggle {
   @apply -mr-5 ml-auto inline-flex size-9 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-(--color-text) hover:bg-(--color-surface) hover:text-(--color-primary);
