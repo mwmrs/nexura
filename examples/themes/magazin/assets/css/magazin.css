@@ -196,6 +196,9 @@ h4 { font-size: clamp(0.9375rem, 0.9rem + 0.2vw, 1.0625rem); line-height: 1.3; f
 h5 { font-size: 0.9375rem; line-height: 1.3; font-weight: 600; }
 h6 { font-size: 0.8125rem; line-height: 1.5; font-weight: 700; }
 img { max-width: 100%; height: auto; }
+/* Media images: a calm surface fills their reserved space until the file arrives (variants are
+   created on first request); the loaded image covers it. Transparent images keep the tint. */
+img[srcset] { background-color: var(--surface); }
 mark { background: color-mix(in srgb, var(--accent) 22%, transparent); color: inherit; padding: 0 0.1em; }
 svg { fill: currentColor; }
 .container {
