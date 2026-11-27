@@ -125,7 +125,11 @@ nur per Fremdschlüssel verwiesen werden (z. B. `content(id) ON DELETE CASCADE`)
 REST-Endpunkte liegen unter `/api/v1/plugins/<id>/<segment>…` (mindestens ein Segment nach der
 ID) und brauchen wie alle Endpunkte eine Berechtigungsannotation (`@RolesAllowed`,
 `@Authenticated` …; ArchUnit prüft das) und eine Anmeldung. Anonyme Plugin-Endpunkte gibt es
-nicht. Solange das Plugin deaktiviert ist, antworten sie mit 404. Zustandsändernde Aufrufe aus dem
+nicht. Solange das Plugin deaktiviert ist, antworten sie mit 404. Ist der Admin auf bestimmte Netze
+beschränkt (`NEXURA_ADMIN_ALLOWED_NETWORKS`, siehe `docs/operations.md`), antworten Endpunkte mit
+`@RolesAllowed` außerhalb davon ebenfalls mit 404. Endpunkte, die Mitglieder von überall nutzen
+sollen (etwa ein Formular der Website), tragen deshalb `@Authenticated` und prüfen weitere Rechte
+selbst. Zustandsändernde Aufrufe aus dem
 Admin senden das CSRF-Token im Header `X-CSRF-Token`; das erledigt der API-Client des Admins.
 
 Öffentliche Formulare der Website sind normale HTML-Formulare ohne JavaScript. Der Endpunkt

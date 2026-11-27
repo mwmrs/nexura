@@ -645,7 +645,7 @@ Beispiel-Plugin `reading-time`: berechnet die Lesezeit beim Speichern und stellt
 - Gleiche Antwortzeit und Meldung für unbekannte Benutzer und falsche Passwörter.
 - Fehlgeschlagene Logins werden mit Client-IP in einem festen Format geloggt (Fail2ban-tauglich); in der Datenbank nur der IP-Hash.
 - Client-IP aus `CF-Connecting-IP` bzw. `X-Forwarded-For` nur von konfigurierten vertrauenswürdigen Proxies.
-- Optional: Admin-Bereich (`/admin`, `/api/v1` außer öffentlichen Endpunkten) auf konfigurierbare IP-Bereiche beschränkbar.
+- Optional: Admin-Bereich (`/admin`, `/api/v1` außer öffentlichen Endpunkten) auf konfigurierbare IP-Bereiche beschränkbar. *Präzisiert in M8.2:* `nexura.admin.allowed-networks` (`NEXURA_ADMIN_ALLOWED_NETWORKS`, Adressen oder CIDR, leer = keine Beschränkung, ungültig = Startfehler). Außerhalb antworten `/admin` und alle API-Endpunkte mit `@RolesAllowed` mit 404; „öffentlich“ sind die Endpunkte für jeden angemeldeten Benutzer (`@Authenticated`, z. B. `auth/me` und das Kommentarformular), dazu Website, Anmeldung und Konto. Ohne Sitzung antworten die Sicherheitsprüfungen vorher mit 401. Die Client-IP kommt wie überall aus dem Weiterleitungs-Header nur vertrauenswürdiger Proxies. Abweisungen gehen nicht ins Auditlog (Flutung), nur ins Debug-Log.
 
 ### 13.5 Importierte Passwörter
 

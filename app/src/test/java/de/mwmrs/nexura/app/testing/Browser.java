@@ -29,9 +29,18 @@ public class Browser {
 
     private final Map<String, String> cookies = new LinkedHashMap<>();
     // One /64 per browser: IPv6 addresses are throttled per /64.
-    private final String ip = "2001:db8:" + Integer.toHexString(CLIENTS.incrementAndGet()) + "::1";
+    private final String ip;
     private String csrf;
     private String apiToken;
+
+    public Browser() {
+        this("2001:db8:" + Integer.toHexString(CLIENTS.incrementAndGet()) + "::1");
+    }
+
+    /** A browser with the given client IP (e.g. inside or outside configured networks). */
+    public Browser(String ip) {
+        this.ip = ip;
+    }
 
     public String ip() {
         return ip;
