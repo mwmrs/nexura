@@ -624,7 +624,7 @@ Beispiel-Plugin `reading-time`: berechnet die Lesezeit beim Speichern und stellt
 - TOTP (RFC 6238) über eine etablierte Bibliothek; Secret verschlüsselt gespeichert.
 - **Pflicht für alle Rollen außer `member`.** Benutzer ohne eingerichtete 2FA werden nach dem Login zur Einrichtung gezwungen, bevor sie etwas anderes tun können.
 - Für `member` optional.
-- Zehn Recovery-Codes bei der Einrichtung, nur gehasht gespeichert, je einmal verwendbar.
+- Zehn Recovery-Codes bei der Einrichtung, nur gehasht gespeichert, je einmal verwendbar. *Präzisiert in M8.4:* je 120 Bit (ASVS V6.5.2); ältere Codes mit 80 Bit bleiben gültig.
 - Passkeys (WebAuthn) sind für eine spätere Ausbaustufe vorgesehen.
 
 ### 13.3 Sitzungen
@@ -636,7 +636,7 @@ Beispiel-Plugin `reading-time`: berechnet die Lesezeit beim Speichern und stellt
 - Sensible Aktionen (Passwort, E-Mail, 2FA, Rollen, Berechtigungen, Benutzerverwaltung) erfordern eine erneute Bestätigung, wenn die letzte älter als 10 Minuten ist.
   *Präzisiert in M3.5:* „Berechtigungen“ meint Rollen, Gruppen und die Benutzerverwaltung. Sichtbarkeit und ACL einzelner Inhalte ändern Admins und Eigentümer im Editor ohne erneute Bestätigung; jede Änderung steht im Auditlog.
   *Präzisiert in M3:* Die eigene E-Mail-Adresse ändert man unter `/account` (mit frischer Re-Auth). Die neue Adresse gilt erst, wenn der an sie geschickte Link (Einmal-Token, 24 Stunden gültig) bestätigt ist; der Link funktioniert auch ohne Anmeldung, ändert beim Öffnen aber noch nichts (Mail-Scanner), sondern erst nach einem Klick auf „Adresse bestätigen“. Die bisherige Adresse bekommt danach einen Hinweis, offene Einladungs-, Reset- und Änderungslinks werden ungültig. Ob ein anderes Konto die Adresse schon verwendet, verrät die Seite nicht: Die Antwort ist dieselbe, nur wird keine Mail verschickt; ist die Adresse beim Bestätigen vergeben, wird sie nicht übernommen. Höchstens ein Link alle zwei Minuten je Konto.
-- Unter `/account` sieht man aktive Sitzungen und kann sie beenden („überall abmelden“).
+- Unter `/account` sieht man aktive Sitzungen und kann sie beenden („überall abmelden“). *Präzisiert in M8.4:* Andere Sitzungen zu beenden verlangt eine frische Re-Authentifizierung (ASVS V7.5.2); Abmelden sendet `Clear-Site-Data: "cache"`.
 - CSRF-Schutz für alle verändernden Anfragen (zusätzlich zu `SameSite=Strict`).
 
 ### 13.4 Schutz vor Angriffen

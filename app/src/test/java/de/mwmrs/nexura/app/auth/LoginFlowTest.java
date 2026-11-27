@@ -31,7 +31,7 @@ import org.junit.jupiter.api.Test;
 @WithTestResource(PostgresTestResource.class)
 class LoginFlowTest {
 
-    private static final Pattern RECOVERY_CODE = Pattern.compile("<code>([A-Z2-7]{4}(-[A-Z2-7]{4}){3})</code>");
+    private static final Pattern RECOVERY_CODE = Pattern.compile("<code>([A-Z2-7]{4}(-[A-Z2-7]{4}){5})</code>");
 
     @Inject
     Accounts accounts;
@@ -238,6 +238,7 @@ class LoginFlowTest {
         browser.get("/account");
         ExtractableResponse<Response> logout = browser.post("/logout");
         assertEquals(303, logout.statusCode());
+        assertEquals("\"cache\"", logout.header("Clear-Site-Data"));
         assertNull(browser.cookie(Browser.SESSION));
         assertTrue(accounts.sessions(id).isEmpty());
 

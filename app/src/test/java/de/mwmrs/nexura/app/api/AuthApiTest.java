@@ -68,7 +68,9 @@ class AuthApiTest {
                 "/api/v1/auth/logout").statusCode());
         assertEquals(1, accounts.sessions(id).size());
 
-        assertEquals(204, browser.post(given().header("X-CSRF-Token", token), "/api/v1/auth/logout").statusCode());
+        ExtractableResponse<Response> logout = browser.post(given().header("X-CSRF-Token", token), "/api/v1/auth/logout");
+        assertEquals(204, logout.statusCode());
+        assertEquals("\"cache\"", logout.header("Clear-Site-Data"));
         assertTrue(accounts.sessions(id).isEmpty());
         assertEquals(401, browser.get("/api/v1/auth/me").statusCode());
     }

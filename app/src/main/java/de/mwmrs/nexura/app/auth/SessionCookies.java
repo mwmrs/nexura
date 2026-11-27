@@ -10,6 +10,13 @@ import java.time.Duration;
  */
 public final class SessionCookies {
 
+    /**
+     * Sent when a session ends (ASVS V14.3.1): the browser drops cached pages of the session. Site
+     * and admin keep no session data in browser storage, and the cookie is cleared separately.
+     */
+    public static final String CLEAR_SITE_DATA = "\"cache\"";
+
+
     /** The session token. */
     public static final String SESSION = "__Host-nexura-session";
 

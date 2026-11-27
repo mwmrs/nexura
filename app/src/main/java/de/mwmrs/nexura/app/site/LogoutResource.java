@@ -35,6 +35,8 @@ public class LogoutResource {
             }
             auth.logout(session.get(), pages.client());
         }
-        return AuthPages.redirect("/", SessionCookies.clear(SessionCookies.SESSION));
+        return Response.fromResponse(AuthPages.redirect("/", SessionCookies.clear(SessionCookies.SESSION)))
+                .header("Clear-Site-Data", SessionCookies.CLEAR_SITE_DATA)
+                .build();
     }
 }

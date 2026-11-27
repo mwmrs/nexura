@@ -77,7 +77,10 @@ public class AuthApi {
     @Path("logout")
     public Response logout() {
         auth.logout(session(), new Client(clientAddress.of(routing.request()), routing.request().getHeader("User-Agent")));
-        return Response.noContent().cookie(SessionCookies.clear(SessionCookies.SESSION)).build();
+        return Response.noContent()
+                .cookie(SessionCookies.clear(SessionCookies.SESSION))
+                .header("Clear-Site-Data", SessionCookies.CLEAR_SITE_DATA)
+                .build();
     }
 
     private CurrentSession session() {
