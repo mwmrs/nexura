@@ -58,8 +58,9 @@ public class AccountService {
         return new Overview(account, list);
     }
 
-    /** Ends one of the user's own sessions. */
+    /** Ends one of the user's own sessions; needs a fresh re-authentication (ASVS V7.5.2). */
     public boolean revokeSession(CurrentSession session, String idHash, Client client) {
+        auth.requireFreshReauth(session);
         boolean revoked = idHash != null && idHash.matches("[0-9a-f]{64}") && sessions.revoke(session.userId(), idHash);
         if (revoked) {
             events.record(SecurityEvents.Type.SESSION_REVOKED, session.userId(), ipHasher.hash(client.ip()));
@@ -67,8 +68,9 @@ public class AccountService {
         return revoked;
     }
 
-    /** Ends all other sessions of the user ("sign out everywhere"). */
+    /** Ends all other sessions of the user ("sign out everywhere"); needs a fresh re-authentication. */
     public int revokeOtherSessions(CurrentSession session, Client client) {
+        auth.requireFreshReauth(session);
         int count = sessions.revokeAll(session.userId(), session.idHash());
         events.record(SecurityEvents.Type.SESSIONS_REVOKED, session.userId(), ipHasher.hash(client.ip()),
                 Map.of("count", count));

@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Nexura is a self-hosted, security-first CMS (Quarkus + Svelte), built milestone by milestone. **[SPEC.md](SPEC.md) is the source of truth.** Read the relevant section before implementing anything. Open decisions are listed in SPEC §22: ask about them instead of guessing. M1–M7 are done; before M8 come extensions for news portals and a theme for FamZ.
+Nexura is a self-hosted, security-first CMS (Quarkus + Svelte), built milestone by milestone. **[SPEC.md](SPEC.md) is the source of truth.** Read the relevant section before implementing anything. Open decisions are listed in SPEC §22: ask about them instead of guessing. M1–M7 and the news-portal extensions are done; M8.1–M8.4 (backup, admin networks, ZAP full scan, ASVS checklist) are implemented, the acceptance on the ARM64 test system is pending.
 
 ## Commands
 
@@ -74,4 +74,4 @@ Subsystem details live in path-scoped files under `.claude/rules/` that load whe
 - No business logic in REST resources or Qute templates; it belongs in `core` services. The API boundary uses DTOs/records and never exposes entities. Templates never access entities.
 - Content access always goes through the central `AccessControl` service, which is applied inside the query (SPEC §6). Never filter lists after loading.
 - Keep dependencies few: justify each new one briefly before adding it. The enforcer rejects SNAPSHOT dependencies and requires dependency convergence. CI pins tool images by digest and actions by commit SHA.
-- Each milestone ends with a green `mvn verify`, updated docs, and a review against the checklist in [docs/security.md](docs/security.md). Update that file's status tables when you implement a security measure.
+- Each milestone ends with a green `mvn verify`, updated docs, and a review against the checklist in [docs/security.md](docs/security.md). Update that file's status tables when you implement a security measure, and the matching rows of the ASVS 5.0 checklist [docs/asvs.md](docs/asvs.md) (its crypto, communication and logging inventories too).

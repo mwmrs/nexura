@@ -12,27 +12,30 @@ Je Kapitel steht, welche Maßnahmen umgesetzt sind, wo sie liegen und wie sie ge
 
 Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplant (Meilenstein) · ➖ nicht anwendbar
 
+Die Prüfung Anforderung für Anforderung (ASVS 5.0.0, L2 und L3 für V6–V8) steht in der
+[ASVS-Checkliste](asvs.md) (M8.4); der Status je Kapitel folgt aus ihren Zählungen (⚠️ = begründete Abweichung).
+
 ## Übersicht nach Kapiteln
 
 | Kapitel | Ziel | Status | Meilenstein |
 |---|---|---|---|
-| V1 Encoding and Sanitization | L2 | 🟡 | M1 (Renderer, Sanitizer ✅), M3 (Editor ✅), M7 (Import: Quelle, Unserializer, Texte ✅ M7.2; Inhalte M7.3) |
-| V2 Validation and Business Logic | L2 | 🟡 | M1 (Dokument- und Einstellungs-Schema), M3 (Inhalte-API ✅, Taxonomien, Benutzer, Gruppen ✅, weitere Ressourcen), M5 (Menüs, Weiterleitungen ✅, Suche ✅) |
-| V3 Web Frontend Security | L2 | 🟡 | M0, M1 (öffentliche Seite), M5, M6 (Kommentar-Plugin ✅) |
-| V4 API and Web Service | L2 | 🟡 | M0, M3 |
-| V5 File Handling | L2 | ✅ | M4 (Upload-Prüfung und Neukodierung, Auslieferung, Mediathek) |
-| V6 Authentication | L3 | 🟡 | M2 ✅ (Passwort, TOTP, Recovery-Codes, Reset, Einladung), M7.1 ✅ (importierte Hashes), M7.2 ✅ (importierte Konten), später Passkeys |
-| V7 Session Management | L3 | ✅ | M2 |
-| V8 Authorization | L3 | 🟡 | M0 (Deny by default), M1 (Lesen ✅), M2 (angemeldete Benutzer ✅), M3 (Schreiben, Löschen ✅; Benutzer, Gruppen, Taxonomien ✅), M5 (Menüs, Weiterleitungen ✅, Suche ✅), M6 (Plugin-Verwaltung und -Endpunkte ✅, Theme-Verwaltung ✅, Kommentare ✅, Moderation ✅, Plugin-Admin-Seiten ✅) |
-| V9 Self-contained Tokens | – | ➖ | keine JWTs; Tokens sind zufällig und serverseitig gehasht |
-| V10 OAuth and OIDC | – | ➖ | nicht Teil von v1 |
-| V11 Cryptography | L2 | ✅ | M2 (Argon2id, AES-GCM für TOTP-Secrets, HMAC, keine eigene Kryptografie) |
-| V12 Secure Communication | L2 | 🟡 | M0 (HSTS), TLS am Reverse Proxy |
-| V13 Configuration | L2 | 🟡 | M0, M8 (Backup ✅ M8.1, Admin-Netze ✅ M8.2) |
-| V14 Data Protection | L2 | 🟡 | M0, M2 (IP-Hashes ✅), M5, M6 (Kommentar-Plugin ✅), M7.4 (Import ohne Kommentar-IPs ✅) |
-| V15 Secure Coding and Architecture | L2 | 🟡 | M0, M6 (Plugin-Grenzen ✅) |
-| V16 Security Logging and Error Handling | L2 | 🟡 | M0, M2 (Auditlog für Authentifizierung ✅), M3 (Rechteänderungen an Inhalten ✅, Benutzer- und Gruppenänderungen ✅, E-Mail-Änderung ✅; Einstellungsänderungen), M4 (abgewiesene Uploads, gelöschte Medien ✅), M6 (Plugin-Änderungen ✅, Theme-Wechsel und -Einstellungen ✅, Spam-Abwehr bei Kommentaren ✅, Moderation ✅) |
-| V17 WebRTC | – | ➖ | nicht verwendet |
+| V1 Encoding and Sanitization | L2 | ✅ | M1 (Renderer, Sanitizer ✅), M3 (Editor ✅), M7 (Import: Quelle, Unserializer, Texte ✅ M7.2; Inhalte M7.3) · ASVS-Abgleich M8.4: 20 ✅, 7 ➖ |
+| V2 Validation and Business Logic | L2 | ✅ | M1 (Dokument- und Einstellungs-Schema), M3 (Inhalte-API ✅, Taxonomien, Benutzer, Gruppen ✅, weitere Ressourcen), M5 (Menüs, Weiterleitungen ✅, Suche ✅) · ASVS-Abgleich M8.4: 11 ✅ |
+| V3 Web Frontend Security | L2 | ✅ | M0, M1 (öffentliche Seite), M5, M6 (Kommentar-Plugin ✅) · ASVS-Abgleich M8.4: 17 ✅, 1 ⚠️, 1 ➖ |
+| V4 API and Web Service | L2 | ✅ | M0, M3 · ASVS-Abgleich M8.4: 4 ✅, 6 ➖ |
+| V5 File Handling | L2 | ✅ | M4 (Upload-Prüfung und Neukodierung, Auslieferung, Mediathek) · ASVS-Abgleich M8.4: 7 ✅, 1 ⚠️, 1 ➖ |
+| V6 Authentication | L3 | 🟡 | M2 ✅ (Passwort, TOTP, Recovery-Codes, Reset, Einladung), M7.1 ✅ (importierte Hashes), M7.2 ✅ (importierte Konten), später Passkeys · ASVS-Abgleich M8.4: 29 ✅, 3 🟡, 3 ⚠️, 12 ➖ |
+| V7 Session Management | L3 | 🟡 | M2 · ASVS-Abgleich M8.4: 16 ✅, 1 🟡, 2 ➖ |
+| V8 Authorization | L3 | 🟡 | M0 (Deny by default), M1 (Lesen ✅), M2 (angemeldete Benutzer ✅), M3 (Schreiben, Löschen ✅; Benutzer, Gruppen, Taxonomien ✅), M5 (Menüs, Weiterleitungen ✅, Suche ✅), M6 (Plugin-Verwaltung und -Endpunkte ✅, Theme-Verwaltung ✅, Kommentare ✅, Moderation ✅, Plugin-Admin-Seiten ✅) · ASVS-Abgleich M8.4: 10 ✅, 2 🟡, 1 ➖ |
+| V9 Self-contained Tokens | – | ➖ | keine JWTs; Tokens sind zufällig und serverseitig gehasht · ASVS-Abgleich M8.4: 0 ✅, 7 ➖ |
+| V10 OAuth and OIDC | – | ➖ | nicht Teil von v1 · ASVS-Abgleich M8.4: 0 ✅, 29 ➖ |
+| V11 Cryptography | L2 | ✅ | M2 (Argon2id, AES-GCM für TOTP-Secrets, HMAC, keine eigene Kryptografie) · ASVS-Abgleich M8.4: 12 ✅, 2 ➖ |
+| V12 Secure Communication | L2 | ✅ | M0 (HSTS), TLS am Reverse Proxy · ASVS-Abgleich M8.4: 5 ✅, 2 ⚠️, 2 ➖ |
+| V13 Configuration | L2 | 🟡 | M0, M8 (Backup ✅ M8.1, Admin-Netze ✅ M8.2) · ASVS-Abgleich M8.4: 12 ✅, 1 🟡 |
+| V14 Data Protection | L2 | ✅ | M0, M2 (IP-Hashes ✅), M5, M6 (Kommentar-Plugin ✅), M7.4 (Import ohne Kommentar-IPs ✅) · ASVS-Abgleich M8.4: 9 ✅ |
+| V15 Secure Coding and Architecture | L2 | ✅ | M0, M6 (Plugin-Grenzen ✅) · ASVS-Abgleich M8.4: 12 ✅, 1 ➖ |
+| V16 Security Logging and Error Handling | L2 | 🟡 | M0, M2 (Auditlog für Authentifizierung ✅), M3 (Rechteänderungen an Inhalten ✅, Benutzer- und Gruppenänderungen ✅, E-Mail-Änderung ✅; Einstellungsänderungen), M4 (abgewiesene Uploads, gelöschte Medien ✅), M6 (Plugin-Änderungen ✅, Theme-Wechsel und -Einstellungen ✅, Spam-Abwehr bei Kommentaren ✅, Moderation ✅) · ASVS-Abgleich M8.4: 15 ✅, 1 🟡 |
+| V17 WebRTC | – | ➖ | nicht verwendet · ASVS-Abgleich M8.4: 0 ✅, 7 ➖ |
 
 ## Umgesetzte Maßnahmen (M0)
 
@@ -87,7 +90,7 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 | Maßnahme | Umsetzung | Test |
 |---|---|---|
 | Admin nicht indexierbar | `<meta name="robots" content="noindex, nofollow">` | – |
-| Keine personenbezogenen Daten in Logs | Log-Format ohne Request-Daten; Fehler nur mit Korrelations-ID nach außen | Review |
+| Keine personenbezogenen Daten in Logs (Ausnahmen: Client-IP bei fehlgeschlagener Anmeldung für Fail2ban, Benutzer-ID bei Abweisungen seit M8.4) | Log-Format ohne Request-Daten; Fehler nur mit Korrelations-ID nach außen | Review |
 
 ### V15 Secure Coding and Architecture
 
@@ -171,7 +174,7 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 | Gleiche Meldung und ein Passwort-Hash (bei unbekannten Benutzern ein Dummy-Hash) für unbekannte Benutzer, falsche Passwörter, gesperrte und inaktive Konten | [AuthService](../core/src/main/java/de/mwmrs/nexura/core/auth/AuthService.java) | `LoginFlowTest.wrongPasswordAndUnknownUserGetTheSameAnswer` (byte-gleiche Seite) |
 | Drosselung: je Konto steigende Sperre (ab dem 4. Fehlversuch 1 s, verdoppelnd bis 15 min), je IP-Hash (IPv6 je /64) 20 Fehlversuche in 10 min, getrennt für Passwort, zweiten Faktor, Reset-Anfragen und Token | [LoginThrottle](../core/src/main/java/de/mwmrs/nexura/core/auth/LoginThrottle.java), `AuthService` | `LoginThrottleTest`, `LoginFlowTest.accountIsLockedAfterRepeatedFailures`, `ipIsThrottledAcrossAccounts` |
 | TOTP (RFC 6238, java-otp), ±1 Zeitschritt, ein Code nur einmal (`totp_last_step`); 2FA-Pflicht für alle Rollen außer `member` vor jeder anderen Aktion | [TotpService](../core/src/main/java/de/mwmrs/nexura/core/auth/TotpService.java), `SessionState`, `PendingStepFilter` | `TotpServiceTest` (RFC-6238-Vektoren, otpauth-URI), `Base32Test` (RFC 4648), `LoginFlowTest.staffMustSetUpTwoFactorBeforeAnythingElse`, `secondFactorRotatesTheSessionAndCodesCannotBeReused`, `AccountTest.staffCannotSwitchTwoFactorOff` |
-| Zehn Recovery-Codes (80 Bit), nur einmal angezeigt, nur als SHA-256 gespeichert, je einmal verwendbar | [RecoveryCodes](../core/src/main/java/de/mwmrs/nexura/core/auth/RecoveryCodes.java) | `LoginFlowTest.recoveryCodeWorksExactlyOnce` |
+| Zehn Recovery-Codes (seit M8.4 120 Bit, ältere mit 80 Bit bleiben gültig), nur einmal angezeigt, nur als SHA-256 gespeichert, je einmal verwendbar | [RecoveryCodes](../core/src/main/java/de/mwmrs/nexura/core/auth/RecoveryCodes.java) | `LoginFlowTest.recoveryCodeWorksExactlyOnce` |
 | Passwort-Reset: Einmal-Token (256 Bit, SHA-256, 30 min), Antwort verrät nicht, ob die Adresse existiert, höchstens eine Mail je 2 min und Konto, danach alle Sitzungen beendet und Kontosperre aufgehoben | [PasswordResetService](../core/src/main/java/de/mwmrs/nexura/core/auth/PasswordResetService.java), [OneTimeTokens](../core/src/main/java/de/mwmrs/nexura/core/auth/OneTimeTokens.java) | `PasswordResetTest` |
 | Keine Selbstregistrierung; Einladung mit Einmal-Link (48 h); erster Admin über eine idempotente Bootstrap-Einladung | [InvitationService](../core/src/main/java/de/mwmrs/nexura/core/auth/InvitationService.java), `AdminBootstrap` | `InvitationTest` |
 | Links in E-Mails nur aus `nexura.site.base-url` (kein Host-Header), in Produktion Pflicht und `https`; Mails als reiner Text, Versand asynchron (keine Kontoauskunft über die Antwortzeit) | [AuthMails](../core/src/main/java/de/mwmrs/nexura/core/auth/AuthMails.java), `WebConfigGuard` | `PasswordResetTest`, `WebConfigGuardTest` |
@@ -461,6 +464,15 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 |---|---|---|
 | Optional: Admin (`/admin`) und Redaktions-Endpunkte der API (`@RolesAllowed`) nur aus konfigurierten Netzen, sonst 404 (`private, no-store`); Website, Anmeldung, Konto und Endpunkte für alle Angemeldeten bleiben offen. Client-IP aus `ClientAddress` (Header nur von vertrauenswürdigen Proxies), CIDR-Listen ohne DNS, ungültige Einträge verhindern den Start | [AdminNetworks](../app/src/main/java/de/mwmrs/nexura/app/web/AdminNetworks.java), [AdminNetworkFilter](../app/src/main/java/de/mwmrs/nexura/app/api/AdminNetworkFilter.java), [Networks](../app/src/main/java/de/mwmrs/nexura/app/web/Networks.java) | `AdminNetworksTest`, `NetworksTest`, `ClientAddressTest` |
 
+### V6, V7, V14, V16 (ASVS-Abgleich, M8.4)
+
+| Maßnahme | Umsetzung | Test |
+|---|---|---|
+| Recovery-Codes mit 120 Bit (`XXXX-XXXX-XXXX-XXXX-XXXX-XXXX`): ab 112 Bit genügt SHA-256 ohne langsamen Hash (V6.5.2); bestehende 80-Bit-Codes bleiben bis zur Verwendung oder Neuerzeugung gültig | [RecoveryCodes](../core/src/main/java/de/mwmrs/nexura/core/auth/RecoveryCodes.java) | `RecoveryCodesTest`, `LoginFlowTest.recoveryCodeWorksExactlyOnce` |
+| Andere Sitzungen beenden (einzeln oder alle) nur mit frischer Re-Authentifizierung (V7.5.2); die eigene Sitzung beenden (Abmelden) geht immer | [AccountService](../core/src/main/java/de/mwmrs/nexura/core/auth/AccountService.java) | `AccountTest.endingSessionsNeedsAFreshConfirmation` |
+| Abmelden sendet `Clear-Site-Data: "cache"` (V14.3.1); Website und Admin legen keine Sitzungsdaten im Browser-Speicher ab | [SessionCookies](../app/src/main/java/de/mwmrs/nexura/app/auth/SessionCookies.java), `LogoutResource`, `AuthApi` | `LoginFlowTest.logoutEndsTheSession`, `AuthApiTest.logoutNeedsTheCsrfHeader` |
+| Abweisungen mit 403 (Rollenprüfung, Fallback-Sperre für `/api/*`, Inhalts- und Aktionsrechte, CSRF der API, Origin) erscheinen im Log `nexura.authz.refused` mit Methode, Pfad ohne Query und Benutzer-ID; Steuerzeichen entfernt (V16.3.2, V16.4.1). Abgelaufene Formulare der Konto-Seite antworten 400 und erscheinen nicht | [RefusalLog](../app/src/main/java/de/mwmrs/nexura/app/web/RefusalLog.java) | `RefusalLogTest` |
+
 ## DAST (OWASP ZAP)
 
 Seit M8.3 läuft im CI-Job `stack` ein **aktiver Full Scan** (`zap-full-scan.py`, Spider 3 Minuten,
@@ -518,7 +530,11 @@ Stand M8.3 (lokal am 2026-11-27, 6,5 Minuten): **0 Befunde Mittel oder Hoch**, 1
 | M1 | 2026-10-26 | Maßnahmen (M1) umgesetzt und getestet, `mvn verify` grün, Docker-Image gebaut. Offene Punkte siehe „Offene Punkte aus M1“. ZAP- und CI-Lauf stehen aus (nicht gepusht). |
 | M2 | 2026-10-26 | Maßnahmen (M2) umgesetzt und getestet, `mvn verify` grün. Offene Punkte siehe „Offene Punkte aus M2“; manuelle Prüfungen (Authenticator-App, Webmail-Link) und CI-/ZAP-Lauf stehen aus. |
 | M3 | 2026-11-01 | Maßnahmen (M3) umgesetzt und getestet, `mvn verify` grün. Offene Punkte siehe „Offene Punkte aus M3“. Manuell steht aus: Editor und Vorschau als Produktions-Build unter der echten CSP im Browser (Vorschau-Tab, Hinweisleiste); CI-/ZAP-Lauf. |
+| M4 | 2026-11-03 | Maßnahmen (M4) umgesetzt und getestet, Merge von M4.2–M4.4 am 2026-11-03 (Zeile in M8.4 aus der Git-Historie nachgetragen). Offene Punkte siehe „Offene Punkte aus M4“; der Produktionspfad von vips wurde manuell im Stack geprüft. |
 | M5 | 2026-11-05 | Maßnahmen (M5) umgesetzt und getestet, `mvn verify` grün; Lighthouse für das Standard-Theme mobil und Desktop: Barrierefreiheit und SEO 100 (Suche SEO 54 wegen `noindex`, gewollt). Offene Punkte siehe „Offene Punkte aus M5“. CI-/ZAP-Lauf steht aus. |
+| M6 | 2026-11-06 | Maßnahmen (M6) umgesetzt und getestet, Merge von M6.4 am 2026-11-06 (nachgetragen in M8.4). Offene Punkte siehe „Offene Punkte aus M6“. |
+| M7 | 2026-11-20 | Maßnahmen (M7) umgesetzt und getestet, Merge von M7.4 am 2026-11-20 (nachgetragen in M8.4); Import der FamZ-Teilmenge auf dem Testsystem am 2026-11-20. Offene Punkte siehe Maßnahmen (M7). |
+| M8 | 2026-11-27 | M8.1–M8.4 umgesetzt, `mvn verify` grün je Teilschritt. Backup und Wiederherstellung lokal gegen den Produktions-Stack geprüft (Volumes gelöscht, Daten, Objekt und Rollenrechte zurück); ZAP Full Scan lokal ohne Befund Mittel oder höher; [ASVS-Checkliste](asvs.md) vollständig (272 Anforderungen, keine offenen), dabei behoben: Recovery-Codes 120 Bit, Re-Auth vor dem Beenden von Sitzungen, `Clear-Site-Data`, Log abgewiesener Zugriffe. Begründete Abweichungen: interne Verbindungen ohne TLS, kein Virenscanner, Mitglieder ohne 2FA-Pflicht, Admin und Website auf einem Origin. ⏳ Ausstehend: CI-Job `stack` auf `main` (Backup/Restore, Full Scan) und Wiederherstellung auf dem ARM64-Testsystem nach dem Merge. |
 
 ## Offene Punkte aus M3
 

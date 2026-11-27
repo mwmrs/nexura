@@ -130,6 +130,26 @@ class AccountTest {
     }
 
     @Test
+    void endingSessionsNeedsAFreshConfirmation() {
+        long id = accounts.create("account-sessions-reauth", Role.MEMBER, false);
+        Browser other = signedIn("account-sessions-reauth");
+        Browser browser = signedIn("account-sessions-reauth");
+        accounts.age(Tokens.hash(browser.cookie(Browser.SESSION)), Duration.ofMinutes(11), Duration.ZERO);
+
+        browser.get("/account");
+        ExtractableResponse<Response> one = browser.post("/account/sessions/revoke", "id",
+                Tokens.hash(other.cookie(Browser.SESSION)));
+        assertEquals(303, one.statusCode());
+        assertThat(one.header("Location"), containsString("/account/reauth"));
+        browser.get("/account");
+        ExtractableResponse<Response> all = browser.post("/account/sessions/revoke-others");
+        assertEquals(303, all.statusCode());
+        assertThat(all.header("Location"), containsString("/account/reauth"));
+        assertEquals(200, other.get("/account").statusCode());
+        assertEquals(2, accounts.sessions(id).size());
+    }
+
+    @Test
     void sessionsEndAfterIdleAndAbsoluteTimeout() {
         accounts.create("account-timeout", Role.MEMBER, false);
         Browser idle = signedIn("account-timeout");
