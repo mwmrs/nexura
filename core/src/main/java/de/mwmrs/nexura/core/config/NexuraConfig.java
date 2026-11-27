@@ -55,6 +55,18 @@ public interface NexuraConfig {
     @WithDefault("x-forwarded-for")
     String clientIpHeader();
 
+    Admin admin();
+
+    /** Admin area (SPEC §13.4). */
+    interface Admin {
+
+        /**
+         * Networks (addresses or CIDR, comma separated) from which the admin ({@code /admin}) and
+         * the staff endpoints of the API may be used. Empty: no restriction.
+         */
+        Optional<String> allowedNetworks();
+    }
+
     interface Db {
 
         @WithDefault("postgres")

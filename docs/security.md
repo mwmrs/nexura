@@ -28,7 +28,7 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 | V10 OAuth and OIDC | – | ➖ | nicht Teil von v1 |
 | V11 Cryptography | L2 | ✅ | M2 (Argon2id, AES-GCM für TOTP-Secrets, HMAC, keine eigene Kryptografie) |
 | V12 Secure Communication | L2 | 🟡 | M0 (HSTS), TLS am Reverse Proxy |
-| V13 Configuration | L2 | 🟡 | M0, M8 (Backup ✅ M8.1) |
+| V13 Configuration | L2 | 🟡 | M0, M8 (Backup ✅ M8.1, Admin-Netze ✅ M8.2) |
 | V14 Data Protection | L2 | 🟡 | M0, M2 (IP-Hashes ✅), M5, M6 (Kommentar-Plugin ✅), M7.4 (Import ohne Kommentar-IPs ✅) |
 | V15 Secure Coding and Architecture | L2 | 🟡 | M0, M6 (Plugin-Grenzen ✅) |
 | V16 Security Logging and Error Handling | L2 | 🟡 | M0, M2 (Auditlog für Authentifizierung ✅), M3 (Rechteänderungen an Inhalten ✅, Benutzer- und Gruppenänderungen ✅, E-Mail-Änderung ✅; Einstellungsänderungen), M4 (abgewiesene Uploads, gelöschte Medien ✅), M6 (Plugin-Änderungen ✅, Theme-Wechsel und -Einstellungen ✅, Spam-Abwehr bei Kommentaren ✅, Moderation ✅) |
@@ -455,6 +455,12 @@ Status: ✅ umgesetzt und getestet · 🟡 teilweise / vorbereitet · ⏳ geplan
 | Backup-Container wie die übrigen gehärtet (`read_only`, `cap_drop: ALL`, `no-new-privileges`, Images per Digest); restic ohne Netz; unverschlüsselte Zwischenkopie nur während des Laufs in einem 0700-Verzeichnis | `deploy/compose.yaml`, [backup-common.sh](../deploy/scripts/backup-common.sh) | Review |
 | Die Wiederherstellung erhält Rollentrennung und Rechte (`pg_restore --create` mit Datenbank-ACL, Schema-Eigentümer `nexura_migrator`, `REVOKE UPDATE, DELETE` auf `security_event`, Default-Privileges) | `restore.sh` | CI-Job `stack` (`has_table_privilege`), manuell 2026-11-27 lokal |
 
+### V8 Authorization / V13 Configuration (Admin-Netze, M8.2)
+
+| Maßnahme | Umsetzung | Test |
+|---|---|---|
+| Optional: Admin (`/admin`) und Redaktions-Endpunkte der API (`@RolesAllowed`) nur aus konfigurierten Netzen, sonst 404 (`private, no-store`); Website, Anmeldung, Konto und Endpunkte für alle Angemeldeten bleiben offen. Client-IP aus `ClientAddress` (Header nur von vertrauenswürdigen Proxies), CIDR-Listen ohne DNS, ungültige Einträge verhindern den Start | [AdminNetworks](../app/src/main/java/de/mwmrs/nexura/app/web/AdminNetworks.java), [AdminNetworkFilter](../app/src/main/java/de/mwmrs/nexura/app/api/AdminNetworkFilter.java), [Networks](../app/src/main/java/de/mwmrs/nexura/app/web/Networks.java) | `AdminNetworksTest`, `NetworksTest`, `ClientAddressTest` |
+
 ## DAST (OWASP ZAP Baseline)
 
 Lauf gegen den Compose-Stack im CI-Job `stack`. Die Jobs `stack`, `image` und `sonar` laufen nur auf `main` und bei manuellem Start, nicht für Pull Requests. Stand M0: **0 FAIL, 2 WARN** (lokal geprüft am 2026-10-26).
@@ -492,7 +498,7 @@ In M0 brechen nur FAIL-Regeln den Build (`-I`); ab M8 sollen auch Befunde der St
 - **IP-Drosselung im Speicher:** Ein Neustart setzt die Zähler zurück; die Kontosperre liegt in der Datenbank.
 - **Fehlschlag der Bootstrap-Mail:** nur per Review geprüft (der Mock-Mailer kann keinen SMTP-Fehler erzeugen).
 - **Manuelle Prüfung mit einer echten Authenticator-App** (Einrichtung per QR-Code, Anmeldung) steht aus; automatisiert sind RFC-Testvektoren und otpauth-URI.
-- **IP-Beschränkung für den Admin-Bereich** (§13.4, optional): M8.
+- ~~**IP-Beschränkung für den Admin-Bereich** (§13.4, optional)~~: umgesetzt in M8.2 (`NEXURA_ADMIN_ALLOWED_NETWORKS`).
 - **Passkeys (WebAuthn):** spätere Ausbaustufe.
 
 ## Review-Protokoll

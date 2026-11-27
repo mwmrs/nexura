@@ -116,6 +116,23 @@ Der Proxy muss `X-Forwarded-Proto` setzen. Läuft er nicht auf Port 443 (z. B.
 `https` den Port 443 an, und Weiterleitungen (etwa nach der Anmeldung) verlieren den Port. In
 Caddy: `reverse_proxy nexura:8080 { header_up X-Forwarded-Port {http.request.port} }`.
 
+### Admin nur aus bestimmten Netzen
+
+`NEXURA_ADMIN_ALLOWED_NETWORKS` beschränkt den Admin-Bereich auf Netze (Adressen oder CIDR, durch
+Kommas getrennt, z. B. `192.168.1.0/24, 2001:db8:42::/48`). Von anderen Adressen antworten
+`/admin` und alle Redaktions-Endpunkte der API (`@RolesAllowed`) mit 404, als gäbe es sie nicht.
+Offen bleiben die öffentliche Website, Anmeldung, Konto-Seite und die API-Endpunkte, die jedes
+angemeldete Mitglied nutzt (z. B. das Kommentarformular, `auth/me`). Redaktionsmitglieder können
+sich also auch von außen anmelden und kommentieren, sehen dort aber kein Admin. Ohne Wert gibt es
+keine Beschränkung; ein ungültiger Eintrag verhindert den Start.
+
+Die Client-IP ist dieselbe wie bei Drosselung und Auditlog: der Weiterleitungs-Header zählt nur von
+einem Proxy aus `NEXURA_TRUSTED_PROXIES` (siehe oben). Steht der Proxy selbst im erlaubten Netz,
+etwa `172.31.250.1`, und sendet keinen Header, gilt jede Anfrage über ihn als erlaubt. Deshalb nur
+die Netze der Redaktion eintragen, nie die des Proxys. Für den Zugriff von unterwegs eignet sich ein
+VPN (z. B. WireGuard) mit eigenem Adressbereich. Abgewiesene Aufrufe stehen nicht im Auditlog,
+sondern nur mit Pfad im Debug-Log (`de.mwmrs.nexura.app.web.AdminNetworks`).
+
 ### Fail2ban
 
 Fehlgeschlagene Anmeldungen erscheinen im Log in festem Format, mit der echten Client-IP (in der
