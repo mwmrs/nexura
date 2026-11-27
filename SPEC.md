@@ -840,11 +840,12 @@ Menüs, Suche, Feeds, Sitemap, robots.txt, security.txt, SEO-Metadaten, Weiterle
 Vollständiger Ablauf aus Abschnitt 16 inkl. Bericht, Dry-Run, Idempotenz und Sichtbarkeitsabbildung; Kommentare über den Importschritt des Plugins `comments`; Login mit importierten Passwörtern; Normalisierung eigener absoluter Adressen beim Speichern (7.2).
 *Abnahme:* Import der Beispieldatenbank ohne Fehler (*präzisiert vor M7:* lokal eine Teilmenge einer produktiven WordPress-Seite aus `importer/dev/wp-subset.sh`, die wegen personenbezogener Daten nicht ins Repository gehört; automatische Tests nutzen erfundene Fixtures); zweiter Lauf ohne Duplikate; importierte Benutzer melden sich mit altem Passwort an und werden zu Passwortwechsel bzw. 2FA geführt; alte URLs leiten korrekt weiter; nach dem Import enthält die Datenbank weder die alte Domain noch `base-url`.
 
-*Eingeschoben vor M8:* Erweiterungen für Nachrichtenportale (Format-Kennzeichnung von Beiträgen auch in Listen, Autorenfoto, mehrere Autoren je Beitrag, weitere Darstellungsformen für Widgets, kompakte Schlagwort-Wolke), danach ein Theme für die FamZ. Einzelheiten werden vor dem Start festgelegt.
+*Eingeschoben vor M8 (abgeschlossen):* Erweiterungen für Nachrichtenportale (Format-Kennzeichnung von Beiträgen auch in Listen, Autorenfoto, ~~mehrere Autoren je Beitrag~~ *(gestrichen)*, weitere Darstellungsformen für Widgets, kompakte Schlagwort-Wolke, dazu Social-Media-Links über den Menü-Ort `social`), danach ein Theme für die FamZ. Das Theme `famz` liegt nicht in diesem Repository, sondern in einem eigenen Theme-Repository.
 
 **M8 – Betrieb und abschließende Härtung**
 Verschlüsseltes Backup und getestete Wiederherstellung, Multi-Arch-Images, optionale IP-Beschränkung für den Admin, vollständiger ZAP-Scan ohne offene Befunde der Stufe Mittel oder höher, ASVS-Checkliste vollständig.
 *Abnahme:* Stack läuft auf einem ARM64-Gerät; Backup und Wiederherstellung sind geprüft; Sicherheitsreview abgeschlossen.
+*Präzisiert vor M8:* Aufgeteilt in M8.1 (Backup und Wiederherstellung), M8.2 (IP-Beschränkung für den Admin), M8.3 (ZAP-Scan) und M8.4 (ASVS-Checkliste und Abschlussreview). Das Backup sichert mit restic in ein lokales Verzeichnis (ein Snapshot aus `pg_dump` und Bucket-Spiegel); die Wiederherstellung wird in CI und einmal auf dem Test-System geprüft. Die IP-Beschränkung greift in der App (13.4). Der ZAP-Scan ist ein aktiver Full Scan der öffentlichen Website ohne Anmeldung; Admin und API decken die Tests ab. Die Multi-Arch-Images baut CI weiterhin ohne Registry; die ARM64-Abnahme belegt das Test-System (aarch64).
 
 ---
 
