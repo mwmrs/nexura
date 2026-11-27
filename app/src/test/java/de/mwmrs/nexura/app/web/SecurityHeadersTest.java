@@ -29,6 +29,15 @@ class SecurityHeadersTest {
         assertSecurityHeaders(response);
     }
 
+    @ParameterizedTest
+    @CsvSource({"/media/1/missing.webp", "/media/x"})
+    void mediaMayBeEmbeddedByOtherSites(String path) {
+        given().redirects().follow(false).get(path)
+                .then()
+                .header("Cross-Origin-Resource-Policy", equalTo("cross-origin"))
+                .header("X-Content-Type-Options", equalTo("nosniff"));
+    }
+
     static void assertSecurityHeaders(ValidatableResponse response) {
         response.header("Content-Security-Policy", equalTo(SecurityHeadersFilter.CONTENT_SECURITY_POLICY))
                 .header("Content-Security-Policy", not(containsString("unsafe-")))
@@ -36,6 +45,7 @@ class SecurityHeadersTest {
                 .header("Referrer-Policy", equalTo("strict-origin-when-cross-origin"))
                 .header("Permissions-Policy", containsString("camera=()"))
                 .header("Cross-Origin-Opener-Policy", equalTo("same-origin"))
+                .header("Cross-Origin-Resource-Policy", equalTo("same-origin"))
                 .header("X-Frame-Options", equalTo("DENY"))
                 .header("Strict-Transport-Security", equalTo("max-age=31536000; includeSubDomains"))
                 .header("Server", nullValue());
