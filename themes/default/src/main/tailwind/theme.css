@@ -203,11 +203,14 @@ a {
   margin-inline: 0;
 }
 
-.nx-content > .nx-align-wide {
+/* Embeds (videos, charts) are wide blocks too: they use the whole main column. */
+.nx-content > .nx-align-wide,
+.nx-content > .nx-block-embed {
   max-width: min(var(--nx-wide), 100% - 2 * var(--nx-gutter));
 }
 
-.site-body:not(.is-wide) .nx-content > .nx-align-wide {
+.site-body:not(.is-wide) .nx-content > .nx-align-wide,
+.site-body:not(.is-wide) .nx-content > .nx-block-embed {
   max-width: none;
 }
 

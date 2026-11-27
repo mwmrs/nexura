@@ -330,7 +330,7 @@ class PublicSiteTest {
     void pagesLinkTheHashedStylesheet() {
         String html = get("/").extract().body().asString();
         String href = html.replaceAll("(?s).*<link rel=\"stylesheet\" href=\"([^\"]+)\">.*", "$1");
-        assertTrue(href.matches("/theme-assets/default/1\\.5\\.2/css/theme\\.[0-9a-f]{16}\\.css"), href);
+        assertTrue(href.matches("/theme-assets/default/1\\.5\\.3/css/theme\\.[0-9a-f]{16}\\.css"), href);
         get(href).statusCode(200)
                 .header("Content-Type", containsString("text/css"))
                 .header("Cache-Control", "public, max-age=31536000, immutable")
@@ -339,12 +339,12 @@ class PublicSiteTest {
 
     @Test
     void themeAssetsAreServedImmutable() {
-        get("/theme-assets/default/1.5.2/js/site.js").statusCode(200)
+        get("/theme-assets/default/1.5.3/js/site.js").statusCode(200)
                 .header("Cache-Control", "public, max-age=31536000, immutable")
                 .header("Content-Type", containsString("text/javascript"));
-        get("/theme-assets/default/1.5.2/../theme.json").statusCode(404);
-        get("/theme-assets/default/1.5.2/%2e%2e/theme.json").statusCode(404);
-        get("/theme-assets/default/1.5.2/theme.json").statusCode(404);
+        get("/theme-assets/default/1.5.3/../theme.json").statusCode(404);
+        get("/theme-assets/default/1.5.3/%2e%2e/theme.json").statusCode(404);
+        get("/theme-assets/default/1.5.3/theme.json").statusCode(404);
         get("/theme-assets/other/1.0.0/js/site.js").statusCode(404);
     }
 
@@ -352,10 +352,10 @@ class PublicSiteTest {
     @Test
     void headerHasColorSchemeSwitch() {
         get("/").statusCode(200)
-                .body(containsString("<script src=\"/theme-assets/default/1.5.2/js/color-scheme.js\"></script>"))
+                .body(containsString("<script src=\"/theme-assets/default/1.5.3/js/color-scheme.js\"></script>"))
                 .body(containsString("<button type=\"button\" class=\"nx-color-scheme-toggle\" hidden"
                         + " aria-pressed=\"false\" title=\"Dunkles Farbschema\" aria-label=\"Dunkles Farbschema\">"));
-        get("/theme-assets/default/1.5.2/js/color-scheme.js").statusCode(200)
+        get("/theme-assets/default/1.5.3/js/color-scheme.js").statusCode(200)
                 .header("Content-Type", containsString("text/javascript"))
                 .body(containsString("nexura-color-scheme"));
     }
