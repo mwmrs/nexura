@@ -713,6 +713,14 @@ button:hover, .nx-button:hover { background: var(--heading); border-color: var(-
 .entry-content { font-size: 1.0625rem; line-height: 1.75; }
 .entry-content > * { max-width: var(--measure); }
 .entry-content > .nx-align-wide, .entry-content > .nx-align-full { max-width: none; }
+/* Body text is justified; hyphenation (it follows <html lang>) keeps the word gaps small.
+   Only top-level paragraphs: table cells, columns, callouts and quotes stay ragged. */
+.nx-content > p {
+  text-align: justify;
+  hyphens: auto;
+  hyphenate-limit-chars: 6 3 3;
+  overflow-wrap: break-word;
+}
 .entry-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 2rem 0 0; padding-top: 1.25rem; border-top: 1px solid var(--line); }
 .entry-tags-label { font-family: var(--font-heading); font-weight: 700; color: var(--heading); }
 .post-navigation { display: grid; gap: 1rem; margin: 2rem 0 0; }

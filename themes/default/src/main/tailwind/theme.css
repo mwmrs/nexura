@@ -255,6 +255,15 @@ a {
   --tw-prose-links: var(--color-primary);
 }
 
+/* Body text is justified; hyphenation (it follows <html lang>) keeps the word gaps small.
+   Only top-level paragraphs: table cells, columns, callouts and quotes stay ragged. */
+.nx-content > p {
+  text-align: justify;
+  hyphens: auto;
+  hyphenate-limit-chars: 6 3 3;
+  overflow-wrap: break-word;
+}
+
 .entry-footer,
 .entry-tags {
   @apply mt-10;
