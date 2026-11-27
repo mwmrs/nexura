@@ -400,7 +400,7 @@ die tatsächliche Höhe per `postMessage` (`datawrapper-height`); ein Theme-Skri
 Die Themes `default`, `magazin`, `plain` und FamZ bieten den Menü-Ort `social` („Social Media“) an.
 Redaktion und Admins legen dafür im Admin unter „Menüs“ ein Menü mit Links an (Beschriftung z. B.
 „FamZ auf Instagram“) und weisen ihm den Ort zu. Das Theme zeigt die Links als Symbole:
-`default` und `magazin`/FamZ im Kopf (magazin und FamZ nur auf breiten Bildschirmen) und in der
+`default` und `magazin`/FamZ im Kopf (magazin und FamZ erst ab 80rem Breite) und in der
 Fußleiste, `plain` in der Fußzeile.
 
 Das Symbol ergibt sich aus der Adresse (`icon` am Menüeintrag): `instagram`, `facebook`, `youtube`,
