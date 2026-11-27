@@ -6,8 +6,25 @@
   // Video and chart embeds: load the player only after a click (SPEC §7.2). Only the hosts allowed
   // by the Content-Security-Policy are accepted. Without this script, the link loads the page again
   // with ?embeds=1 and the server renders the players.
-  const allowed = ['https://www.youtube-nocookie.com/embed/', 'https://player.vimeo.com/video/',
-    'https://datawrapper.dwcdn.net/'];
+  const datawrapper = 'https://datawrapper.dwcdn.net/';
+  const allowed = ['https://www.youtube-nocookie.com/embed/', 'https://player.vimeo.com/video/', datawrapper];
+
+  // Datawrapper cannot see the header's light/dark switch, only the system setting. The render
+  // flags dark=true|false force the page's scheme, transparent=true lets the chart sit on the theme's
+  // surface instead of its own white or black box.
+  const chartSrc = (src) => {
+    if (!src.startsWith(datawrapper)) return src;
+    const url = new URL(src);
+    url.searchParams.set('dark', String(document.documentElement.dataset.colorScheme === 'dark'));
+    url.searchParams.set('transparent', 'true');
+    return url.href;
+  };
+  const updateCharts = () => {
+    for (const frame of document.querySelectorAll('iframe.nx-embed-frame')) {
+      const src = chartSrc(frame.src);
+      if (src !== frame.src) frame.src = src;
+    }
+  };
   for (const embed of document.querySelectorAll('.nx-embed[data-nx-embed-src]')) {
     const src = embed.dataset.nxEmbedSrc;
     const button = embed.querySelector('.nx-embed-play');
@@ -15,7 +32,7 @@
     button.addEventListener('click', (event) => {
       event.preventDefault();
       const frame = document.createElement('iframe');
-      frame.src = src;
+      frame.src = chartSrc(src);
       frame.title = embed.dataset.nxEmbedTitle || 'Eingebetteter Inhalt';
       frame.allow = 'autoplay; fullscreen; picture-in-picture';
       frame.allowFullscreen = true;
@@ -42,4 +59,9 @@
       }
     }
   });
+
+  // Frames rendered by the server (?embeds=1) get the flags too, and all charts follow the switch.
+  updateCharts();
+  new MutationObserver(updateCharts).observe(document.documentElement,
+    { attributes: true, attributeFilter: ['data-color-scheme'] });
 })();
