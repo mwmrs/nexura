@@ -86,7 +86,7 @@ class ThemeApiTest {
         assertEquals(List.of(true, false, false), list.jsonPath().getList("items.active"));
         assertEquals(List.of(true, false, false), list.jsonPath().getList("items.builtIn"));
         assertEquals("Nexura Plain", list.jsonPath().getString("items[2].title"));
-        assertEquals("1.4.0", list.jsonPath().getString("items[2].themeVersion"));
+        assertEquals("1.4.1", list.jsonPath().getString("items[2].themeVersion"));
         assertEquals("green", list.jsonPath().getString("items[2].settings.accent"));
         assertEquals(List.of("blue", "green", "red"),
                 list.jsonPath().getList("items[2].settingsSchema.properties.accent.enum"));

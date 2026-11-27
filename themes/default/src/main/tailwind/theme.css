@@ -88,6 +88,12 @@ h1, h2, h3, h4 {
   font-family: var(--font-heading);
 }
 
+/* Media images: a calm surface fills their reserved space until the file arrives (variants are
+   created on first request); the loaded image covers it. Transparent images keep the tint. */
+img[srcset] {
+  background-color: var(--color-surface);
+}
+
 a {
   color: var(--color-primary);
   text-underline-offset: 0.15em;

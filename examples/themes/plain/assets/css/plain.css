@@ -54,6 +54,9 @@ a:hover { text-decoration-thickness: 2px; }
 h1, h2, h3, h4 { line-height: 1.25; margin: 1.6em 0 0.5em; }
 h1 { font-size: clamp(1.75rem, 1.4rem + 1.5vw, 2.5rem); margin-top: 0; }
 img { max-width: 100%; height: auto; }
+/* Media images: a calm surface fills their reserved space until the file arrives (variants are
+   created on first request); the loaded image covers it. Transparent images keep the tint. */
+img[srcset] { background-color: color-mix(in srgb, var(--text) 7%, transparent); }
 mark { background: color-mix(in srgb, var(--accent) 25%, transparent); color: inherit; }
 
 .skip-link {
