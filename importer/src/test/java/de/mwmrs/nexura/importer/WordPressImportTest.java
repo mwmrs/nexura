@@ -230,7 +230,7 @@ class WordPressImportTest {
         assertEquals(MediaVisibility.PUBLIC, foto.visibility);
         // only used by the private post
         assertEquals(MediaVisibility.PROTECTED, medium("geheim.webp").visibility);
-        // only linked, never in content_media: stays public so that it can be opened
+        // only linked, from a public post
         assertEquals(MediaVisibility.PUBLIC, medium("flyer.pdf").visibility);
 
         // content: 8 posts and 3 pages; no revision, auto-draft or trash
@@ -261,7 +261,8 @@ class WordPressImportTest {
         assertEquals(List.of("image", "gallery", "embed", "columns"), types(post.body).stream()
                 .filter(t -> !t.equals("paragraph")).toList());
         assertEquals(3L, count("select count(*) from content_term where content_id = " + post.id, true));
-        assertEquals(2L, count("select count(*) from content_media where content_id = " + post.id, true));
+        // image, gallery and the linked PDF
+        assertEquals(3L, count("select count(*) from content_media where content_id = " + post.id, true));
         assertTrue(text.contains("Beitrag 100 („Bilder & mehr“): Block „latest-posts“"), text);
 
         Content secret = content(ContentType.POST, "nur-fuer-uns");
@@ -549,6 +550,68 @@ class WordPressImportTest {
     }
 
     @Test
+    @Order(11)
+    void mediaArePublicOnlyWhileGuestsReadContentThatUsesThem() {
+        Content post = content(ContentType.POST, "bilder-mehr");
+        Content draft = content(ContentType.POST, "entwurf-ohne-slug");
+        Content parent = imported("page", 200);
+        Content child = imported("page", 201);
+        long bild = medium("bild.png").id;
+        long flyer = medium("flyer.pdf").id;
+        // edited in Nexura, so that the importer keeps visibility and references
+        sql("UPDATE content SET updated_by = author_id WHERE id IN (" + post.id + ", " + draft.id + ", " + parent.id
+                + ", " + child.id + ")");
+        sql("UPDATE content SET visibility = 'members' WHERE id IN (" + post.id + ", " + parent.id + ")");
+        // the public classic post (edited before) keeps only foto, not bild
+        sql("DELETE FROM content_media WHERE media_id = " + bild + " AND content_id = "
+                + content(ContentType.POST, "klassisch").id);
+        // a public draft and a page that inherits from a members page open nothing to guests
+        sql("UPDATE content SET acl_inherit = true, parent_id = " + parent.id + ", visibility = 'public' WHERE id = "
+                + child.id);
+        sql("UPDATE content SET visibility = 'public' WHERE id = " + draft.id);
+        sql("INSERT INTO content_media (content_id, media_id) VALUES (" + draft.id + ", " + bild + "), (" + child.id
+                + ", " + flyer + ")");
+
+        ImportReport report = importer.run(options(false, EnumSet.of(Step.CONTENT), "wp_"));
+        assertFalse(report.failed(), report.markdown());
+        assertEquals(MediaVisibility.PROTECTED, medium("bild.png").visibility);
+        assertEquals(MediaVisibility.PROTECTED, medium("flyer.pdf").visibility);
+        // still used by the public classic post
+        assertEquals(MediaVisibility.PUBLIC, medium("foto.jpg").visibility);
+        assertTrue(report.markdown().contains("2 bisher öffentliche Medien sind jetzt geschützt"), report.markdown());
+
+        sql("UPDATE content SET visibility = 'public' WHERE id = " + parent.id);
+        ImportReport again = importer.run(options(false, EnumSet.of(Step.CONTENT), "wp_"));
+        assertEquals(MediaVisibility.PUBLIC, medium("flyer.pdf").visibility, again.markdown());
+        assertEquals(MediaVisibility.PROTECTED, medium("bild.png").visibility);
+
+        // nothing left to change
+        long version = medium("flyer.pdf").version;
+        importer.run(options(false, EnumSet.of(Step.CONTENT), "wp_"));
+        assertEquals(version, medium("flyer.pdf").version);
+    }
+
+    @Test
+    @Order(12)
+    void newMediaAreProtectedUntilTheContentStep() throws Exception {
+        byte[] pdf = Files.readAllBytes(uploads().resolve("2024/05/flyer.pdf"));
+        byte[] other = java.util.Arrays.copyOf(pdf, pdf.length + 1);
+        other[pdf.length] = '\n';
+        Files.write(uploads().resolve("2024/05/neu.pdf"), other);
+        WordPressSource.execute("INSERT INTO wp_posts (ID, post_author, post_date, post_date_gmt, post_content,"
+                        + " post_title, post_excerpt, post_status, post_name, post_parent, post_type, post_mime_type)"
+                        + " VALUES (30, 1, '2024-05-01 12:00:00', '2024-05-01 10:00:00', '', 'Neu', '', 'inherit',"
+                        + " 'neu', 0, 'attachment', 'application/pdf')",
+                "INSERT INTO wp_postmeta (post_id, meta_key, meta_value)"
+                        + " VALUES (30, '_wp_attached_file', '2024/05/neu.pdf')");
+        importer.run(options(false, EnumSet.of(Step.MEDIA), "wp_"));
+        assertEquals(MediaVisibility.PROTECTED, medium("neu.pdf").visibility);
+        ImportReport report = importer.run(options(false, EnumSet.of(Step.CONTENT), "wp_"));
+        assertEquals(MediaVisibility.PROTECTED, medium("neu.pdf").visibility);
+        assertTrue(report.markdown().contains("- neu.pdf"), report.markdown());
+    }
+
+    @Test
     void masksAddressesInErrorMessages() {
         String message = Importer.safeMessage(new RuntimeException(new IllegalStateException(
                 "Key (lower(email))=(jemand@famz.test) already exists.")));
@@ -559,6 +622,10 @@ class WordPressImportTest {
         return new ImportOptions(WordPressSource.jdbcUrl(), WordPressSource.READ_ONLY_USER,
                 WordPressSource.READ_ONLY_PASSWORD, prefix, Optional.of(uploads()), Optional.empty(), dryRun, false,
                 steps, Path.of("target"));
+    }
+
+    private void sql(String statement) {
+        inTx(() -> entityManager.createNativeQuery(statement).executeUpdate());
     }
 
     private static Path uploads() {

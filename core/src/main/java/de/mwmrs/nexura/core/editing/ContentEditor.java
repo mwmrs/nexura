@@ -25,6 +25,7 @@ import de.mwmrs.nexura.core.link.SiteUrls;
 import de.mwmrs.nexura.core.media.ContentMedia;
 import de.mwmrs.nexura.core.media.Media;
 import de.mwmrs.nexura.core.media.MediaRules;
+import de.mwmrs.nexura.core.media.MediaVisibility;
 import de.mwmrs.nexura.core.plugin.PluginContent;
 import de.mwmrs.nexura.core.plugin.PluginEvents;
 import de.mwmrs.nexura.core.render.DocumentLinks;
@@ -195,7 +196,7 @@ public class ContentEditor {
         List<Violation> violations = new ArrayList<>();
         apply(viewer, content, input, violations);
         List<Long> termIds = termIds(input.termIds(), violations);
-        List<Long> mediaIds = media(viewer, content, input.featuredMediaId(), Set.of(), violations);
+        List<Long> mediaIds = media(viewer, content, null, input.featuredMediaId(), Set.of(), violations);
         throwIfAny(violations);
         requirePublishRight(viewer, content.status);
 
@@ -225,7 +226,8 @@ public class ContentEditor {
         Content draft = editableCopy(content);
         apply(viewer, draft, input, violations);
         List<Long> termIds = termIds(input.termIds(), violations);
-        List<Long> mediaIds = media(viewer, draft, input.featuredMediaId(), mediaReferences(content), violations);
+        List<Long> mediaIds = media(viewer, draft, content, input.featuredMediaId(), mediaReferences(content),
+                violations);
         throwIfAny(violations);
         Visibility visibility = content.visibility;
         boolean aclInherit = content.aclInherit;
@@ -780,15 +782,25 @@ public class ContentEditor {
      * content does not refer to yet must be visible to the viewer in the library, so that nobody
      * unlocks someone else's protected medium through their own content (SPEC §11). Unknown,
      * deleted and invisible media are reported alike.
+     *
+     * <p>Media that are only linked count as well, but a link is never an error: it refers to the
+     * medium if it did before, if the medium is public, or if this save adds the link and the viewer
+     * sees the medium. A link that someone else left in the stored text unlocks nothing when an
+     * editor, who sees everything, saves it.
+     *
+     * @param stored the content before this save, null for new content
      */
-    private List<Long> media(Viewer viewer, Content content, UUID featured, Set<Long> existing,
+    private List<Long> media(Viewer viewer, Content content, Content stored, UUID featured, Set<Long> existing,
             List<Violation> violations) {
         content.featuredMediaId = null;
         Set<UUID> bodyIds = content.body == null ? Set.of() : DocumentSchema.mediaIds(content.body);
-        Set<UUID> all = new LinkedHashSet<>(bodyIds);
+        Set<UUID> strict = new LinkedHashSet<>(bodyIds);
         if (featured != null) {
-            all.add(featured);
+            strict.add(featured);
         }
+        Set<UUID> storedLinks = stored == null ? Set.of() : linkedMedia(stored.body, stored.bodyLegacyHtml);
+        Set<UUID> all = new LinkedHashSet<>(strict);
+        all.addAll(linkedMedia(content.body, stored == null ? null : stored.bodyLegacyHtml));
         if (all.isEmpty()) {
             return List.of();
         }
@@ -806,7 +818,9 @@ public class ContentEditor {
         boolean unknownInBody = false;
         for (UUID id : all) {
             Media media = found.get(id);
-            if (media != null && (existing.contains(media.id) || visibleIds.contains(media.id))) {
+            boolean mayAdd = media != null && visibleIds.contains(media.id) && (strict.contains(id)
+                    || media.visibility == MediaVisibility.PUBLIC || !storedLinks.contains(id));
+            if (media != null && (existing.contains(media.id) || mayAdd)) {
                 usable.add(media.id);
             } else if (bodyIds.contains(id)) {
                 unknownInBody = true;
@@ -826,6 +840,11 @@ public class ContentEditor {
             }
         }
         return usable;
+    }
+
+    /** The media linked from the body, or from imported HTML without a body. */
+    private static Set<UUID> linkedMedia(JsonNode body, String legacyHtml) {
+        return body != null ? DocumentLinks.mediaIds(body) : DocumentLinks.mediaIds(legacyHtml);
     }
 
     /** The media the stored content refers to. */

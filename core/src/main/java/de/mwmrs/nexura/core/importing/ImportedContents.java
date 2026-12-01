@@ -122,6 +122,7 @@ public class ImportedContents {
 
         List<Long> termIds = List.copyOf(new LinkedHashSet<>(source.termIds()));
         if (!created && Snapshot.of(content, termIds).equals(before)) {
+            replaceMedia(content); // the rules for references may have changed since the last run
             return Result.of(Outcome.UNCHANGED, content.id, notes);
         }
         if (created) {
@@ -233,15 +234,19 @@ public class ImportedContents {
         termIds.forEach(id -> entityManager.persist(ContentTerm.of(contentId, id)));
     }
 
-    /** Like ContentEditor: the document's images and galleries plus the featured image. */
+    /** Like ContentEditor: images, galleries and linked media of the body plus the featured image. */
     private void replaceMedia(Content content) {
         Set<Long> ids = new LinkedHashSet<>();
+        Set<UUID> publicIds = new LinkedHashSet<>();
         if (content.body != null) {
-            Set<UUID> publicIds = DocumentSchema.mediaIds(content.body);
-            if (!publicIds.isEmpty()) {
-                ids.addAll(entityManager.createQuery("select m.id from Media m where m.publicId in ?1", Long.class)
-                        .setParameter(1, publicIds).getResultList());
-            }
+            publicIds.addAll(DocumentSchema.mediaIds(content.body));
+            publicIds.addAll(DocumentLinks.mediaIds(content.body));
+        } else {
+            publicIds.addAll(DocumentLinks.mediaIds(content.bodyLegacyHtml));
+        }
+        if (!publicIds.isEmpty()) {
+            ids.addAll(entityManager.createQuery("select m.id from Media m where m.publicId in ?1", Long.class)
+                    .setParameter(1, publicIds).getResultList());
         }
         if (content.featuredMediaId != null) {
             ids.add(content.featuredMediaId);
