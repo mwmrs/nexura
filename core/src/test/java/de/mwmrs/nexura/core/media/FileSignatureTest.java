@@ -31,6 +31,17 @@ class FileSignatureTest {
         assertEquals(Optional.of(MediaFormat.WEBM), FileSignature.detect(Fixtures.ebml("webm")));
     }
 
+    /** Files written by ffmpeg, not by {@link Fixtures}. */
+    @Test
+    void recognisesRealFiles() throws Exception {
+        assertEquals(Optional.of(MediaFormat.MP3), FileSignature.detect(Fixtures.read("tiny.mp3")));
+        assertEquals(Optional.of(MediaFormat.M4A), FileSignature.detect(Fixtures.read("tiny.m4a")));
+        assertEquals(Optional.of(MediaFormat.MP4), FileSignature.detect(Fixtures.read("tiny.mp4")));
+        assertEquals(Optional.of(MediaFormat.WEBM), FileSignature.detect(Fixtures.read("tiny.webm")));
+        assertTrue(FileSignature.detect(Fixtures.read("tiny.mov")).isEmpty());
+        assertTrue(FileSignature.detect(Fixtures.read("tiny.mkv")).isEmpty());
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"qt  ", "heic", "avif", "dash", "\0\0\0\0"})
     void rejectsOtherBrands(String brand) {
