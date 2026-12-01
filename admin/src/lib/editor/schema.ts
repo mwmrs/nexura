@@ -8,7 +8,7 @@ import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table
 import StarterKit from '@tiptap/starter-kit';
 import type { Node as PmNode } from '@tiptap/pm/model';
 import { t } from '../i18n';
-import { lookup } from '../media/media';
+import { KIND_BADGES, kindOf, lookup } from '../media/media';
 import { isAllowedUrl } from './urls';
 
 // The document schema of SPEC §7.1. The server validates every saved document against an
@@ -89,8 +89,10 @@ function text(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
-function mediaIds(name: 'image' | 'gallery', attrs: Record<string, unknown>): string[] {
-  if (name === 'image') {
+type MediaBlock = 'image' | 'gallery' | 'audio' | 'video';
+
+function mediaIds(name: MediaBlock, attrs: Record<string, unknown>): string[] {
+  if (name !== 'gallery') {
     return text(attrs.mediaId) ? [text(attrs.mediaId)] : [];
   }
   return Array.isArray(attrs.mediaIds)
@@ -99,10 +101,10 @@ function mediaIds(name: 'image' | 'gallery', attrs: Record<string, unknown>): st
 }
 
 /**
- * Shows an image or gallery block with previews from the library. The images arrive later, so
+ * Shows a media block with previews from the library (audio and video by name). The images arrive later, so
  * the view is only redrawn when the media, caption or layout change; alt texts are updated in place.
  */
-function mediaView(name: 'image' | 'gallery') {
+function mediaView(name: MediaBlock) {
   return ({ node }: { node: PmNode }) => {
     const dom = document.createElement('div');
     dom.dataset.type = name;
@@ -118,7 +120,7 @@ function mediaView(name: 'image' | 'gallery') {
 
     function draw(attrs: Record<string, unknown>) {
       const ids = mediaIds(name, attrs);
-      const caption = name === 'image' ? text(attrs.caption) : '';
+      const caption = name !== 'gallery' ? text(attrs.caption) : '';
       const key = JSON.stringify([ids, caption, attrs.columns ?? null, attrs.align ?? null]);
       if (key === shown) {
         setAlts(attrs);
@@ -143,7 +145,12 @@ function mediaView(name: 'image' | 'gallery') {
           if (shown !== key) {
             return;
           }
-          if (media?.thumbnailUrl) {
+          if (name === 'audio' || name === 'video') {
+            item.textContent =
+              media && kindOf(media) === name
+                ? `${KIND_BADGES[name]}: ${media.filename}`
+                : t('block.mediaMissing');
+          } else if (media?.thumbnailUrl) {
             const img = document.createElement('img');
             img.src = media.thumbnailUrl;
             img.width = media.width ?? 0;
@@ -201,6 +208,26 @@ export const Gallery = Node.create({
   },
   addNodeView() {
     return mediaView('gallery');
+  },
+});
+
+export const Audio = Node.create({
+  ...atom('audio', (attrs) => `Audio ${text(attrs.mediaId)}`),
+  addAttributes() {
+    return { mediaId: data('media-id'), caption: data('caption') };
+  },
+  addNodeView() {
+    return mediaView('audio');
+  },
+});
+
+export const Video = Node.create({
+  ...atom('video', (attrs) => `Video ${text(attrs.mediaId)}`),
+  addAttributes() {
+    return { mediaId: data('media-id'), caption: data('caption'), align };
+  },
+  addNodeView() {
+    return mediaView('video');
   },
 });
 
@@ -382,6 +409,8 @@ export function extensions(): AnyExtension[] {
     Cell,
     Image,
     Gallery,
+    Audio,
+    Video,
     Embed,
     Columns,
     Column,

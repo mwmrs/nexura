@@ -11,15 +11,30 @@ export type UploadOutcome =
   | { file: File; status: 'failed'; message: string };
 
 /** File types the server accepts (SPEC §11); it decides by the signature, this only filters the dialog. */
-export const IMAGE_TYPES = 'image/jpeg,image/png,image/gif,image/webp';
-export const ALL_TYPES = 
-  IMAGE_TYPES + ',application/pdf,audio/mpeg,audio/mp4,audio/x-m4a,video/mp4,video/webm';
+const IMAGE_TYPES = 'image/jpeg,image/png,image/gif,image/webp';
+const AUDIO_TYPES = 'audio/mpeg,audio/mp4,audio/x-m4a';
+const VIDEO_TYPES = 'video/mp4,video/webm';
+export const ALL_TYPES = `${IMAGE_TYPES},application/pdf,${AUDIO_TYPES},${VIDEO_TYPES}`;
 
 export type MediaKind = 'image' | 'audio' | 'video' | 'pdf';
 
 export function kindOf(media: Media): MediaKind {
   const type = media.mimeType.split('/')[0];
   return type === 'image' || type === 'audio' || type === 'video' ? type : 'pdf';
+}
+
+/** What the file dialog offers for a kind. */
+export function typesOf(kind: MediaKind | undefined): string {
+  switch (kind) {
+    case 'image':
+      return IMAGE_TYPES;
+    case 'audio':
+      return AUDIO_TYPES;
+    case 'video':
+      return VIDEO_TYPES;
+    default:
+      return ALL_TYPES;
+  }
 }
 
 /** Stands in for the preview of media without a thumbnail. */

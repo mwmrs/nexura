@@ -303,7 +303,7 @@ Die Stufen `write` und `delete` wirken nur für Benutzer mit mindestens der Roll
 
 Der Inhalt eines Beitrags ist ein ProseMirror-JSON-Dokument. Unterstützte Knoten:
 
-**Blöcke:** `paragraph`, `heading` (Ebene 2–6), `bulletList`, `orderedList`, `listItem`, `blockquote`, `codeBlock` (mit Sprache), `horizontalRule`, `image` (`mediaId`, `alt`, `caption`, `align`), `gallery` (Liste von `mediaId`, Spaltenzahl, `align`), `embed` (YouTube, Vimeo; Allowlist; *ergänzt in M7.3:* Diagramme von Datawrapper, `datawrapper.dwcdn.net`; optional `height` in Pixeln bei Inhaltsbreite und `title` für Screenreader), `table` (`align`), `columns` / `column` (2–3 Spalten, `align`), `callout` (Variante: info, warning, success), `button` (Text, URL, Variante), `html` (nur Rolle `admin`, wird sanitisiert).
+**Blöcke:** `paragraph`, `heading` (Ebene 2–6), `bulletList`, `orderedList`, `listItem`, `blockquote`, `codeBlock` (mit Sprache), `horizontalRule`, `image` (`mediaId`, `alt`, `caption`, `align`), `gallery` (Liste von `mediaId`, Spaltenzahl, `align`), *seit #71* `audio` (`mediaId`, `caption`) und `video` (`mediaId`, `caption`, `align`), `embed` (YouTube, Vimeo; Allowlist; *ergänzt in M7.3:* Diagramme von Datawrapper, `datawrapper.dwcdn.net`; optional `height` in Pixeln bei Inhaltsbreite und `title` für Screenreader), `table` (`align`), `columns` / `column` (2–3 Spalten, `align`), `callout` (Variante: info, warning, success), `button` (Text, URL, Variante), `html` (nur Rolle `admin`, wird sanitisiert).
 
 **Ausrichtung (`align`):** `content` (Textbreite, Standard), `wide` (breiter als der Text), `full` (volle Bildschirmbreite). So nutzen Bilder, Galerien, Spalten und Tabellen große Bildschirme, während der Fließtext lesbar bleibt.
 
@@ -567,6 +567,7 @@ Widget-Partials erhalten `widget` (Typ, ID, validierte Einstellungen) und das Da
   - **Formate** allein nach Signatur: MP3 (ID3v2-Kopf oder Layer-III-Frames), MP4 und M4A (`ftyp` mit bekannter Brand), WebM (EBML mit DocType `webm`). QuickTime (`.mov`), Matroska, AVI, Ogg und WAV werden abgewiesen. Der Codec wird nicht geprüft.
   - **Speicherung** unverändert wie PDFs, ohne Maße und ohne Varianten, immer im Bucket; ein Verzeichnis oder Link außerhalb wird zur Laufzeit nie eingebunden. Metadaten (auch Aufnahmeort und Gerät) bleiben in der Datei, das Admin weist beim Upload darauf hin. Kein ffmpeg im Image.
   - **Auslieferung** unter `original.{ext}` mit denselben Regeln und Cache-Headern wie andere Medien; jede Anfrage prüft den Zugriff neu. Ein einzelner `Range` wird mit 206 und höchstens 4 MiB beantwortet (aus dem Speicher, damit ein pausierter Player keinen Thread hält), hinter dem Dateiende mit 416; `If-Range` gilt nur mit dem aktuellen `ETag`. Mehrere Bereiche gelten als keiner. Ohne `Range` wird die ganze Datei gestreamt, höchstens `nexura.media.max-streams` (Standard 8) gleichzeitig, sonst 503 mit `Retry-After`. Immer `Content-Security-Policy: sandbox`.
+  - **Blöcke** `audio` und `video` (7.1) zählen wie Bilder als Verweis (`content_media`). Gerendert wird ein `<audio>`- bzw. `<video>`-Element mit `controls` ohne Skript und ohne Fremdanbieter; Audio lädt vor dem Start nichts (`preload="none"`), Video nur die Metadaten. Fehlt das Medium oder hat es eine andere Art, entfällt der Block.
   - **Größe:** zunächst wie andere Uploads 10 MiB; größere Dateien (bis 1 GiB) folgen mit dem Upload in Teilen.
 
 ---
@@ -869,7 +870,7 @@ Verschlüsseltes Backup und getestete Wiederherstellung, Multi-Arch-Images, opti
 - Direkt-Uploads per Presigned URL.
 - Editor-Erweiterungen durch Plugins (eigene Blöcke im Admin).
 - SVG-Uploads mit strenger Sanitisierung.
-- Audio und Video: Signaturprüfung, Speicherung und Auslieferung sind umgesetzt (Abschnitt 11, #71); es fehlen noch der Block im Editor, Uploads über 10 MiB und der Import.
+- Audio und Video: Signaturprüfung, Speicherung und Auslieferung sind umgesetzt (Abschnitt 11, #71); ebenso die Blöcke `audio` und `video`; es fehlen noch Uploads über 10 MiB und der Import.
 - Selbstregistrierung mit Freigabe durch Admins.
 - Anonyme Kommentare mit Cloudflare Turnstile (in M6.3 bewusst nicht umgesetzt): bräuchte anonyme Plugin-Endpunkte, ein Formular-Token ohne Sitzung trotz Render-Cache und `challenges.cloudflare.com` in der CSP.
 - Datenexport und Kontolöschung für Benutzer (DSGVO-Auskunft).

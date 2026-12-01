@@ -842,6 +842,9 @@ button:hover, .nx-button:hover { background: var(--heading); border-color: var(-
 }
 .nx-block-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: 0.5rem; padding: 0; list-style: none; }
 .nx-gallery-item { margin: 0; }
+.nx-block-audio audio { display: block; width: 100%; }
+/* The real ratio replaces 16:9 once the metadata is there. */
+.nx-block-video video { display: block; width: 100%; max-height: 80vh; aspect-ratio: auto 16 / 9; background: #000; border-radius: var(--radius-box); }
 .nx-embed { padding: 1.25rem; border: 1px solid var(--line); border-radius: var(--radius-box); }
 /* Compact placeholder (SPEC §7.2), centred and as tall as the player will be: a round icon link whose
    title is the tooltip with the data transfer notice, and one short line naming the provider. Without

@@ -1,0 +1,5 @@
+{! Loads only the metadata (size, first frame) before the visitor starts it. !}
+<figure class="{block.classes}">
+  <video controls playsinline preload="metadata" src="{block.attrs.video.src}" aria-label="{#if block.attrs.caption??}{block.attrs.caption}{#else}Video{/if}"><a href="{block.attrs.video.src}">Videodatei laden</a></video>
+  {#if block.attrs.caption??}<figcaption>{block.attrs.caption}</figcaption>{/if}
+</figure>

@@ -30,6 +30,8 @@
     codeBlock: 'block.codeBlock',
     image: 'block.image',
     gallery: 'block.gallery',
+    audio: 'block.audio',
+    video: 'block.video',
     embed: 'block.embed',
     table: 'block.table',
     columns: 'block.columns',
@@ -210,6 +212,24 @@
           </select>
         </label>
       {/if}
+    {:else if type === 'audio' || type === 'video'}
+      {#if text('mediaId')}
+        <MediaThumb id={text('mediaId')} />
+      {/if}
+      <button
+        type="button"
+        class="rounded border border-gray-300 px-2 py-1 text-sm"
+        onclick={() => host.pickPlayable(type as 'audio' | 'video', (id) => set('mediaId', id))}
+        >{t('block.replaceFile')}</button
+      >
+      <label class="flex flex-col text-sm">
+        {t('block.mediaCaption')}
+        <input
+          class="w-56 rounded border border-gray-300 px-2 py-1"
+          value={text('caption')}
+          oninput={onInput('caption')}
+        />
+      </label>
     {:else if type === 'embed'}
       <label class="flex flex-col text-sm">
         {t('block.videoUrl')}
@@ -349,7 +369,7 @@
       </label>
     {/if}
 
-    {#if ['image', 'gallery', 'embed', 'table', 'columns'].includes(type)}
+    {#if ['image', 'gallery', 'video', 'embed', 'table', 'columns'].includes(type)}
       <label class="flex flex-col text-sm">
         {t('block.align')}
         <select

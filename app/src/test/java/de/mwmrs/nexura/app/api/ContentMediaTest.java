@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -246,6 +247,26 @@ class ContentMediaTest {
         ExtractableResponse<Response> refused = as("editor").api("DELETE", "/api/v1/media/" + image, null, "\"0\"");
         assertEquals(409, refused.statusCode());
         assertTrue(refused.asString().contains("media-in-use"));
+    }
+
+    @Test
+    void audioAndVideoBlocksAreReferences() {
+        UUID video = UUID.fromString(as("author").upload("/api/v1/media", "a.mp4",
+                de.mwmrs.nexura.core.media.Fixtures.mp4("isom"), "visibility", "protected").jsonPath().getString("id"));
+        UUID audio = UUID.fromString(as("author").upload("/api/v1/media", "a.mp3",
+                de.mwmrs.nexura.core.media.Fixtures.uniqueMp3(5000), "visibility", "protected").jsonPath()
+                .getString("id"));
+        Map<String, Object> body = Map.of("type", "doc", "content", List.of(
+                Map.of("type", "video", "attrs", Map.of("mediaId", video.toString())),
+                Map.of("type", "audio", "attrs", Map.of("mediaId", audio.toString()))));
+        ExtractableResponse<Response> created = as("author").api("POST", CONTENTS, Map.of("type", "post",
+                "title", P + "av", "body", body), null);
+        assertEquals(201, created.statusCode(), created.asString());
+        assertEquals(Set.of(video, audio), Set.copyOf(references(created.jsonPath().getLong("id"))));
+        assertEquals(409, as("editor").api("DELETE", "/api/v1/media/" + video, null, "\"0\"").statusCode());
+        // A protected medium of someone else cannot be put into content.
+        assertEquals(422, as("author2").api("POST", CONTENTS, Map.of("type", "post",
+                "title", P + "av fremd", "body", body), null).statusCode());
     }
 
     // Helpers

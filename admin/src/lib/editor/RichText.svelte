@@ -45,11 +45,19 @@
   const view = $state<{ editor: Editor | null; tick: number }>({ editor: null, tick: 0 });
   const slash = new SlashState();
   // The open media picker and what to do with its choice.
-  let picker = $state<{ multiple: boolean; onpick: (ids: string[]) => void } | null>(null);
+  let picker = $state<{
+    kind: 'image' | 'audio' | 'video';
+    multiple: boolean;
+    onpick: (ids: string[]) => void;
+  } | null>(null);
   let pickerOpen = $state(false);
   const host: BlockHost = {
     pickImages(multiple, onpick) {
-      picker = { multiple, onpick };
+      picker = { kind: 'image', multiple, onpick };
+      pickerOpen = true;
+    },
+    pickPlayable(kind, onpick) {
+      picker = { kind, multiple: false, onpick: ([id]) => id && onpick(id) };
       pickerOpen = true;
     },
   };
@@ -180,9 +188,17 @@
 {#if picker}
   <MediaPicker
     bind:open={pickerOpen}
-    title={t(picker.multiple ? 'media.pickImages' : 'media.pickImage')}
+    title={t(
+      picker.kind === 'audio'
+        ? 'media.pickAudio'
+        : picker.kind === 'video'
+          ? 'media.pickVideo'
+          : picker.multiple
+            ? 'media.pickImages'
+            : 'media.pickImage',
+    )}
     multiple={picker.multiple}
-    kind="image"
+    kind={picker.kind}
     visibility={uploadVisibility}
     onpick={(media) => picker?.onpick(media.map((item) => item.id))}
   />

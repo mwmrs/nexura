@@ -53,7 +53,7 @@ public final class DocumentSchema {
             n -> n.isTextual() && Align.parse(n.asText()).isPresent());
 
     static final Set<String> BLOCKS = Set.of("paragraph", "heading", "bulletList", "orderedList", "blockquote",
-            "codeBlock", "horizontalRule", "image", "gallery", "embed", "table", "columns", "callout", "button",
+            "codeBlock", "horizontalRule", "image", "gallery", "audio", "video", "embed", "table", "columns", "callout", "button",
             "html");
     static final Set<String> INLINE = Set.of("text", "hardBreak");
     static final Set<String> MARKS = Set.of("bold", "italic", "underline", "strike", "code", "link", "highlight",
@@ -86,6 +86,13 @@ public final class DocumentSchema {
             Map.entry("gallery", node(Children.NONE,
                     "mediaIds", required("1 to 50 media UUIDs", DocumentSchema::isUuidList),
                     "columns", optional("an integer from 2 to 4", n -> n.isInt() && n.asInt() >= 2 && n.asInt() <= 4),
+                    "align", ALIGN)),
+            Map.entry("audio", node(Children.NONE,
+                    "mediaId", required("a media UUID", DocumentSchema::isUuid),
+                    "caption", optional("text", n -> isText(n, 1000)))),
+            Map.entry("video", node(Children.NONE,
+                    "mediaId", required("a media UUID", DocumentSchema::isUuid),
+                    "caption", optional("text", n -> isText(n, 1000)),
                     "align", ALIGN)),
             Map.entry("embed", node(Children.NONE,
                     "url", required("a YouTube or Vimeo URL", n -> n.isTextual() && Embeds.parse(n.asText()).isPresent()),
@@ -130,7 +137,7 @@ public final class DocumentSchema {
     }
 
     /**
-     * The media an image or gallery of the document refers to, in document order and without
+     * The media that images, galleries, audio and video of the document refer to, in document order and without
      * duplicates. Values that are no UUID are skipped (validation reports them).
      */
     public static Set<UUID> mediaIds(JsonNode document) {
@@ -144,7 +151,7 @@ public final class DocumentSchema {
             return;
         }
         switch (node.path("type").asText()) {
-            case "image" -> addUuid(node.path("attrs").get("mediaId"), ids);
+            case "image", "audio", "video" -> addUuid(node.path("attrs").get("mediaId"), ids);
             case "gallery" -> node.path("attrs").path("mediaIds").forEach(id -> addUuid(id, ids));
             default -> node.path("content").forEach(child -> collectMedia(child, ids, depth + 1));
         }

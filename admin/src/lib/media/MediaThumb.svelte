@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t } from '../i18n';
-  import { lookup, type Media } from './media';
+  import { KIND_BADGES, kindOf, lookup, type Media } from './media';
 
   // A small preview of a medium by ID, e.g. in the block settings and for the featured image.
 
@@ -28,6 +28,8 @@
       height={media.height}
       class="h-full w-full object-cover"
     />
+  {:else if media}
+    <span class="text-xs font-semibold text-gray-600">{KIND_BADGES[kindOf(media)]}</span>
   {:else if media === null}
     <span class="p-1 text-center text-xs text-gray-600">{t('block.imageMissing')}</span>
   {/if}

@@ -67,7 +67,7 @@ class PlainThemeSiteTest {
                 .body(containsString("<header class=\"masthead\">"))
                 .body(containsString("nx-widget-site-branding"))
                 .body(containsString("<footer class=\"colophon\">"))
-                .body(containsString("href=\"/theme-assets/plain/1.5.1/css/plain.css\""))
+                .body(containsString("href=\"/theme-assets/plain/1.5.2/css/plain.css\""))
                 .body(not(containsString("site-header")))
                 .body(not(containsString("<script")))
                 .body(not(containsString("style=")));
@@ -157,17 +157,17 @@ class PlainThemeSiteTest {
         get("/gibt-es-nicht").statusCode(404).body(containsString("nx-template-404"))
                 .body(containsString("<body class=\"plain"));
         // Account pages come from the built-in defaults with the theme stylesheet.
-        get("/login").statusCode(200).body(containsString("href=\"/theme-assets/plain/1.5.1/css/plain.css\""));
+        get("/login").statusCode(200).body(containsString("href=\"/theme-assets/plain/1.5.2/css/plain.css\""));
     }
 
     @Test
     void assetsComeFromTheInstalledTheme() {
-        get("/theme-assets/plain/1.5.1/css/plain.css").statusCode(200)
+        get("/theme-assets/plain/1.5.2/css/plain.css").statusCode(200)
                 .header("Content-Type", containsString("text/css"))
                 .header("Cache-Control", containsString("immutable"))
                 .body(containsString("Nexura Plain"));
-        get("/theme-assets/plain/1.5.1/theme.json").statusCode(404);
-        get("/theme-assets/plain/1.5.1/css/../theme.json").statusCode(404);
+        get("/theme-assets/plain/1.5.2/theme.json").statusCode(404);
+        get("/theme-assets/plain/1.5.2/css/../theme.json").statusCode(404);
         get("/theme-assets/default/1.0.0/js/site.js").statusCode(404);
     }
 
