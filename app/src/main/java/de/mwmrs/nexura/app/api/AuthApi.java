@@ -7,6 +7,9 @@ import de.mwmrs.nexura.core.auth.AuthService;
 import de.mwmrs.nexura.core.auth.Client;
 import de.mwmrs.nexura.core.auth.CsrfTokens;
 import de.mwmrs.nexura.core.auth.CurrentSession;
+import de.mwmrs.nexura.core.config.NexuraConfig;
+import de.mwmrs.nexura.core.content.Visibility;
+import de.mwmrs.nexura.core.media.MediaVisibility;
 import de.mwmrs.nexura.core.plugin.PluginPage;
 import de.mwmrs.nexura.core.plugin.PluginStates;
 import de.mwmrs.nexura.core.user.AppUser;
@@ -36,10 +39,12 @@ public class AuthApi {
 
     /**
      * The current user, the token that state-changing API requests send as {@value ApiCsrfFilter#HEADER},
-     * the admin pages of enabled plugins for the user's role, and the public ID of the author photo.
+     * the admin pages of enabled plugins for the user's role, the public ID of the author
+     * photo, and the visibility of new content and uploads.
      */
     public record Me(@NotNull Long id, @NotNull String username, @NotNull String displayName, @NotNull String role,
-            @NotNull String csrfToken, @NotNull List<PluginPage> pluginPages, UUID photoMediaId) {
+            @NotNull String csrfToken, @NotNull List<PluginPage> pluginPages, UUID photoMediaId,
+            @NotNull Visibility defaultVisibility, @NotNull MediaVisibility defaultMediaVisibility) {
     }
 
     private final SecurityIdentity identity;
@@ -50,9 +55,12 @@ public class AuthApi {
     private final RoutingContext routing;
     private final PluginStates plugins;
     private final UserManager userManager;
+    private final NexuraConfig config;
 
     AuthApi(SecurityIdentity identity, UserService users, AuthService auth, CsrfTokens csrf,
-            ClientAddress clientAddress, RoutingContext routing, PluginStates plugins, UserManager userManager) {
+            ClientAddress clientAddress, RoutingContext routing, PluginStates plugins, UserManager userManager,
+            NexuraConfig config) {
+        this.config = config;
         this.plugins = plugins;
         this.userManager = userManager;
         this.identity = identity;
@@ -70,7 +78,8 @@ public class AuthApi {
         AppUser user = users.findById(session.userId()).orElseThrow(() -> new NotAuthorizedException("Session"));
         List<PluginPage> pages = session.role().isStaff() ? plugins.adminPages(session.role()) : List.of();
         return new Me(user.id, user.username, user.displayName, session.role().code(),
-                csrf.forSession(session.idHash()), pages, userManager.ownPhoto(session).mediaId());
+                csrf.forSession(session.idHash()), pages, userManager.ownPhoto(session).mediaId(),
+                Visibility.byDefault(config), MediaVisibility.byDefault(config));
     }
 
     @POST

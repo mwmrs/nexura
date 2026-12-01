@@ -76,7 +76,7 @@ class ContentApiTest {
         assertEquals("\"0\"", created.header("ETag"));
         assertEquals("ueber-uns-mehr", created.jsonPath().getString("slug"));
         assertEquals("draft", created.jsonPath().getString("status"));
-        assertEquals("public", created.jsonPath().getString("visibility"));
+        assertEquals("members", created.jsonPath().getString("visibility"));
         assertTrue(created.jsonPath().getBoolean("permissions.write"));
         assertTrue(created.jsonPath().getBoolean("permissions.manageAccess"));
 

@@ -85,7 +85,7 @@ class MediaApiTest {
         assertEquals(40, created.jsonPath().getInt("width"));
         assertEquals(60, created.jsonPath().getInt("height"));
         assertEquals("Ein Strand", created.jsonPath().getString("alt"));
-        assertEquals("public", created.jsonPath().getString("visibility"));
+        assertEquals("protected", created.jsonPath().getString("visibility"));
         assertEquals(ids.get("author"), created.jsonPath().getLong("uploadedBy"));
         assertTrue(created.jsonPath().getBoolean("permissions.write"));
         assertFalse(created.jsonPath().getBoolean("permissions.delete"));
@@ -189,6 +189,41 @@ class MediaApiTest {
         assertTrue(listed("admin", hidden));
         assertEquals(404, as("admin").get(MEDIA + "/" + UUID.randomUUID()).statusCode());
         assertEquals(404, as("admin").get(MEDIA + "/kein-uuid").statusCode());
+    }
+
+    @Test
+    void protectedMediaOfReadableContentAreInTheLibrary() throws IOException {
+        UUID image = upload("author", P + "im-beitrag", "plain.webp", "protected");
+        long post = fixtures.content(ContentType.POST, P + "fuer-mitglieder", Visibility.MEMBERS, ids.get("editor"),
+                null, false, null);
+        fixtures.contentMedia(post, image);
+        for (String reader : List.of("author2", "contributor")) {
+            assertTrue(listed(reader, image), reader);
+            assertEquals(200, as(reader).get(MEDIA + "/" + image).statusCode(), reader);
+        }
+        // seeing is not changing
+        assertEquals(403, as("author2").api("PUT", MEDIA + "/" + image, Map.of("visibility", "public"), "\"0\"")
+                .statusCode());
+
+        UUID secret = upload("author", P + "nur-acl", "alpha.png", "protected");
+        fixtures.contentMedia(fixtures.content(ContentType.POST, P + "eingeschraenkt", Visibility.RESTRICTED,
+                ids.get("editor"), null, false, null), secret);
+        assertFalse(listed("author2", secret));
+        assertEquals(404, as("contributor").get(MEDIA + "/" + secret).statusCode());
+    }
+
+    @Test
+    void uploadsAreProtectedByDefault() throws IOException {
+        ExtractableResponse<Response> created = as("author").upload(MEDIA, "ohne-angabe.png",
+                de.mwmrs.nexura.core.media.Fixtures.uniquePng(32, 32));
+        assertEquals("protected", created.jsonPath().getString("visibility"));
+        String url = created.jsonPath().getString("url");
+        ExtractableResponse<Response> guest = new Browser().get(url);
+        assertEquals(404, guest.statusCode());
+        assertEquals("private, no-store", guest.header("Cache-Control"));
+        ExtractableResponse<Response> me = as("author").get("/api/v1/auth/me");
+        assertEquals("members", me.jsonPath().getString("defaultVisibility"));
+        assertEquals("protected", me.jsonPath().getString("defaultMediaVisibility"));
     }
 
     @Test

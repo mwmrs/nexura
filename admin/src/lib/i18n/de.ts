@@ -310,6 +310,8 @@ export const de = {
   'term.editTitle': '„{name}“ bearbeiten',
   'term.deleteConfirm': '„{name}“ löschen? Beiträge verlieren die Zuordnung.',
 
+  'editor.publicMedia':
+    'Öffentliche Medien in diesem Inhalt sehen auch Gäste, die ihre Adresse kennen: {names}. In der Mediathek lassen sie sich schützen.',
   'media.title': 'Medien',
   'media.kind': 'Art',
   'media.images': 'Bilder',

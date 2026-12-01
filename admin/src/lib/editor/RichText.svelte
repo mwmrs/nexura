@@ -24,7 +24,7 @@
     editable,
     admin,
     label,
-    uploadVisibility = 'public',
+    uploadVisibility = 'protected',
     onchange,
     onready,
   }: {

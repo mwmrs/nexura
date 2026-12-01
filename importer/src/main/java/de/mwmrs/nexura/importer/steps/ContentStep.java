@@ -2,7 +2,6 @@ package de.mwmrs.nexura.importer.steps;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import de.mwmrs.nexura.core.config.NexuraConfig;
-import de.mwmrs.nexura.core.config.NexuraConfig.DefaultVisibility;
 import de.mwmrs.nexura.core.content.ContentStatus;
 import de.mwmrs.nexura.core.content.ContentType;
 import de.mwmrs.nexura.core.content.Visibility;
@@ -70,8 +69,7 @@ public class ContentStep implements ImportStep {
         this.mappings = mappings;
         this.settings = settings;
         this.baseUrl = config.site().baseUrl();
-        this.defaultVisibility = config.content().defaultVisibility() == DefaultVisibility.PUBLIC
-                ? Visibility.PUBLIC : Visibility.MEMBERS;
+        this.defaultVisibility = Visibility.byDefault(config);
     }
 
     @Override

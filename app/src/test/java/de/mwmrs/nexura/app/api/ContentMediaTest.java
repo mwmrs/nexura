@@ -126,6 +126,41 @@ class ContentMediaTest {
         assertEquals(409, as("editor").api("DELETE", "/api/v1/media/" + pdf, null, "\"0\"").statusCode());
     }
 
+    /** SPEC §6.2: without a given visibility, guests see neither the content nor its media anywhere. */
+    @Test
+    void newContentAndItsMediaAreHiddenFromGuestsUntilReleased() {
+        UUID image = UUID.fromString(as("author").upload("/api/v1/media", "bild.png",
+                de.mwmrs.nexura.core.media.Fixtures.uniquePng(64, 48)).jsonPath().getString("id"));
+        String word = "schnabeltier" + System.nanoTime();
+        ExtractableResponse<Response> created = as("author").api("POST", CONTENTS, Map.of("type", "post",
+                "title", word, "slug", word, "status", "published", "body", body(image, null)), null);
+        assertEquals(201, created.statusCode(), created.asString());
+        assertEquals("members", created.jsonPath().getString("visibility"));
+        String url = "/media/" + image + "/original.png";
+        Browser guest = new Browser();
+        assertEquals(404, guest.get(url).statusCode());
+        assertEquals(200, as("author2").get(url).statusCode());
+        for (String path : List.of("/", "/feed", "/sitemap.xml")) {
+            assertFalse(guest.get(path).asString().contains(word), path);
+        }
+        assertFalse(guest.get("/search?q=" + word).asString().contains("/" + word), "search");
+
+        // Released, the protected image follows; withdrawn, it is hidden again at once.
+        String path = CONTENTS + "/" + created.jsonPath().getLong("id");
+        ExtractableResponse<Response> released = as("author").api("PUT", path, Map.of("type", "post", "title", word,
+                "visibility", "public", "body", body(image, null)), created.header("ETag"));
+        assertEquals(200, released.statusCode(), released.asString());
+        ExtractableResponse<Response> open = guest.get(url);
+        assertEquals(200, open.statusCode());
+        assertEquals("private, no-store", open.header("Cache-Control"));
+        assertTrue(guest.get("/feed").asString().contains(word));
+        ExtractableResponse<Response> withdrawn = as("author").api("PUT", path, Map.of("type", "post", "title", word,
+                "visibility", "members", "body", body(image, null)), released.header("ETag"));
+        assertEquals(200, withdrawn.statusCode(), withdrawn.asString());
+        assertEquals(404, guest.get(url).statusCode());
+        assertFalse(guest.get("/feed").asString().contains(word));
+    }
+
     @Test
     void aLinkToSomeoneElsesProtectedMediumUnlocksNothing() {
         UUID foreign = uploadPdf("author2");
@@ -158,7 +193,7 @@ class ContentMediaTest {
         UUID image = upload("author", "public");
         UUID featured = upload("author", "public");
         ExtractableResponse<Response> created = as("author").api("POST", CONTENTS, Map.of("type", "page",
-                "title", P + "Bilderseite", "slug", P + "bilderseite", "status", "published",
+                "title", P + "Bilderseite", "slug", P + "bilderseite", "status", "published", "visibility", "public",
                 "body", body(image, null), "featuredMediaId", featured), null);
         assertEquals(201, created.statusCode(), created.asString());
         String html = new Browser().get("/" + P + "bilderseite").asString();
@@ -174,7 +209,7 @@ class ContentMediaTest {
     void onlyPublicFeaturedImagesBecomeTheLinkPreview() {
         UUID shared = upload("author", "public");
         assertEquals(201, as("author").api("POST", CONTENTS, Map.of("type", "page", "title", P + "Vorschaubild",
-                "slug", P + "vorschaubild", "status", "published", "featuredMediaId", shared), null).statusCode());
+                "slug", P + "vorschaubild", "status", "published", "visibility", "public", "featuredMediaId", shared), null).statusCode());
         String html = new Browser().get("/" + P + "vorschaubild").asString();
         assertTrue(html.contains("<meta property=\"og:image\" content=\"https://nexura.test/media/" + shared
                 + "/original.png\">"), html);
@@ -183,7 +218,7 @@ class ContentMediaTest {
 
         UUID hidden = upload("author", "protected");
         assertEquals(201, as("author").api("POST", CONTENTS, Map.of("type", "page", "title", P + "Geschützt",
-                "slug", P + "geschuetzt", "status", "published", "featuredMediaId", hidden), null).statusCode());
+                "slug", P + "geschuetzt", "status", "published", "visibility", "public", "featuredMediaId", hidden), null).statusCode());
         html = new Browser().get("/" + P + "geschuetzt").asString();
         assertFalse(html.contains("og:image"), html);
         assertTrue(html.contains("<meta name=\"twitter:card\" content=\"summary\">"), html);

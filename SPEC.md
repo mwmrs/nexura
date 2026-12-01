@@ -213,7 +213,7 @@ Unique: (`type`, `parent_id`, `slug`) für Pages, (`type`, `slug`) für Posts.
 
 **`content_media`**
 `content_id`, `media_id`. Wird beim Speichern aus dem Dokument abgeleitet (Bilder, Galerien, Beitragsbild, verlinkte Medien). Grundlage für Zugriffsprüfung geschützter Medien und den Verwendungsnachweis.
-*Präzisiert in M4.3:* Beim Speichern eines Inhalts wird `content_media` aus `image.mediaId`, `gallery.mediaIds` und dem Beitragsbild neu aufgebaut; der Autosave schreibt keine Verweise. Ein **neuer** Verweis muss ein Medium sein, das der Speichernde in der Mediathek sieht (6.1), sonst 422 (`refers to an unknown medium`); so kann niemand ein fremdes geschütztes Medium über einen eigenen Inhalt freischalten. Vorhandene Verweise bleiben erlaubt, auch wenn ein anderer sie gesetzt hat. Das Beitragsbild (`featuredMediaId` in der API, öffentliche ID) muss ein Bild sein.
+*Präzisiert in M4.3:* Beim Speichern eines Inhalts wird `content_media` aus `image.mediaId`, `gallery.mediaIds` und dem Beitragsbild neu aufgebaut; der Autosave schreibt keine Verweise. Ein **neuer** Verweis muss ein Medium sein, das der Speichernde in der Mediathek sieht (6.1), sonst 422 (`refers to an unknown medium`); so kann niemand ein geschütztes Medium, das er nicht sehen darf, über einen eigenen Inhalt freischalten. *Geändert nach M8 (#69):* Wer einen Inhalt lesen darf (auch `restricted` über die ACL), darf dessen Medien in eigenen Inhalten verwenden und damit auch veröffentlichen. Vorhandene Verweise bleiben erlaubt, auch wenn ein anderer sie gesetzt hat. Das Beitragsbild (`featuredMediaId` in der API, öffentliche ID) muss ein Bild sein.
 *Ergänzt nach M8 (#67):* Auch verlinkte Medien zählen (`/media/{publicId}/…` in Links, Buttons, `html`-Blöcken und importiertem HTML). Ein Link ist nie ein Fehler. Er wird zum Verweis, wenn er schon einer war, das Medium öffentlich ist oder der Speichernde ihn selbst hinzufügt und das Medium in der Mediathek sieht. Ein fremder Link, der schon im gespeicherten Text steht, schaltet also auch dann nichts frei, wenn ein Editor den Inhalt speichert.
 *Präzisiert in M4.2:* `media` hat zusätzlich `version` (optimistisches Locking, `ETag`) und `updated_at`. `sha256` ist der Hash der hochgeladenen Bytes und **nicht** eindeutig (siehe 11); `width`/`height` fehlen bei PDFs. `uploaded_by` wird beim Löschen eines Benutzers auf den Nachfolger übertragen, ohne Nachfolger geleert.
 
@@ -258,14 +258,14 @@ Beispiele: `site.title`, `site.tagline`, `site.timezone`, `site.locale`, `readin
 | `contributor` | eigene Inhalte erstellen und bearbeiten, nur zur Prüfung einreichen (`pending`); löschen nur, solange nicht veröffentlicht |
 | `member` | kein Zugang zum Admin; liest `members`-Inhalte und `restricted`-Inhalte mit Leserecht; darf kommentieren; eigenes Konto verwalten |
 
-*Präzisiert in M4.2 (Medien):* Die Mediathek sehen alle ab `contributor`: öffentliche Medien und eigene geschützte; `admin` und `editor` sehen alle. Hochladen ab `author`. Alternativtext, Bildunterschrift und Sichtbarkeit ändern `admin` und `editor` bei allen Medien, `author` bei eigenen. Löschen nur `admin` und `editor`.
+*Präzisiert in M4.2 (Medien), geändert nach M8 (#69):* Die Mediathek sehen alle ab `contributor`: öffentliche Medien, eigene geschützte und geschützte aus Inhalten, die sie live lesen oder bearbeiten dürfen; `admin` und `editor` sehen alle. Hochladen ab `author`. Alternativtext, Bildunterschrift und Sichtbarkeit ändern `admin` und `editor` bei allen Medien, `author` bei eigenen. Löschen nur `admin` und `editor`.
 
 ### 6.2 Sichtbarkeit und ACL
 
 Jeder Inhalt hat eine Sichtbarkeit:
 
 - `public`: für alle lesbar, auch ohne Anmeldung.
-- `members`: für alle angemeldeten Benutzer lesbar.
+- `members`: für alle angemeldeten Benutzer lesbar. *Ergänzt nach M8 (#69):* Standard für neue Inhalte; `nexura.content.default-visibility=public` stellt auf öffentlich um.
 - `restricted`: nur für Admins, den Eigentümer und die in `content_acl` eingetragenen Benutzer und Gruppen.
 
 Über `content_acl` wird je Benutzer oder Gruppe eine Rechtestufe vergeben: `read` < `write` < `delete`. Jede Stufe schließt die niedrigeren ein; „Schreiben ohne Lesen“ gibt es nicht. Das gilt für alle Sichtbarkeitsstufen: Auch bei öffentlichen Beiträgen kann man so z. B. einer Gruppe Schreibrechte geben.
@@ -551,7 +551,7 @@ Widget-Partials erhalten `widget` (Typ, ID, validierte Einstellungen) und das Da
 - *Präzisiert in M4.2:*
   - **Bildverarbeitung** mit der libvips-CLI als Kindprozess (siehe 22.1): Ein- und Ausgabe über Pipes, `ulimit -v` (Standard 512 MiB), Abbruch nach 30 s, unsichere Loader gesperrt (`VIPS_BLOCK_UNTRUSTED`), höchstens `nexura.media.workers` Aufrufe gleichzeitig (Standard 1). Vor dem Dekodieren muss der Loader zur Signatur passen; Pixelgrenze 25 MP, für WebP 12 MP (der WebP-Codec hält das ganze Bild im Speicher). Neu kodiert wird im eigenen Format (JPEG und WebP Q90, PNG und GIF verlustfrei): Orientierung angewendet, nach sRGB umgerechnet, ohne Metadaten und Farbprofil. Von animierten GIFs bleibt nur das erste Bild. Höchstens 10 MiB je Upload.
   - **Duplikate:** Gleicher SHA-256 der hochgeladenen Bytes und für den Hochladenden sichtbar (Rechte siehe 6.1) → das vorhandene Medium wird zurückgegeben (200), nichts wird erneut gespeichert. Sonst entsteht ein eigenes Medium; deshalb ist `sha256` nicht eindeutig. Gelöschte Medien zählen nicht.
-  - **Sichtbarkeit beim Upload:** Ohne Angabe `public`; den Standard `protected` für `members`- und `restricted`-Inhalte setzt der Editor (M4.4).
+  - **Sichtbarkeit beim Upload:** Ohne Angabe `protected`, bei `nexura.content.default-visibility=public` `public` *(geändert nach M8, #69; vorher immer `public`)*. Im Editor folgt der Vorschlag dem Inhalt (M4.4); Autorenfotos werden als `public` vorgeschlagen.
   - **Löschen** ist weich (`deleted_at`), die Datei bleibt im Bucket. Abgelehnt mit 409 (`urn:nexura:problem:media-in-use`), solange `content_media` oder ein Beitragsbild auf das Medium verweist (*ergänzt vor M8:* oder ein Benutzer es als Autorenfoto nutzt; der Verwendungsnachweis nennt die Zahl dieser Benutzer).
   - **Rate-Limit:** 60 Uploads je Benutzer in 10 min, jeder Versuch zählt (429). Abgewiesene Dateien landen mit Grund im Auditlog (`media_rejected`).
   - **Mehrere Dateien** lädt das Admin nacheinander hoch (M4.4): Jede wartende Anfrage hält ihre Datei im `/tmp` des Containers, und Bilder werden ohnehin einzeln verarbeitet.
@@ -559,7 +559,7 @@ Widget-Partials erhalten `widget` (Typ, ID, validierte Einstellungen) und das Da
   - **Auslieferung** unter `/media/{publicId}/original.{ext}` und `/media/{publicId}/w{breite}.webp`. Öffentliche Medien erhält jeder. Geschützte erhalten Admins, Editoren, der Hochladende und wer einen verweisenden Inhalt (`content_media`) live lesen oder bearbeiten darf; das ist dieselbe Regel wie für Inhalte in der API (6.2), geprüft in der Abfrage. Unbekannte, gelöschte und nicht erlaubte Medien antworten gleich mit einer leeren 404.
   - **Varianten** nur als WebP (Q80, ohne Metadaten), Breiten aus `nexura.media.widths` (Standard 320, 640, 960, 1280, 1920) und nur schmaler als das Original (kein Hochskalieren, sonst 404). Sie entstehen bei der ersten Anfrage im selben vips-Kindprozess wie die Neukodierung und liegen danach im Bucket neben dem Original (`media/{uuid}/w{breite}.webp`). Sind alle Worker belegt, antwortet die App mit 503 und `Retry-After`.
   - **Header:** öffentlich `Cache-Control: public, max-age=31536000, immutable`, geschützt `private, no-store`; immer `ETag`. PDFs zusätzlich mit `Content-Disposition: attachment` (Dateiname nach RFC 6266) und `Content-Security-Policy: sandbox`.
-  - **Sichtbarkeitswechsel:** Wird ein öffentliches Medium später geschützt, bleiben bereits zwischengespeicherte Kopien in Browsern und geteilten Caches gültig, weil die Adressen unveränderlich sind. Wer ein Medium zurückziehen muss, lädt es neu hoch und löscht das alte.
+  - **Sichtbarkeitswechsel:** Wird ein öffentliches Medium später geschützt, bleiben bereits zwischengespeicherte Kopien in Browsern und geteilten Caches gültig, weil die Adressen unveränderlich sind. Wer ein Medium zurückziehen muss, lädt es neu hoch und löscht das alte. Geschützte Medien folgen dagegen dem Inhalt sofort in beide Richtungen. Enthält ein nicht öffentlicher Inhalt öffentliche Medien, weist der Editor darauf hin (außer bei erbenden Seiten); umgestellt wird nichts automatisch (#69).
   - **Rendering:** `image` und `gallery` erhalten `src`, `srcset`, `width` und `height` (gegen Layoutsprünge) sowie `loading="lazy"`; `sizes` legt das Partial des Themes fest. Der Alternativtext des Blocks hat Vorrang vor dem des Mediums. Fehlt ein Medium, wird das Bild ausgelassen.
 
 ---

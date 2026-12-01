@@ -596,7 +596,7 @@
       },
       "Me" : {
         "type" : "object",
-        "required" : [ "id", "username", "displayName", "role", "csrfToken", "pluginPages" ],
+        "required" : [ "id", "username", "displayName", "role", "csrfToken", "pluginPages", "defaultVisibility", "defaultMediaVisibility" ],
         "properties" : {
           "id" : {
             "type" : "integer",
@@ -622,6 +622,12 @@
           },
           "photoMediaId" : {
             "$ref" : "#/components/schemas/UUID"
+          },
+          "defaultVisibility" : {
+            "$ref" : "#/components/schemas/Visibility"
+          },
+          "defaultMediaVisibility" : {
+            "$ref" : "#/components/schemas/MediaVisibility"
           }
         }
       },

@@ -37,6 +37,7 @@
     page: idParam(router.query.get('page')) ?? 1,
   });
   const list = new Resource<MediaList>();
+  let uploadVisibility = $state(session.me?.defaultMediaVisibility ?? 'protected');
   let reloads = $state(0);
   let message = $state('');
   let opened = $state<Media | null>(null);
@@ -80,7 +81,12 @@
 
 {#if mayUpload(session.me?.role)}
   <div class="mb-4">
-    <UploadZone accept={ALL_TYPES} hint={t('media.dropHint')} onuploaded={uploaded} />
+    <UploadZone
+      bind:visibility={uploadVisibility}
+      accept={ALL_TYPES}
+      hint={t('media.dropHint')}
+      onuploaded={uploaded}
+    />
   </div>
 {/if}
 

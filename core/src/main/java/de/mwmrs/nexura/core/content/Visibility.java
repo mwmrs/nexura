@@ -1,6 +1,7 @@
 package de.mwmrs.nexura.core.content;
 
 import com.fasterxml.jackson.annotation.JsonValue;
+import de.mwmrs.nexura.core.config.NexuraConfig;
 import de.mwmrs.nexura.core.persistence.LowercaseEnumConverter;
 import java.util.Locale;
 
@@ -14,6 +15,14 @@ public enum Visibility {
     @JsonValue
     public String code() {
         return name().toLowerCase(Locale.ROOT);
+    }
+
+    /** Visibility of new content if nothing else is given ({@code nexura.content.default-visibility}). */
+    public static Visibility byDefault(NexuraConfig config) {
+        return switch (config.content().defaultVisibility()) {
+            case MEMBERS -> MEMBERS;
+            case PUBLIC -> PUBLIC;
+        };
     }
 
     public static class Converter extends LowercaseEnumConverter<Visibility> {

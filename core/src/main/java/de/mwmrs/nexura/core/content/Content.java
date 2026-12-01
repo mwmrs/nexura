@@ -35,7 +35,7 @@ public class Content extends PanacheEntityBase {
     public ContentStatus status = ContentStatus.DRAFT;
 
     @Convert(converter = Visibility.Converter.class)
-    public Visibility visibility = Visibility.PUBLIC;
+    public Visibility visibility = Visibility.MEMBERS;
 
     @Column(name = "acl_inherit")
     public boolean aclInherit;

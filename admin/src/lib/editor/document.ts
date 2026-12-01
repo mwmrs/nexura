@@ -38,6 +38,32 @@ export function hasHtmlBlock(doc: JSONContent | null | undefined): boolean {
   return some(doc, (node) => node.type === 'html');
 }
 
+const MEDIA_PATH = /^\/media\/([0-9a-f-]{36})\//;
+
+/** IDs of the media the document shows or links to. */
+export function mediaIds(doc: JSONContent | null | undefined): string[] {
+  const ids = new Set<string>();
+  const link = (url: unknown) => {
+    const match = typeof url === 'string' ? MEDIA_PATH.exec(url) : null;
+    if (match) {
+      ids.add(match[1]!);
+    }
+  };
+  some(doc, (node) => {
+    const attrs = node.attrs ?? {};
+    if (node.type === 'image' && typeof attrs.mediaId === 'string') {
+      ids.add(attrs.mediaId);
+    } else if (node.type === 'gallery' && Array.isArray(attrs.mediaIds)) {
+      attrs.mediaIds.forEach((id: string) => ids.add(id));
+    } else if (node.type === 'button') {
+      link(attrs.url);
+    }
+    (node.marks ?? []).forEach((mark) => link(mark.attrs?.href));
+    return false;
+  });
+  return [...ids];
+}
+
 export type BlockIssue = 'embedUrl' | 'buttonText' | 'buttonUrl' | 'htmlEmpty';
 
 /**

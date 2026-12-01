@@ -55,7 +55,7 @@ public class Media extends PanacheEntityBase {
     public String caption;
 
     @Convert(converter = MediaVisibility.Converter.class)
-    public MediaVisibility visibility = MediaVisibility.PUBLIC;
+    public MediaVisibility visibility = MediaVisibility.PROTECTED;
 
     /** Null once the uploader's account is deleted. */
     @Column(name = "uploaded_by")

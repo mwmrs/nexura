@@ -49,7 +49,7 @@
   let pageNo = $state(1);
   let reloads = $state(0);
   let chosen = $state<Media[]>([]);
-  let uploadVisibility = $state<MediaVisibility>('public');
+  let uploadVisibility = $state<MediaVisibility>('protected');
   const ids = $derived(new Set(chosen.map((media) => media.id)));
   const pages = $derived(list.value ? Math.max(1, Math.ceil(list.value.total / SIZE)) : 1);
 

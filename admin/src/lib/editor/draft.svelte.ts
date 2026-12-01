@@ -4,6 +4,7 @@ import { ifMatch, send, type Problem } from '../api/problem';
 import type { components } from '../api/schema';
 import type { ContentFormat } from '../formats';
 import { fromLocalInput, localInput } from '../format';
+import { session } from '../session.svelte';
 import { blockIssues, hasHtmlBlock } from './document';
 
 type Detail = components['schemas']['ContentDetail'];
@@ -46,7 +47,7 @@ export function emptyForm(): Form {
     excerpt: '',
     body: null,
     status: 'draft',
-    visibility: 'public',
+    visibility: session.me?.defaultVisibility ?? 'members',
     aclInherit: false,
     parentId: null,
     menuOrder: 0,
