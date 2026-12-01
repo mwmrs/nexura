@@ -2,6 +2,7 @@ package de.mwmrs.nexura.importer.steps;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import de.mwmrs.nexura.core.config.NexuraConfig;
+import de.mwmrs.nexura.core.config.NexuraConfig.DefaultVisibility;
 import de.mwmrs.nexura.core.content.ContentStatus;
 import de.mwmrs.nexura.core.content.ContentType;
 import de.mwmrs.nexura.core.content.Visibility;
@@ -27,6 +28,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -34,11 +36,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 
 /**
  * Step 4: posts and pages (SPEC §16.2, §16.3). The content is converted into a document by
  * {@link DocumentBuilder}; status, visibility, author, parent page, terms and featured image are
- * mapped. Private content becomes restricted without ACL entries; password-protected content as
+ * mapped. Content gets the default visibility ({@code nexura.content.default-visibility}) unless
+ * {@code --public-ids} names it. Private content becomes restricted without ACL entries; password-protected content as
  * well, and it is listed for manual release. Afterwards the visibility of imported media follows
  * their use ({@link ImportedMedia#adjustVisibility}).
  */
@@ -46,6 +50,7 @@ import java.util.Set;
 public class ContentStep implements ImportStep {
 
     static final String PASSWORD = "Passwortgeschützt (zur manuellen Freigabe)";
+    static final String VISIBILITY = "Sichtbarkeit der Inhalte";
     static final String MEDIA_VISIBILITY = "Sichtbarkeit der Medien";
     static final String MEDIA_UNUSED = "Geschützte Medien ohne Verwendung in Inhalten (nur Redaktion und Hochladende)";
     static final String ADMIN_ONLY = "Mit html-Block (nur Admins können speichern)";
@@ -56,6 +61,7 @@ public class ContentStep implements ImportStep {
     private final ImportMappings mappings;
     private final SettingsService settings;
     private final Optional<String> baseUrl;
+    private final Visibility defaultVisibility;
 
     ContentStep(ImportedContents contents, ImportedMedia media, ImportMappings mappings, SettingsService settings,
             NexuraConfig config) {
@@ -64,6 +70,8 @@ public class ContentStep implements ImportStep {
         this.mappings = mappings;
         this.settings = settings;
         this.baseUrl = config.site().baseUrl();
+        this.defaultVisibility = config.content().defaultVisibility() == DefaultVisibility.PUBLIC
+                ? Visibility.PUBLIC : Visibility.MEMBERS;
     }
 
     @Override
@@ -81,6 +89,9 @@ public class ContentStep implements ImportStep {
         Map<Long, List<String>> oembeds = context.source().oembeds();
         ZoneId zone = settings.site().timezone();
 
+        Set<Long> publicIds = context.options().publicIds();
+        Set<Long> unknownIds = new TreeSet<>(publicIds);
+        Map<Visibility, Integer> levels = new EnumMap<>(Visibility.class);
         for (WpContent item : order(context.source().contents(), report)) {
             String label = (item.type().equals("page") ? "Seite " : "Beitrag ") + item.id() + " („"
                     + WpText.decodeEntities(item.title()) + "“)";
@@ -92,12 +103,22 @@ public class ContentStep implements ImportStep {
             if (protectedByPassword) {
                 report.remark(PASSWORD, label);
             }
+            unknownIds.remove(item.id());
+            boolean restricted = item.status().equals("private") || protectedByPassword;
+            boolean released = publicIds.contains(item.id());
+            if (restricted && released) {
+                report.remark(VISIBILITY, label + ": in --public-ids genannt, bleibt aber geschützt (privat oder"
+                        + " passwortgeschützt)");
+            }
+            Visibility visibility = restricted ? Visibility.RESTRICTED
+                    : released ? Visibility.PUBLIC : defaultVisibility;
+            levels.merge(visibility, 1, Integer::sum);
             OffsetDateTime date = time(item.dateGmt(), item.date(), zone);
             Result result = contents.upsert(SYSTEM, new ImportedContents.ImportedContent(
                     Long.toString(item.id()),
                     page ? ContentType.PAGE : ContentType.POST,
                     status(item.status()),
-                    item.status().equals("private") || protectedByPassword ? Visibility.RESTRICTED : Visibility.PUBLIC,
+                    visibility,
                     WpText.decodeEntities(item.title()),
                     item.name() == null || item.name().isBlank() ? null : WpText.percentDecode(item.name()),
                     WpText.plainText(item.excerpt()),
@@ -118,6 +139,11 @@ public class ContentStep implements ImportStep {
             }
             remarks.all().forEach(r -> report.remark(r.category(), label + ": " + r.text()));
         }
+        for (Visibility level : Visibility.values()) {
+            report.remark(VISIBILITY, levels.getOrDefault(level, 0) + " " + level.code() + " (aus WordPress;"
+                    + " in Nexura geänderte Inhalte behalten ihre Sichtbarkeit)");
+        }
+        unknownIds.forEach(id -> report.remark(VISIBILITY, "--public-ids: kein Beitrag und keine Seite mit der ID " + id));
         ImportedMedia.VisibilityReport visibility = media.adjustVisibility(SYSTEM);
         report.remark(MEDIA_VISIBILITY, visibility.publicMedia() + " öffentlich, " + visibility.protectedMedia()
                 + " geschützt (" + visibility.published() + " in diesem Lauf öffentlich geworden)");

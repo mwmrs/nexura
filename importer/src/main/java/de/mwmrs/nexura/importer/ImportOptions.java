@@ -30,12 +30,14 @@ public record ImportOptions(
         Optional<URI> siteUrl,
         boolean dryRun,
         boolean mediaOriginals,
+        Set<Long> publicIds,
         Set<Step> steps,
         Path reportDir) {
 
     public static final String PASSWORD_ENV = "NEXURA_WP_PASSWORD";
     private static final Set<String> VALUED = Set.of("--wp-jdbc-url", "--wp-user", "--wp-password-file",
-            "--wp-table-prefix", "--wp-uploads-dir", "--wp-site-url", "--only", "--report-dir");
+            "--wp-table-prefix", "--wp-uploads-dir", "--wp-site-url", "--only", "--report-dir",
+            "--public-ids");
     private static final Set<String> FLAGS = Set.of("--dry-run", "--media-originals");
 
     @Override
@@ -82,7 +84,7 @@ public record ImportOptions(
         return new ImportOptions(url, user, password(values.get("--wp-password-file"), env), prefix,
                 Optional.ofNullable(values.get("--wp-uploads-dir")).map(Path::of),
                 siteUrl(values.get("--wp-site-url")),
-                flags.contains("--dry-run"), flags.contains("--media-originals"),
+                flags.contains("--dry-run"), flags.contains("--media-originals"), publicIds(values.get("--public-ids")),
                 steps,
                 Path.of(values.getOrDefault("--report-dir", ".")));
     }
@@ -126,6 +128,21 @@ public record ImportOptions(
         } catch (URISyntaxException e) {
             throw new UsageException("--wp-site-url is not a valid address");
         }
+    }
+
+    /** WordPress IDs of posts and pages that become public. */
+    private static Set<Long> publicIds(String value) throws UsageException {
+        if (value == null) {
+            return Set.of();
+        }
+        if (!value.matches("[0-9]{1,18}(,[0-9]{1,18})*")) {
+            throw new UsageException("--public-ids must be WordPress IDs separated by commas");
+        }
+        Set<Long> ids = new java.util.TreeSet<>();
+        for (String id : value.split(",")) {
+            ids.add(Long.parseLong(id));
+        }
+        return ids;
     }
 
     private static Set<Step> steps(String only) throws UsageException {

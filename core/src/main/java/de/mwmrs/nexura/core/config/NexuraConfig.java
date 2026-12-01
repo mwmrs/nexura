@@ -34,6 +34,8 @@ public interface NexuraConfig {
 
     Media media();
 
+    ContentDefaults content();
+
     /** WordPress import (SPEC §16). */
     @WithName("import")
     Importing importing();
@@ -65,6 +67,21 @@ public interface NexuraConfig {
          * the staff endpoints of the API may be used. Empty: no restriction.
          */
         Optional<String> allowedNetworks();
+    }
+
+    interface ContentDefaults {
+
+        /**
+         * Visibility of new and imported content if nothing else is given. The safe default keeps it
+         * from guests; {@code public} is meant for open websites.
+         */
+        @WithDefault("members")
+        DefaultVisibility defaultVisibility();
+    }
+
+    enum DefaultVisibility {
+        MEMBERS,
+        PUBLIC
     }
 
     interface Db {
