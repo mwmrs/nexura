@@ -9,7 +9,7 @@ import org.jsoup.nodes.Entities;
 /**
  * Classic content (SPEC §16.3): WordPress' automatic paragraphs and the shortcodes
  * {@code [caption]}, {@code [gallery ids]}, {@code [embed]}, {@code [audio]}/{@code [video]} and
- * video URLs on their own line. The result is HTML with the custom elements {@code nx-gallery}
+ * video URLs (or those of audio and video files) on their own line. The result is HTML with the custom elements {@code nx-gallery}
  * and {@code nx-embed}, which {@link DocumentBuilder} understands. Other shortcodes stay as text
  * and are reported.
  */
@@ -56,7 +56,7 @@ final class Shortcodes {
         out = AUDIO_VIDEO.matcher(out).replaceAll(m -> {
             String attrs = m.group(2);
             String src = attr(attrs, "src");
-            for (String key : new String[] {"mp3", "m4a", "ogg", "wav", "mp4", "webm", "ogv", "mov"}) {
+            for (String key : new String[] {"mp3", "m4a", "ogg", "wav", "mp4", "m4v", "webm", "ogv", "mov"}) {
                 if (src == null) {
                     src = attr(attrs, key);
                 }
@@ -65,6 +65,7 @@ final class Shortcodes {
                     + m.group(1).toLowerCase() + ">");
         });
         out = URL_LINE.matcher(out).replaceAll(m -> Embeds.parse(m.group(1)).isPresent()
+                || MediaFiles.isAudioOrVideo(m.group(1))
                 ? Matcher.quoteReplacement("<nx-embed data-url=\"" + escape(m.group(1)) + "\"></nx-embed>")
                 : Matcher.quoteReplacement(m.group()));
         Matcher other = OTHER.matcher(out);

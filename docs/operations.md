@@ -447,8 +447,17 @@ java -jar importer/target/quarkus-app/quarkus-run.jar \
 nicht nötig). Der Importer braucht dieselben S3-Zugangsdaten wie die App und für die Neukodierung
 von Bildern dasselbe libvips (`nexura.media.vips-launcher`). Adressen der alten Website erkennt er
 an `--wp-site-url` und den WordPress-Optionen `home`/`siteurl`; sie werden zu Pfaden. Inhalte
-werden in Nexura-Dokumente umgewandelt; was keine Entsprechung hat (dynamische Blöcke, Audio und
-Video, fremde Embeds), nennt der Bericht.
+werden in Nexura-Dokumente umgewandelt; was keine Entsprechung hat (dynamische Blöcke, fremde
+Embeds), nennt der Bericht.
+
+**Audio und Video** (MP3, M4A, MP4, WebM bis `NEXURA_MEDIA_MAX_AV_SIZE`) werden unverändert
+übernommen. QuickTime (`.mov`) und DASH-`.m4a` vorher mit `importer/dev/remux-av.sh` umpacken und das
+Ergebnis mit `--wp-replacements-dir=<verzeichnis>` angeben; es enthält die Dateien unter ihrem Pfad auf
+der alten Website mit angehängter Endung (`wp-content/uploads/2024/05/film.mov.mp4`). Dateien außerhalb
+der Mediathek, auf die Inhalte verweisen, kommen mit
+`--wp-extra-dir=/wp-content/pcloud=/srv/pcloud` hinzu (mehrfach möglich); nicht verwiesene nennt nur
+der Bericht. Beide Optionen bei jedem Lauf gleich angeben. Metadaten wie der Aufnahmeort bleiben in
+den Dateien.
 
 **Sichtbarkeit:** Importierte Inhalte sind nur für Angemeldete lesbar (`members`). Was Gäste sehen
 sollen, nennt `--public-ids=12,34` mit den WordPress-IDs der Beiträge und Seiten, z. B. Impressum,

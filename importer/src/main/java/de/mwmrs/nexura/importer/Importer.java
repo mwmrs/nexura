@@ -57,8 +57,8 @@ public class Importer {
                 .toList();
         try (WpSource source = WpSource.open(options.wpJdbcUrl(), options.wpUser(), options.wpPassword(),
                 options.tablePrefix())) {
-            RunOptions run = new RunOptions(options.uploadsDir(), options.siteUrl(), options.mediaOriginals(),
-                    options.publicIds(), options.dryRun());
+            RunOptions run = new RunOptions(options.uploadsDir(), options.replacementsDir(), options.extraDirs(),
+                    options.siteUrl(), options.mediaOriginals(), options.publicIds(), options.dryRun());
             if (options.dryRun()) {
                 dryRun(selected, source, report, run);
             } else {

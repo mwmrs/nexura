@@ -3,7 +3,9 @@ package de.mwmrs.nexura.importer.steps;
 import de.mwmrs.nexura.core.importing.ImportMappings;
 import de.mwmrs.nexura.core.importing.ImportedMedia;
 import de.mwmrs.nexura.core.link.SiteUrls;
+import de.mwmrs.nexura.importer.convert.DocumentBuilder;
 import de.mwmrs.nexura.importer.convert.Links;
+import de.mwmrs.nexura.importer.convert.MediaFiles;
 import de.mwmrs.nexura.importer.wp.PhpFormatException;
 import de.mwmrs.nexura.importer.wp.PhpUnserializer;
 import de.mwmrs.nexura.importer.wp.WpAttachment;
@@ -16,13 +18,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.UUID;
 import java.util.regex.Pattern;
 
 /**
  * Resolves media and own addresses for the content step (SPEC §16.3): attachments by ID, URLs into
- * {@code wp-content/uploads} (also size variants {@code -300x200} and {@code -scaled}) by their
- * file, and addresses of the old site and of {@code base-url} as paths.
+ * {@code wp-content/uploads} (also size variants {@code -300x200} and {@code -scaled}) and
+ * {@code --wp-extra-dir} by their file, and addresses of the old site and of {@code base-url} as paths.
  */
 final class WpLinks implements Links {
 
@@ -36,9 +37,12 @@ final class WpLinks implements Links {
     private final List<String> hosts;
     private final Map<String, Long> attachmentsByFile = new HashMap<>();
     private final Map<Long, String> files = new HashMap<>();
-    private final Map<Long, Optional<ImportedMedia.Ref>> refs = new HashMap<>();
+    private final List<String> extraPrefixes;
+    private final Map<String, Optional<ImportedMedia.Ref>> refs = new HashMap<>();
 
-    WpLinks(ImportMappings mappings, ImportedMedia media, Collection<String> origins, List<WpAttachment> attachments) {
+    WpLinks(ImportMappings mappings, ImportedMedia media, Collection<String> origins, List<WpAttachment> attachments,
+            List<ExtraDir> extraDirs) {
+        this.extraPrefixes = extraDirs.stream().map(ExtraDir::prefix).toList();
         this.mappings = mappings;
         this.media = media;
         this.origins = origins.stream().filter(o -> o != null && !o.isBlank()).map(String::strip).distinct().toList();
@@ -55,19 +59,45 @@ final class WpLinks implements Links {
     }
 
     @Override
-    public Optional<UUID> image(long attachmentId) {
-        return ref(attachmentId).filter(ImportedMedia.Ref::image).map(ImportedMedia.Ref::publicId);
+    public Optional<Upload.Imported> attachment(long attachmentId) {
+        return ref(Long.toString(attachmentId)).map(WpLinks::imported);
+    }
+
+    private static Upload.Imported imported(ImportedMedia.Ref ref) {
+        return new Upload.Imported(ref.publicId(), ref.path(), ref.kind());
+    }
+
+    /** The decoded path of a URL below a {@code --wp-extra-dir} prefix. */
+    Optional<String> extraPath(String url) {
+        return ownPath(url).filter(path -> extraPrefixes.stream().anyMatch(path::startsWith))
+                .map(path -> WpText.percentDecode(path.replaceAll("[?#].*$", "")));
+    }
+
+    /** The path of an address of the old site, still encoded. */
+    private Optional<String> ownPath(String url) {
+        if (url == null || url.isBlank()) {
+            return Optional.empty();
+        }
+        String value = url.strip().startsWith("//") ? "https:" + url.strip() : url.strip();
+        return Optional.ofNullable(value.startsWith("/") ? value : isOwn(value) ? relativize(value) : null);
     }
 
     @Override
     public Upload upload(String url) {
-        if (url == null || url.isBlank()) {
+        String path = ownPath(url).orElse(null);
+        if (path == null) {
             return new Upload.None();
         }
-        String value = url.strip().startsWith("//") ? "https:" + url.strip() : url.strip();
-        String path = value.startsWith("/") ? value : isOwn(value) ? relativize(value) : null;
-        if (path == null || !path.startsWith(UPLOADS)) {
-            return new Upload.None();
+        Optional<String> extra = extraPath(url);
+        if (extra.isPresent()) {
+            return ref(ImportedMedia.pathId(extra.get())).<Upload>map(WpLinks::imported)
+                    .orElseGet(() -> new Upload.Skipped(DocumentBuilder.filename(path), "nicht importiert"));
+        }
+        if (!path.startsWith(UPLOADS)) {
+            // No dead address of the old site for a player.
+            return path.startsWith("/wp-content/") && MediaFiles.isAudioOrVideo(path)
+                    ? new Upload.Skipped(DocumentBuilder.filename(path), "liegt in keinem --wp-extra-dir")
+                    : new Upload.None();
         }
         String relative = WpText.percentDecode(path.substring(UPLOADS.length()).replaceAll("[?#].*$", ""));
         String filename = relative.substring(relative.lastIndexOf('/') + 1);
@@ -78,12 +108,12 @@ final class WpLinks implements Links {
         if (id == null) {
             return new Upload.Skipped(filename, "nicht in der Mediathek");
         }
-        Optional<ImportedMedia.Ref> ref = ref(id);
+        Optional<ImportedMedia.Ref> ref = ref(Long.toString(id));
         if (ref.isEmpty()) {
             String file = files.getOrDefault(id, filename);
             return new Upload.Skipped(file.substring(file.lastIndexOf('/') + 1), "nicht importiert");
         }
-        return new Upload.Imported(ref.get().publicId(), ref.get().path(), ref.get().image());
+        return imported(ref.get());
     }
 
     @Override
@@ -115,9 +145,9 @@ final class WpLinks implements Links {
         return url != null && !relativize(url).equals(url);
     }
 
-    private Optional<ImportedMedia.Ref> ref(long attachmentId) {
-        return refs.computeIfAbsent(attachmentId, id -> mappings.find(ImportStep.SYSTEM, ImportedMedia.TYPE,
-                Long.toString(id)).flatMap(m -> media.ref(m.targetId())));
+    private Optional<ImportedMedia.Ref> ref(String sourceId) {
+        return refs.computeIfAbsent(sourceId, id -> mappings.find(ImportStep.SYSTEM, ImportedMedia.TYPE, id)
+                .flatMap(m -> media.ref(m.targetId())));
     }
 
     private void index(String file, long id) {

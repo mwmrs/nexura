@@ -191,6 +191,64 @@ class DocumentBuilderTest {
     }
 
     @Test
+    void audioAndVideoBecomePlayersOfTheImportedKind() {
+        String uploads = "https://famz.test/wp-content/uploads/2024/05/";
+        JsonNode content = convert("""
+                <!-- wp:audio {"id":13} --><figure class="wp-block-audio"><audio controls src="%1$ston.mp3"></audio><figcaption>Folge <b>1</b></figcaption></figure><!-- /wp:audio -->
+                <!-- wp:video {"id":99,"align":"wide"} --><figure class="wp-block-video alignwide"><video controls poster="%1$sfoto.jpg" src="%1$sfilm.mp4"></video></figure><!-- /wp:video -->
+                <!-- wp:video {"id":13} --><figure><video controls src="%1$ston.mp3"></video></figure><!-- /wp:video -->
+                <!-- wp:audio {"id":10} --><figure><audio src="%1$ston.mp3"></audio></figure><!-- /wp:audio -->
+                <!-- wp:embed {"url":"%1$sfilm.mp4","type":"video"} --><figure class="wp-block-embed"><div class="wp-block-embed__wrapper">
+                %1$sfilm.mp4
+                </div><figcaption>Der Film</figcaption></figure><!-- /wp:embed -->
+                <!-- wp:media-text {"mediaId":14,"mediaType":"video"} --><div class="wp-block-media-text"><figure><video controls src="%1$sfilm.mp4"></video></figure><div><!-- wp:paragraph --><p>Text</p><!-- /wp:paragraph --></div></div><!-- /wp:media-text -->
+                <!-- wp:html --><video controls><source src="%1$sfilm.ogv"><source src="%1$sfilm.mp4"></video><!-- /wp:html -->
+                <!-- wp:html --><p>Davor <strong><audio src="%1$ston.mp3"></audio></strong> danach</p><!-- /wp:html -->
+                <!-- wp:video --><figure class="wp-block-video"></figure><!-- /wp:video -->""".formatted(uploads));
+        assertEquals(List.of("audio", "video", "audio", "audio", "video", "video", "paragraph", "video", "paragraph",
+                "audio"), types(content));
+        assertEquals(FakeLinks.AUDIO_13.toString(), content.get(0).at("/attrs/mediaId").asText());
+        assertEquals("Folge 1", content.get(0).at("/attrs/caption").asText());
+        assertEquals(FakeLinks.VIDEO_14.toString(), content.get(1).at("/attrs/mediaId").asText());
+        assertEquals("wide", content.get(1).at("/attrs/align").asText());
+        assertTrue(content.get(2).at("/attrs/align").isMissingNode());
+        assertEquals(FakeLinks.AUDIO_13.toString(), content.get(3).at("/attrs/mediaId").asText());
+        assertEquals("Der Film", content.get(4).at("/attrs/caption").asText());
+        assertEquals(List.of(), remarks.all());
+    }
+
+    @Test
+    void audioAndVideoInClassicContentAndFromElsewhere() {
+        String uploads = "https://famz.test/wp-content/uploads/2024/05/";
+        JsonNode content = convert("""
+                [video width="640" mp4="%1$sfilm.mp4"][/video]
+
+                %1$ston.mp3
+
+                <figure><audio src="%1$ston.mp3"></audio><figcaption>Ton</figcaption></figure>
+
+                <video src="https://andere.example/film.mp4"></video>
+
+                <video src="blob:https://famz.test/febb9694"></video>
+
+                <video src="%1$sfehlt.mp4"></video>""".formatted(uploads));
+        assertEquals(List.of("video", "audio", "audio", "paragraph", "paragraph", "paragraph"), types(content));
+        assertEquals("Ton", content.get(2).at("/attrs/caption").asText());
+        assertTrue(content.get(3).toString().contains("\"href\":\"https://andere.example/film.mp4\""));
+        assertTrue(remarks.all().contains(new Remarks.Remark(Remarks.EXTERNAL_MEDIA, "https://andere.example/film.mp4")));
+        assertEquals("Video „febb9694“ wurde nicht übernommen.", text(content.get(4)));
+        assertEquals("Video „fehlt.mp4“ wurde nicht übernommen.", text(content.get(5)));
+    }
+
+    @Test
+    void fallbackHtmlLinksToAudioAndVideo() {
+        String html = new DocumentBuilder(new FakeLinks(), remarks).cleanHtml(
+                "<video src=\"https://famz.test/wp-content/uploads/2024/05/film.mp4\"></video>"
+                        + "<audio src=\"https://famz.test/wp-content/uploads/2024/05/fehlt.mp3\"></audio>");
+        assertEquals("<a href=\"/media/" + FakeLinks.VIDEO_14 + "/original.mp4\">film.mp4</a>", html);
+    }
+
+    @Test
     void emptyContentGivesAnEmptyParagraph() {
         assertEquals(List.of("paragraph"), types(convert("")));
         assertEquals(List.of("paragraph"), types(convert("<!-- wp:paragraph --><p></p><!-- /wp:paragraph -->")));

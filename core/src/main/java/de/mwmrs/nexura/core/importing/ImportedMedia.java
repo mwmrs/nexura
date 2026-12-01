@@ -4,12 +4,14 @@ import de.mwmrs.nexura.core.cache.SiteChanged;
 import de.mwmrs.nexura.core.media.Media;
 import de.mwmrs.nexura.core.media.MediaImages;
 import de.mwmrs.nexura.core.media.MediaIngest;
+import de.mwmrs.nexura.core.media.MediaKind;
 import de.mwmrs.nexura.core.media.MediaStorage;
 import de.mwmrs.nexura.core.media.MediaVisibility;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
 import jakarta.persistence.EntityManager;
+import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -39,14 +41,23 @@ public class ImportedMedia {
     static final int MAX_ALT = 1000;
     static final int MAX_CAPTION = 2000;
     static final int MAX_FILENAME = 255;
+    /** Limit of {@code import_mapping.source_id}. */
+    static final int MAX_SOURCE_ID = 200;
 
     /**
      * A file from the source.
      *
-     * @param sha256 hex SHA-256 of the source bytes ({@link MediaIngest#sha256})
+     * @param sourceId the attachment ID, or {@link #pathId} of a file outside the media library
+     * @param sha256   hex SHA-256 of the source bytes ({@link MediaIngest#sha256})
      */
     public record ImportedFile(String sourceId, String filename, String sha256, String alt, String caption,
             Long uploadedBy, OffsetDateTime createdAt) {
+    }
+
+    /** Source ID of a file that has no attachment: its path, which starts with a slash, unlike an ID. */
+    public static String pathId(String path) {
+        return path.length() <= MAX_SOURCE_ID ? path
+                : "sha256:" + MediaIngest.sha256(path.getBytes(StandardCharsets.UTF_8));
     }
 
     private final EntityManager entityManager;
@@ -103,7 +114,7 @@ public class ImportedMedia {
         UUID publicId = UUID.randomUUID();
         String key = MediaStorage.originalKey(publicId, prepared.format());
         if (!dryRun) {
-            storage.put(key, prepared.data(), prepared.format());
+            storage.put(key, prepared);
         }
         try {
             return QuarkusTransaction.joiningExisting().call(() -> {
@@ -114,7 +125,7 @@ public class ImportedMedia {
                 media.storageKey = key;
                 media.originalFilename = filename(file.filename());
                 media.format = prepared.format();
-                media.sizeBytes = prepared.data().length;
+                media.sizeBytes = prepared.size();
                 media.sha256 = file.sha256();
                 media.width = prepared.width();
                 media.height = prepared.height();
@@ -211,16 +222,20 @@ public class ImportedMedia {
     /**
      * What imported content needs to know about a medium.
      *
-     * @param path  where its file is delivered ({@link MediaImages#originalUrl})
-     * @param image true for images (usable in image and gallery blocks)
+     * @param path where its file is delivered ({@link MediaImages#originalUrl})
+     * @param kind decides in which blocks it can be used
      */
-    public record Ref(UUID publicId, String path, boolean image) {
+    public record Ref(UUID publicId, String path, MediaKind kind) {
+
+        public boolean image() {
+            return kind == MediaKind.IMAGE;
+        }
     }
 
     public Optional<Ref> ref(long mediaId) {
         return Optional.ofNullable(entityManager.find(Media.class, mediaId))
                 .filter(m -> m.deletedAt == null)
-                .map(m -> new Ref(m.publicId, MediaImages.originalUrl(m), m.format.isImage()));
+                .map(m -> new Ref(m.publicId, MediaImages.originalUrl(m), m.format.kind()));
     }
 
     private Result update(String system, ImportedFile file, Media media, Mapping mapping, List<String> notes) {

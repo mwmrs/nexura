@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.mwmrs.nexura.importer.report.Step;
+import de.mwmrs.nexura.importer.steps.ExtraDir;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -85,6 +86,23 @@ class ImportOptionsTest {
         assertThrows(UsageException.class, () -> parse(with("--wp-user=other"), env));
         // the media step needs the uploads directory
         assertThrows(UsageException.class, () -> parse(List.of("--wp-jdbc-url=jdbc:mariadb://db/wp", "--wp-user=r"), env));
+    }
+
+    @Test
+    void extraDirectories() throws Exception {
+        Map<String, String> env = Map.of(ImportOptions.PASSWORD_ENV, "x");
+        ImportOptions options = parse(with("--wp-extra-dir=/wp-content/pcloud=/srv/a=b", "--wp-extra-dir=/files/=/srv/f",
+                "--wp-replacements-dir=/srv/neu"), env);
+        assertEquals(List.of(new ExtraDir("/wp-content/pcloud/", Path.of("/srv/a=b")),
+                new ExtraDir("/files/", Path.of("/srv/f"))), options.extraDirs());
+        assertEquals(Path.of("/srv/neu"), options.replacementsDir().orElseThrow());
+        assertEquals(List.of(), parse(BASE, env).extraDirs());
+        for (String value : List.of("", "/x", "/x=", "=/srv", "/=/srv", "x=/srv", "/a/../b=/srv", "/a//b=/srv",
+                "/wp-content/uploads=/srv", "/wp-content=/srv", "/wp-content/uploads/2024=/srv")) {
+            assertThrows(UsageException.class, () -> parse(with("--wp-extra-dir=" + value), env), value);
+        }
+        assertThrows(UsageException.class, () -> parse(with("--wp-extra-dir=/a=/srv", "--wp-extra-dir=/a/b=/srv"), env));
+        assertThrows(UsageException.class, () -> parse(with("--wp-replacements-dir=/a", "--wp-replacements-dir=/b"), env));
     }
 
     private static List<String> with(String... more) {

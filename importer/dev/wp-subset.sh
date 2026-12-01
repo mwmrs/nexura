@@ -10,6 +10,8 @@
 # no audio/video), SKIPPED.txt (audio/video not copied), MISSING.txt (files the
 # database names but the uploads directory lacks) and README.txt.
 #
+# With WITH_AV=1 audio and video are copied as well.
+#
 # The result contains personal data of the source site (e-mail addresses, password
 # hashes, comment IPs). Keep the target outside the repository.
 set -eu
@@ -17,7 +19,7 @@ set -eu
 image="mariadb:11.8@sha256:e1d5495f445654134f226f55a41ce0da227116f6f27f283101f405c794d841fc"
 
 if [ $# -lt 3 ]; then
-    sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//' >&2
+    sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//' >&2
     exit 2
 fi
 dump=$1
@@ -158,7 +160,12 @@ WHERE f.meta_key = '_wp_attached_file' AND m.meta_value LIKE '%"original_image"%
 SQL
 
 grep -iE '\.(mp3|m4a|wav|ogg|oga|flac|mp4|m4v|mov|webm|ogv|avi|wmv|mkv)$' "$work/files.txt" | sort > "$target/SKIPPED.txt" || true
+if [ "${WITH_AV:-0}" = 1 ]; then
+    : > "$target/SKIPPED.txt"
+    sort "$work/files.txt" > "$work/copy.txt"
+else
 grep -viE '\.(mp3|m4a|wav|ogg|oga|flac|mp4|m4v|mov|webm|ogv|avi|wmv|mkv)$' "$work/files.txt" | sort > "$work/copy.txt" || true
+fi
 
 : > "$target/MISSING.txt"
 while IFS= read -r f; do

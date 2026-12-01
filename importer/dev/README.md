@@ -15,7 +15,18 @@ Das Skript lädt den Dump in einen MariaDB-Container ohne Netzwerk und behält:
 - Kommentare zu den behaltenen Inhalten,
 - die Medien, die diese Inhalte verwenden (angehängt, Beitragsbild, per ID oder Dateipfad im Inhalt).
 
-Revisionen, Vorlagen, Plugin-Tabellen, Transients und Login-Sitzungen (`session_tokens`) entfernt es. Kopiert werden je Medium die Hauptdatei und, falls vorhanden, `original_image`, aber keine Größenvarianten und keine Audio- oder Videodateien. Im Zielverzeichnis entstehen `subset.sql`, `uploads/`, `SKIPPED.txt` (Audio/Video), `MISSING.txt` (in der Datenbank genannt, aber nicht vorhanden) und `README.txt` mit den Anzahlen.
+Revisionen, Vorlagen, Plugin-Tabellen, Transients und Login-Sitzungen (`session_tokens`) entfernt es. Kopiert werden je Medium die Hauptdatei und, falls vorhanden, `original_image`, aber keine Größenvarianten und, ohne `WITH_AV=1`, keine Audio- oder Videodateien. Im Zielverzeichnis entstehen `subset.sql`, `uploads/`, `SKIPPED.txt` (Audio/Video), `MISSING.txt` (in der Datenbank genannt, aber nicht vorhanden) und `README.txt` mit den Anzahlen.
+
+## Audio und Video umpacken
+
+Nexura nimmt QuickTime (`.mov`) und DASH-`.m4a` nicht an. `remux-av.sh` packt sie ohne Neukodierung um (ffmpeg nötig), das Ergebnis liest der Importer mit `--wp-replacements-dir`:
+
+```sh
+importer/dev/remux-av.sh <wp-content/uploads> /wp-content/uploads <ziel>
+importer/dev/remux-av.sh <weiteres-verzeichnis> /wp-content/pcloud <ziel>
+```
+
+Die Quelle wird nur gelesen. Metadaten wie Aufnahmeort und Gerät bleiben in den Dateien.
 
 ## Als Quelle starten
 
