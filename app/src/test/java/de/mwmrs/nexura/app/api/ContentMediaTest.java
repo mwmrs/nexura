@@ -109,6 +109,51 @@ class ContentMediaTest {
     }
 
     @Test
+    void linkedMediaAreReferencesAndOpenToReaders() {
+        UUID pdf = uploadPdf("author");
+        ExtractableResponse<Response> created = as("author").api("POST", CONTENTS, Map.of("type", "post",
+                "title", P + "mit Link", "status", "published", "visibility", "members", "body", link(pdf)), null);
+        assertEquals(201, created.statusCode(), created.asString());
+        assertEquals(List.of(pdf), references(created.jsonPath().getLong("id")));
+        String url = "/media/" + pdf + "/original.pdf";
+        ExtractableResponse<Response> guest = new Browser().get(url);
+        assertEquals(404, guest.statusCode());
+        assertEquals("", guest.asString());
+        assertEquals("private, no-store", guest.header("Cache-Control"));
+        ExtractableResponse<Response> reader = as("author2").get(url);
+        assertEquals(200, reader.statusCode());
+        assertEquals("private, no-store", reader.header("Cache-Control"));
+        assertEquals(409, as("editor").api("DELETE", "/api/v1/media/" + pdf, null, "\"0\"").statusCode());
+    }
+
+    @Test
+    void aLinkToSomeoneElsesProtectedMediumUnlocksNothing() {
+        UUID foreign = uploadPdf("author2");
+        ExtractableResponse<Response> created = as("author").api("POST", CONTENTS, Map.of("type", "post",
+                "title", P + "fremder Link", "body", link(foreign)), null);
+        assertEquals(201, created.statusCode(), created.asString());
+        long id = created.jsonPath().getLong("id");
+        assertEquals(List.of(), references(id));
+
+        // Not even when an editor, who sees every medium, saves the text that contains the link.
+        ExtractableResponse<Response> byEditor = as("editor").api("PUT", CONTENTS + "/" + id, Map.of("type", "post",
+                "title", P + "fremder Link", "body", link(foreign)), created.header("ETag"));
+        assertEquals(200, byEditor.statusCode(), byEditor.asString());
+        assertEquals(List.of(), references(id));
+        assertEquals(404, as("author").get("/media/" + foreign + "/original.pdf").statusCode());
+
+        // An editor who adds the link means it; it then stays when the author saves.
+        ExtractableResponse<Response> empty = as("editor").api("PUT", CONTENTS + "/" + id, Map.of("type", "post",
+                "title", P + "ohne Link", "body", body(upload("editor", "public"), null)), byEditor.header("ETag"));
+        ExtractableResponse<Response> added = as("editor").api("PUT", CONTENTS + "/" + id, Map.of("type", "post",
+                "title", P + "mit Link", "body", link(foreign)), empty.header("ETag"));
+        assertEquals(List.of(foreign), references(id));
+        assertEquals(200, as("author").api("PUT", CONTENTS + "/" + id, Map.of("type", "post",
+                "title", P + "geändert", "body", link(foreign)), added.header("ETag")).statusCode());
+        assertEquals(List.of(foreign), references(id));
+    }
+
+    @Test
     void thePageShowsTheFeaturedImageAndTheBodyWithSrcset() {
         UUID image = upload("author", "public");
         UUID featured = upload("author", "public");
@@ -174,6 +219,19 @@ class ContentMediaTest {
                     image.toString()), "columns", 2)));
         }
         return Map.of("type", "doc", "content", blocks);
+    }
+
+    private static Map<String, Object> link(UUID medium) {
+        return Map.of("type", "doc", "content", List.of(Map.of("type", "paragraph", "content", List.of(Map.of(
+                "type", "text", "text", "Download", "marks", List.of(Map.of("type", "link", "attrs",
+                        Map.of("href", "/media/" + medium + "/original.pdf"))))))));
+    }
+
+    private UUID uploadPdf(String user) {
+        ExtractableResponse<Response> created = as(user).upload("/api/v1/media", "a.pdf",
+                de.mwmrs.nexura.core.media.Fixtures.uniquePdf(), "visibility", "protected");
+        assertEquals(201, created.statusCode(), created.asString());
+        return UUID.fromString(created.jsonPath().getString("id"));
     }
 
     private List<UUID> references(long contentId) {

@@ -12,9 +12,11 @@ import jakarta.enterprise.event.Event;
 import jakarta.persistence.EntityManager;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.jboss.logging.Logger;
 
@@ -27,6 +29,7 @@ import org.jboss.logging.Logger;
  * <p>A file with the same bytes as an existing medium is linked to it, but only to a public one
  * or one from this import: an import must never expose someone else's protected medium. A second
  * run updates alt text and caption of media that are untouched since the import (same version).
+ * New media are protected until {@link #adjustVisibility} finds public content that uses them.
  */
 @ApplicationScoped
 public class ImportedMedia {
@@ -117,7 +120,7 @@ public class ImportedMedia {
                 media.height = prepared.height();
                 media.altText = text(file.alt(), MAX_ALT, "Alt-Text", notes);
                 media.caption = text(file.caption(), MAX_CAPTION, "Beschriftung", notes);
-                media.visibility = MediaVisibility.PUBLIC;
+                media.visibility = MediaVisibility.PROTECTED; // until adjustVisibility finds public use
                 media.uploadedBy = file.uploadedBy();
                 entityManager.persist(media);
                 entityManager.flush();
@@ -141,39 +144,68 @@ public class ImportedMedia {
     }
 
     /**
-     * Sets the visibility of untouched imported media after the content step: protected if the
-     * medium is used (image, gallery, featured image: {@code content_media}) only by restricted
-     * content, otherwise public. Media that are only linked stay public, because protected
-     * delivery checks {@code content_media}. Returns the number of changed media.
+     * Visibility of this import's own media (not those linked to existing media).
+     *
+     * @param published  how many became public
+     * @param restricted how many became protected although they were public before
+     * @param unused     file names of protected media that no content refers to
      */
-    public int adjustVisibility(String system) {
+    public record VisibilityReport(int published, int restricted, long publicMedia, long protectedMedia,
+            List<String> unused) {
+    }
+
+    /**
+     * Sets the visibility of untouched imported media after the content step: public only if a live
+     * content item that guests may read (after inheritance) refers to the medium, otherwise
+     * protected. Protected media are still delivered to everyone who may read content that refers
+     * to them.
+     */
+    public VisibilityReport adjustVisibility(String system) {
         @SuppressWarnings("unchecked")
         List<Object[]> rows = entityManager.createNativeQuery("""
-                SELECT m.id, count(c.id) > 0 AND bool_and(c.visibility = 'restricted')
+                SELECT DISTINCT m.id,
+                       EXISTS (SELECT 1 FROM content_media cm
+                               JOIN content c ON c.id = cm.content_id
+                               JOIN content_access_source s ON s.content_id = c.id
+                               JOIN content src ON src.id = s.source_id
+                               WHERE cm.media_id = m.id AND src.visibility = 'public'
+                                 AND c.status = 'published' AND c.published_at <= now()),
+                       EXISTS (SELECT 1 FROM content_media cm WHERE cm.media_id = m.id),
+                       m.version = im.target_version
                 FROM import_mapping im
                 JOIN media m ON m.id = im.target_id
-                LEFT JOIN content_media cm ON cm.media_id = m.id
-                LEFT JOIN content c ON c.id = cm.content_id
-                WHERE im.source_system = ?1 AND im.source_type = ?2 AND NOT im.linked
-                  AND m.version = im.target_version AND m.deleted_at IS NULL
-                GROUP BY m.id""")
+                WHERE im.source_system = ?1 AND im.source_type = ?2 AND NOT im.linked AND m.deleted_at IS NULL
+                ORDER BY m.id""")
                 .setParameter(1, system).setParameter(2, TYPE)
                 .getResultList();
-        int changed = 0;
+        int published = 0;
+        int restricted = 0;
+        Set<Long> publicMedia = new HashSet<>();
+        Set<Long> protectedMedia = new HashSet<>();
+        List<String> unused = new ArrayList<>();
         for (Object[] row : rows) {
             Media media = entityManager.find(Media.class, ((Number) row[0]).longValue());
-            MediaVisibility wanted = Boolean.TRUE.equals(row[1]) ? MediaVisibility.PROTECTED : MediaVisibility.PUBLIC;
-            if (media.visibility != wanted) {
+            MediaVisibility wanted = Boolean.TRUE.equals(row[1]) ? MediaVisibility.PUBLIC : MediaVisibility.PROTECTED;
+            if (Boolean.TRUE.equals(row[3]) && media.visibility != wanted) {
                 media.visibility = wanted;
                 entityManager.flush();
                 updateVersions(system, media);
-                changed++;
+                if (wanted == MediaVisibility.PUBLIC) {
+                    published++;
+                } else {
+                    restricted++;
+                }
+            }
+            if (media.visibility == MediaVisibility.PUBLIC) {
+                publicMedia.add(media.id);
+            } else if (protectedMedia.add(media.id) && !Boolean.TRUE.equals(row[2])) {
+                unused.add(media.originalFilename);
             }
         }
-        if (changed > 0) {
+        if (published + restricted > 0) {
             siteChanged.fire(new SiteChanged("imported media visibility"));
         }
-        return changed;
+        return new VisibilityReport(published, restricted, publicMedia.size(), protectedMedia.size(), unused);
     }
 
     /**

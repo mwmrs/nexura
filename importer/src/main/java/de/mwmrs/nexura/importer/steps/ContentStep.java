@@ -46,6 +46,8 @@ import java.util.Set;
 public class ContentStep implements ImportStep {
 
     static final String PASSWORD = "Passwortgeschützt (zur manuellen Freigabe)";
+    static final String MEDIA_VISIBILITY = "Sichtbarkeit der Medien";
+    static final String MEDIA_UNUSED = "Geschützte Medien ohne Verwendung in Inhalten (nur Redaktion und Hochladende)";
     static final String ADMIN_ONLY = "Mit html-Block (nur Admins können speichern)";
     private static final DateTimeFormatter WP_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
@@ -116,10 +118,14 @@ public class ContentStep implements ImportStep {
             }
             remarks.all().forEach(r -> report.remark(r.category(), label + ": " + r.text()));
         }
-        int changed = media.adjustVisibility(SYSTEM);
-        if (changed > 0) {
-            report.remark("Hinweise", "Sichtbarkeit von " + changed + " Medien an ihre Verwendung angepasst");
+        ImportedMedia.VisibilityReport visibility = media.adjustVisibility(SYSTEM);
+        report.remark(MEDIA_VISIBILITY, visibility.publicMedia() + " öffentlich, " + visibility.protectedMedia()
+                + " geschützt (" + visibility.published() + " in diesem Lauf öffentlich geworden)");
+        if (visibility.restricted() > 0) {
+            report.remark(MEDIA_VISIBILITY, visibility.restricted() + " bisher öffentliche Medien sind jetzt geschützt;"
+                    + " bereits zwischengespeicherte Kopien bleiben in Browsern und Caches");
         }
+        visibility.unused().forEach(name -> report.remark(MEDIA_UNUSED, name));
     }
 
     private static ContentStatus status(String status) {
