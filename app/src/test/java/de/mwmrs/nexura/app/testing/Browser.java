@@ -121,6 +121,19 @@ public class Browser {
         return remember(spec.post(path).then().extract());
     }
 
+    /** A raw binary body for the API, with or without the session's CSRF header. */
+    public ExtractableResponse<Response> put(boolean withCsrf, String path, byte[] data) {
+        if (apiToken == null) {
+            apiToken = get("/api/v1/auth/me").jsonPath().getString("csrfToken");
+        }
+        RequestSpecification spec = given().redirects().follow(false).header("X-Forwarded-For", ip).cookies(cookies)
+                .contentType("application/octet-stream").body(data);
+        if (withCsrf) {
+            spec = spec.header("X-CSRF-Token", apiToken);
+        }
+        return remember(spec.put(path).then().extract());
+    }
+
     /** Password step of the login; the response is the redirect to the next step or target. */
     public ExtractableResponse<Response> login(String username, String password, String next) {
         get(next == null ? "/login" : "/login?next=" + next);

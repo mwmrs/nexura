@@ -3,7 +3,7 @@
   import { uploadFiles, type MediaVisibility, type UploadOutcome } from './media';
 
   // Upload by drag and drop or file dialog (SPEC §15). Files go up one after another; each
-  // gets its line with the outcome.
+  // gets its line with the outcome; large ones show their progress and can be aborted.
 
   let {
     visibility = $bindable('protected'),
@@ -22,6 +22,9 @@
     name: string;
     state: 'waiting' | 'uploading' | UploadOutcome['status'];
     message?: string;
+    /** Only for files that go up in parts. */
+    percent?: number;
+    abort?: () => void;
   };
 
   let lines = $state<Line[]>([]);
@@ -37,16 +40,24 @@
     lines = files.map((file) => ({ name: file.name, state: 'waiting' }));
     lines[0]!.state = 'uploading';
     try {
-      const outcomes = await uploadFiles(files, visibility, (outcome, index) => {
-        lines[index] = {
-          name: outcome.file.name,
-          state: outcome.status,
-          message: outcome.status === 'failed' ? outcome.message : undefined,
-        };
-        if (index + 1 < lines.length) {
-          lines[index + 1]!.state = 'uploading';
-        }
-      });
+      const outcomes = await uploadFiles(
+        files,
+        visibility,
+        (outcome, index) => {
+          lines[index] = {
+            name: outcome.file.name,
+            state: outcome.status,
+            message: outcome.status === 'failed' ? outcome.message : undefined,
+          };
+          if (index + 1 < lines.length) {
+            lines[index + 1]!.state = 'uploading';
+          }
+        },
+        (percent, index, abort) => {
+          lines[index]!.percent = percent;
+          lines[index]!.abort = abort;
+        },
+      );
       onuploaded(outcomes);
     } finally {
       busy = false;
@@ -117,7 +128,23 @@
       {#each lines as line, i (i)}
         <li class:text-red-700={line.state === 'failed'}>
           <span class="font-medium">{line.name}</span>:
-          {line.state === 'failed' ? line.message : t(STATES[line.state]!)}
+          {#if line.state === 'failed'}
+            {line.message}
+          {:else if line.percent === 100}
+            {t('media.processing')}
+          {:else}
+            {t(STATES[line.state]!)}
+            {#if line.percent !== undefined}
+              <!-- Not announced on every step: the list is a live region. -->
+              <span aria-live="off" class="inline-flex items-center gap-2 align-middle">
+                <progress max="100" value={line.percent} aria-label={line.name}></progress>
+                <span aria-hidden="true">{line.percent} %</span>
+                <button type="button" class="text-primary underline" onclick={() => line.abort?.()}>
+                  {t('media.abort')}
+                </button>
+              </span>
+            {/if}
+          {/if}
         </li>
       {/each}
     </ul>

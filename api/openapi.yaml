@@ -1175,6 +1175,29 @@ components:
       type: string
       format: uuid
       pattern: "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}"
+    UploadStart:
+      type: object
+      properties:
+        filename:
+          type: string
+        sizeBytes:
+          type: integer
+          format: int64
+        caption:
+          type: string
+        visibility:
+          $ref: "#/components/schemas/MediaVisibility"
+    UploadStarted:
+      type: object
+      required:
+      - id
+      - partSize
+      properties:
+        id:
+          $ref: "#/components/schemas/UUID"
+        partSize:
+          type: integer
+          format: int32
     UserDetail:
       type: object
       required:
@@ -2015,6 +2038,127 @@ paths:
         - editor
         - author
         - contributor
+  /api/v1/media/uploads:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UploadStart"
+        required: true
+      responses:
+        "201":
+          description: Waits for the parts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UploadStarted"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+        "400":
+          description: Bad Request
+      summary: Start
+      tags:
+      - Media Upload Api
+      security:
+      - SecurityScheme:
+        - admin
+        - editor
+        - author
+  /api/v1/media/uploads/{id}:
+    delete:
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      summary: Abort
+      tags:
+      - Media Upload Api
+      security:
+      - SecurityScheme:
+        - admin
+        - editor
+        - author
+  /api/v1/media/uploads/{id}/complete:
+    post:
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      responses:
+        "201":
+          description: A new medium
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MediaDetail"
+        "200":
+          description: "The same file, already in the caller's library"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MediaDetail"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      summary: Complete
+      tags:
+      - Media Upload Api
+      security:
+      - SecurityScheme:
+        - admin
+        - editor
+        - author
+  /api/v1/media/uploads/{id}/parts/{number}:
+    put:
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      - name: number
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+      requestBody:
+        content:
+          application/octet-stream:
+            schema:
+              format: binary
+              type: string
+        required: true
+      responses:
+        "204":
+          description: Stored
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      summary: Put Part
+      tags:
+      - Media Upload Api
+      security:
+      - SecurityScheme:
+        - admin
+        - editor
+        - author
   /api/v1/media/{id}:
     put:
       parameters:

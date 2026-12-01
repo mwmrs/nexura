@@ -98,6 +98,11 @@ public class MediaApi {
         }
         UploadResult result = media.upload(caller.viewer(), caller.client(), new MediaUpload(data, file.fileName(),
                 alt, caption, ApiParams.parse(MediaVisibility.class, visibility, "visibility")));
+        return response(result);
+    }
+
+    /** 201 with the location of a new medium, 200 for an existing one. */
+    static RestResponse<MediaDetail> response(UploadResult result) {
         MediaDetail detail = result.media();
         if (!result.created()) {
             return ApiParams.withTag(detail, detail.version());

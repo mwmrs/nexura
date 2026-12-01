@@ -187,6 +187,11 @@ const RULES: [RegExp, (match: RegExpMatchArray) => string][] = [
     /^must be a JPEG, PNG, GIF, WebP, PDF, MP3, M4A, MP4 or WebM file$/,
     () => 'Erlaubt sind nur JPEG, PNG, GIF, WebP, PDF, MP3, M4A, MP4 und WebM.',
   ],
+  [
+    /^must be an MP3, M4A, MP4 or WebM file$/,
+    () => 'Dateien dieser Größe dürfen nur MP3, M4A, MP4 oder WebM sein.',
+  ],
+  [/^is incomplete$/, () => 'Die Datei wurde nicht vollständig übertragen.'],
   [/^must not be larger than ([\d.]+) MB$/, (m) => `Die Datei ist größer als ${m[1]} MB.`],
   [
     /^must not have more than ([\d.]+) megapixels \(WebP: ([\d.]+)\)$/,

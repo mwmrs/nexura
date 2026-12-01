@@ -31,3 +31,13 @@ export function medium(overrides: Partial<Media> = {}): Media {
 export function file(name: string): File {
   return new NodeFile(['x'], name, { type: 'image/png' }) as unknown as File;
 }
+
+/** A file of the given size, of which only the parts that are sent take up memory. */
+export function largeFile(name: string, type: string, size: number): File {
+  const source = new NodeFile(['x'], name, { type });
+  Object.defineProperty(source, 'size', { value: size });
+  Object.defineProperty(source, 'slice', {
+    value: (start: number, end: number) => new Blob([`${start}-${Math.min(end, size)}`]),
+  });
+  return source as unknown as File;
+}
