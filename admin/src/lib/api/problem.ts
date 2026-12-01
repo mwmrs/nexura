@@ -164,6 +164,12 @@ const RULES: [RegExp, (match: RegExpMatchArray) => string][] = [
     /^must be a path of this site or an http\(s\) URL$/,
     () => 'muss ein Pfad dieser Website oder eine Adresse mit http(s) sein.',
   ],
+  [/^cannot be set$/, () => 'kann nicht gesetzt werden.'],
+  [
+    /^must be 301 or 302 for a redirect to content$/,
+    () => 'muss bei einem Inhalt 301 oder 302 sein.',
+  ],
+  [/^must be empty for a redirect to content$/, () => 'muss bei einem Inhalt leer sein.'],
   [/^must not lead back to the source$/, () => 'darf nicht wieder zum alten Pfad führen.'],
   [/^must be an image$/, () => 'muss ein Bild sein.'],
   [/^must be public$/, () => 'muss öffentlich sein.'],

@@ -83,6 +83,38 @@ describe('RedirectList', () => {
     });
   });
 
+  it('keeps the content of a redirect to content', async () => {
+    const inhalt = {
+      ...alt,
+      id: 6,
+      sourcePath: '/index.php/alt',
+      targetPath: '/2024/05/neu',
+      contentId: 77,
+      contentTitle: 'Neuer Beitrag',
+    };
+    const requests = stubApi((request) =>
+      request.method === 'PUT' ? Response.json(inhalt) : page([inhalt]),
+    );
+    history.replaceState(null, '', '/admin/redirects');
+    render(RedirectList, { router: new Router([]) });
+
+    const row = (await screen.findByText('/index.php/alt')).closest('tr')!;
+    expect(row).toHaveTextContent('Inhalt: Neuer Beitrag');
+    expect(row).toHaveTextContent('/2024/05/neu');
+    await fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten: /index.php/alt' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByLabelText('Ziel')).toHaveAttribute('readonly');
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+
+    expect(await screen.findByText('Gespeichert.')).toBeInTheDocument();
+    const put = requests.find((r) => r.method === 'PUT')!;
+    expect(await put.json()).toEqual({
+      sourcePath: '/index.php/alt',
+      contentId: 77,
+      statusCode: 301,
+    });
+  });
+
   it('deletes after confirmation', async () => {
     const requests = stubApi((request) =>
       request.method === 'DELETE' ? new Response(null, { status: 204 }) : page([alt]),

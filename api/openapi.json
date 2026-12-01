@@ -1130,6 +1130,13 @@
           "targetPath" : {
             "type" : "string"
           },
+          "contentId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "contentTitle" : {
+            "type" : "string"
+          },
           "statusCode" : {
             "type" : "integer",
             "format" : "int32"
@@ -1155,6 +1162,10 @@
           },
           "targetPath" : {
             "type" : "string"
+          },
+          "contentId" : {
+            "type" : "integer",
+            "format" : "int64"
           },
           "statusCode" : {
             "type" : "integer",

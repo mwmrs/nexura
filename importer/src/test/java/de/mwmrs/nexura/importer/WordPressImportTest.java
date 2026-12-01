@@ -96,7 +96,7 @@ class WordPressImportTest {
         assertEquals(4, report.section(Step.MEDIA).counts().get("neu angelegt"));
         assertEquals(11, report.section(Step.CONTENT).counts().get("neu angelegt"));
         assertEquals(1, report.section(Step.MENUS).counts().get("neu angelegt"));
-        assertEquals(11, report.section(Step.REDIRECTS).counts().get("neu angelegt"));
+        assertEquals(13, report.section(Step.REDIRECTS).counts().get("neu angelegt"));
         assertTrue(report.markdown().contains("Probelauf"));
         assertNoPersonalData(report);
     }
@@ -344,20 +344,24 @@ class WordPressImportTest {
 
         // redirects from the old addresses (date with day) to the new ones
         Map<String, Integer> redirects = lastReport.section(Step.REDIRECTS).counts();
-        assertEquals(10, redirects.get("neu angelegt"), text);
+        assertEquals(12, redirects.get("neu angelegt"), text);
         assertEquals(1, redirects.get("in Nexura geändert, beibehalten"), text);
-        // private, password-protected, scheduled, draft
-        assertEquals(4, redirects.get("keine Weiterleitung (nicht öffentlich)"), text);
-        assertEquals("/2024/05/bilder-mehr", redirect("/2024/05/02/bilder-mehr").targetPath);
+        // scheduled, draft
+        assertEquals(2, redirects.get("keine Weiterleitung (nicht veröffentlicht)"), text);
+        // content is named, its address is not stored (#70)
+        assertEquals(content(ContentType.POST, "bilder-mehr").id, redirect("/2024/05/02/bilder-mehr").contentId);
+        assertNull(redirect("/2024/05/02/bilder-mehr").targetPath);
         assertEquals(301, redirect("/2024/05/02/bilder-mehr").statusCode);
-        assertEquals("/2015/03/klassisch", redirect("/2015/03/01/klassisch").targetPath);
+        assertEquals(content(ContentType.POST, "klassisch").id, redirect("/2015/03/01/klassisch").contentId);
         assertEquals("/category/groessere-projekte", redirect("/category/gr%C3%B6%C3%9Fere-projekte").targetPath);
         assertEquals("/category/tief-unten",
                 redirect("/category/gr%C3%B6%C3%9Fere-projekte/unterprojekt/tief-unten").targetPath);
         assertEquals("/tag/cafe", redirect("/schlagwort/caf%C3%A9").targetPath);
         assertEquals("/anders", redirect("/schlagwort/kunst-kultur").targetPath);
-        assertEquals(0L, count("select count(*) from redirect where source_path like '%nur-fuer-uns%'"
-                + " or source_path like '%mit-passwort%' or source_path like '%geplant%'", true));
+        // private and password-protected content: the app decides who may follow it
+        assertEquals(2L, count("select count(*) from redirect where content_id is not null and target_path is null"
+                + " and (source_path like '%nur-fuer-uns%' or source_path like '%mit-passwort%')", true));
+        assertEquals(0L, count("select count(*) from redirect where source_path like '%geplant%'", true));
         // pages keep their addresses: no redirect
         assertEquals(0L, count("select count(*) from redirect where source_path like '/verein%'", true));
     }
@@ -392,6 +396,9 @@ class WordPressImportTest {
         long leserVersion = user("leser").version;
         long redirectsBefore = count("select count(*) from redirect", true);
         long pageVersion = imported("page", 201).version;
+        // as an importer before #70 left it
+        inTx(() -> entityManager.createNativeQuery("UPDATE redirect SET content_id = NULL, target_path ="
+                + " '/2024/05/bilder-mehr' WHERE source_path = '/2024/05/02/bilder-mehr'").executeUpdate());
 
         ImportReport report = importer.run(options(false, EnumSet.allOf(Step.class), "wp_"));
         String text = report.markdown();
@@ -438,7 +445,9 @@ class WordPressImportTest {
         assertEquals(1, report.section(Step.MENUS).counts().get("aktualisiert"), text);
         assertEquals("Größere Vorhaben", items(menu("Service").id).get(5).label);
         assertEquals(1L, menu("Service").version);
-        assertEquals(10, report.section(Step.REDIRECTS).counts().get("unverändert"), text);
+        assertEquals(11, report.section(Step.REDIRECTS).counts().get("unverändert"), text);
+        assertEquals(1, report.section(Step.REDIRECTS).counts().get("aktualisiert"), text);
+        assertEquals(content(ContentType.POST, "bilder-mehr").id, redirect("/2024/05/02/bilder-mehr").contentId);
         assertEquals(redirectsBefore, count("select count(*) from redirect", true));
     }
 
@@ -549,8 +558,8 @@ class WordPressImportTest {
         String text = report.markdown();
         assertFalse(report.failed(), text);
         assertEquals("/{slug}", setting("permalink.post_pattern"));
-        // old and new addresses are the same for the 4 posts now (plus 3 pages, 2 categories)
-        assertEquals(9, report.section(Step.REDIRECTS).counts().get("keine Weiterleitung nötig"), text);
+        // old and new addresses are the same for the 6 posts now (plus 3 pages, 2 categories)
+        assertEquals(11, report.section(Step.REDIRECTS).counts().get("keine Weiterleitung nötig"), text);
         // only the tag added in runsOnlyTheSelectedSteps is new
         assertEquals(1, report.section(Step.REDIRECTS).counts().get("neu angelegt"), text);
         assertEquals("/tag/neu", redirect("/schlagwort/neu").targetPath);

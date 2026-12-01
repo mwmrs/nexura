@@ -22,9 +22,13 @@ public class Redirect extends PanacheEntityBase {
     @Column(name = "source_path")
     public String sourcePath;
 
-    /** Null for 410 Gone. */
+    /** A fixed target; null for 410 Gone and for redirects to content. */
     @Column(name = "target_path")
     public String targetPath;
+
+    /** The content it leads to, wherever that is now and only for its readers; null for a fixed target. */
+    @Column(name = "content_id")
+    public Long contentId;
 
     @Column(name = "status_code")
     public int statusCode;

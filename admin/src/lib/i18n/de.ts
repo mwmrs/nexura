@@ -466,6 +466,9 @@ export const de = {
   'redirect.sourceHint': 'Zum Beispiel /alte-seite, ohne Schrägstrich am Ende.',
   'redirect.target': 'Ziel',
   'redirect.targetHint': 'Ein Pfad dieser Website oder eine vollständige Adresse mit https://.',
+  'redirect.content': 'Inhalt: {title}',
+  'redirect.contentHint':
+    'Führt immer zur aktuellen Adresse des Inhalts, nur für Besucher, die ihn lesen dürfen.',
   'redirect.status': 'Art',
   'redirect.status.301': '301 – dauerhaft verschoben',
   'redirect.status.302': '302 – vorübergehend verschoben',
