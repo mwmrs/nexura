@@ -196,6 +196,10 @@ Je Upload startet die App zwei kurzlebige vips-Prozesse mit höchstens 512 MiB A
 zusammen 100–250 MiB. Der Heap muss deshalb deutlich unter dem Container-Limit bleiben. Wird
 der Speicher trotzdem knapp, beendet der Kernel zuerst vips (`oom_score_adj`), nicht die JVM.
 
+PostgreSQL und Garage haben beim Stoppen 60 Sekunden für ein sauberes Herunterfahren
+(`stop_grace_period`, Docker-Standard: 10 Sekunden). Die Einstellung gilt erst für neu erstellte
+Container, nach einem Update also `docker compose up -d` ausführen.
+
 ## Sichtbarkeit
 
 Neue Inhalte sind nur für Angemeldete lesbar (`members`), neue Medien geschützt. Für eine offene

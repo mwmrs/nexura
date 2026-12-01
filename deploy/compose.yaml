@@ -101,6 +101,8 @@ services:
     # UID of "postgres" in the alpine image. Running as this user from the start
     # means the entrypoint needs no capabilities (no chown, no su-exec).
     user: "70:70"
+    # Time for a clean shutdown (Docker's default is 10 s).
+    stop_grace_period: 60s
     environment:
       POSTGRES_DB: nexura
       POSTGRES_USER: postgres
@@ -133,6 +135,8 @@ services:
     <<: *hardening
     image: dxflrs/garage:v2.5.0@sha256:677e5b758e4425a325b811c425c026bf35a4bf42f7ddbaa773de3f4fd779a5a5
     user: "10002:10002"
+    # Time for a clean shutdown (Docker's default is 10 s).
+    stop_grace_period: 60s
     command: ["/garage", "server", "--single-node"]
     depends_on:
       volume-init:
