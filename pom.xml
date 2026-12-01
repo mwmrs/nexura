@@ -31,7 +31,7 @@
         <quarkus.platform.version>3.40.1.1</quarkus.platform.version>
         <quinoa.version>2.9.3</quinoa.version>
         <archunit.version>1.5.1</archunit.version>
-        <html-sanitizer.version>20261011.1</html-sanitizer.version>
+        <html-sanitizer.version>20261110.1</html-sanitizer.version>
         <java-otp.version>1.0.0</java-otp.version>
         <qrcodegen.version>1.8.0</qrcodegen.version>
 
