@@ -75,3 +75,12 @@ Subsystem details live in path-scoped files under `.claude/rules/` that load whe
 - Content access always goes through the central `AccessControl` service, which is applied inside the query (SPEC §6). Never filter lists after loading.
 - Keep dependencies few: justify each new one briefly before adding it. The enforcer rejects SNAPSHOT dependencies and requires dependency convergence. CI pins tool images by digest and actions by commit SHA.
 - Each milestone ends with a green `mvn verify`, updated docs, and a review against the checklist in [docs/security.md](docs/security.md). Update that file's status tables when you implement a security measure, and the matching rows of the ASVS 5.0 checklist [docs/asvs.md](docs/asvs.md) (its crypto, communication and logging inventories too).
+
+## GitHub issues (`gh`)
+
+`gh` on this machine is signed in with a token that may only read and write issues of `mwmrs/nexura` and `mwmrs/nexura-themes` (no code access, no push). Everything appears under the owner's name.
+
+- Reading is free: `gh issue list`, `gh issue view <number>`.
+- Create, comment, edit, close or reopen issues only after explicit approval; show the text or list first. Issue texts are in German.
+- Do not close code issues by hand: put `Fixes #<number>` (from the other repository `Fixes mwmrs/<repo>#<number>`) into the commit or PR text, so that the merge closes them. Use it only when all acceptance criteria are met, otherwise `Refs #<number>`.
+- Create issues with `gh api -X POST repos/<owner>/<repo>/issues`; `gh issue create` fails because the token has no contents permission.
