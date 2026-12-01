@@ -277,6 +277,15 @@ class WordPressImportTest {
         assertEquals(ContentStatus.DRAFT, draft.status);
         assertNull(draft.publishedAt);
 
+        // not named in --public-ids
+        assertEquals(Visibility.MEMBERS, draft.visibility);
+        assertEquals(Visibility.MEMBERS, content(ContentType.POST, "geplant").visibility);
+        assertTrue(text.contains("- 7 public (aus WordPress"), text);
+        assertTrue(text.contains("- 2 members (aus WordPress"), text);
+        assertTrue(text.contains("- 2 restricted (aus WordPress"), text);
+        assertTrue(text.contains("Beitrag 102 („Mit Passwort“): in --public-ids genannt, bleibt aber geschützt"), text);
+        assertTrue(text.contains("--public-ids: kein Beitrag und keine Seite mit der ID 9999"), text);
+
         Content classic = content(ContentType.POST, "klassisch");
         assertEquals("Ein Auszug", classic.excerpt);
         assertEquals(List.of("paragraph", "image", "gallery", "embed", "paragraph"), types(classic.body));
@@ -612,16 +621,38 @@ class WordPressImportTest {
     }
 
     @Test
+    @Order(13)
+    void withoutExceptionsEverythingIsForMembers() throws Exception {
+        WordPressSource.execute("UPDATE wp_options SET option_value = 'page' WHERE option_name = 'show_on_front'");
+        assertEquals(Visibility.PUBLIC, imported("post", 109).visibility);
+        sql("UPDATE content SET updated_by = NULL WHERE id = " + imported("page", 200).id);
+        ImportReport report = importer.run(options(false, EnumSet.of(Step.CONTENT, Step.SETTINGS), "wp_", Set.of()));
+        String text = report.markdown();
+        assertFalse(report.failed(), text);
+        assertEquals(Visibility.MEMBERS, imported("post", 109).visibility);
+        assertEquals(Visibility.RESTRICTED, imported("post", 102).visibility);
+        // edited in Nexura: keeps its visibility
+        assertEquals(Visibility.PUBLIC, content(ContentType.POST, "klassisch").visibility);
+        assertTrue(text.contains("- 0 public (aus WordPress"), text);
+        assertTrue(text.contains("Startseite ist die WordPress-Seite 200, die Gäste nicht sehen"), text);
+    }
+
+    @Test
     void masksAddressesInErrorMessages() {
         String message = Importer.safeMessage(new RuntimeException(new IllegalStateException(
                 "Key (lower(email))=(jemand@famz.test) already exists.")));
         assertEquals("IllegalStateException: Key (lower(email))=(<E-Mail-Adresse>) already exists.", message);
     }
 
+    /** Published content stays public, as named in {@code --public-ids}; 102 has a password, 9999 does not exist. */
     private static ImportOptions options(boolean dryRun, Set<Step> steps, String prefix) {
+        return options(dryRun, steps, prefix, Set.of(100L, 102L, 105L, 109L, 110L, 200L, 201L, 202L, 9999L));
+    }
+
+    private static ImportOptions options(boolean dryRun, Set<Step> steps, String prefix, Set<Long> publicIds) {
         return new ImportOptions(WordPressSource.jdbcUrl(), WordPressSource.READ_ONLY_USER,
                 WordPressSource.READ_ONLY_PASSWORD, prefix, Optional.of(uploads()), Optional.empty(), dryRun, false,
-                steps, Path.of("target"));
+                publicIds, steps, Path.of("target"));
     }
 
     private void sql(String statement) {

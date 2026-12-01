@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -63,6 +64,9 @@ class ImportOptionsTest {
         assertEquals(EnumSet.of(Step.USERS, Step.SETTINGS), options.steps());
         assertTrue(options.dryRun());
         assertEquals(Path.of("/tmp/r"), options.reportDir());
+        assertEquals(Set.of(), options.publicIds());
+        assertEquals(Set.of(12L, 34L), parse(with("--public-ids=34,12,12"), Map.of(ImportOptions.PASSWORD_ENV, "x"))
+                .publicIds());
         assertEquals("famz.test", options.siteUrl().orElseThrow().getHost());
     }
 
@@ -72,6 +76,9 @@ class ImportOptionsTest {
         assertThrows(UsageException.class, () -> parse(with("--only=users,posts"), env));
         assertThrows(UsageException.class, () -> parse(with("--unknown"), env));
         assertThrows(UsageException.class, () -> parse(with("--dry-run=yes"), env));
+        for (String ids : List.of("", "1,", "impressum", "1;2", "-1", "1, 2", "1234567890123456789")) {
+            assertThrows(UsageException.class, () -> parse(with("--public-ids=" + ids), env), ids);
+        }
         assertThrows(UsageException.class, () -> parse(with("--wp-site-url=ftp://famz.test"), env));
         assertThrows(UsageException.class, () -> parse(List.of("--wp-user=reader", "--only=users"), env));
         assertThrows(UsageException.class, () -> parse(List.of("--wp-jdbc-url=jdbc:mysql://db/wp", "--wp-user=r"), env));

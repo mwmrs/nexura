@@ -430,6 +430,16 @@ an `--wp-site-url` und den WordPress-Optionen `home`/`siteurl`; sie werden zu Pf
 werden in Nexura-Dokumente umgewandelt; was keine Entsprechung hat (dynamische Blöcke, Audio und
 Video, fremde Embeds), nennt der Bericht.
 
+**Sichtbarkeit:** Importierte Inhalte sind nur für Angemeldete lesbar (`members`). Was Gäste sehen
+sollen, nennt `--public-ids=12,34` mit den WordPress-IDs der Beiträge und Seiten, z. B. Impressum,
+Datenschutz und die statische Startseite; die Option bei jedem Lauf gleich angeben, sonst schützt
+der nächste Lauf diese Inhalte wieder. Private und passwortgeschützte Inhalte bleiben immer
+`restricted`. Für eine offene Website stellt `NEXURA_CONTENT_DEFAULT_VISIBILITY=public` den Standard
+um. Medien sind nur öffentlich, wenn ein veröffentlichter, für Gäste lesbarer Inhalt sie verwendet
+oder verlinkt. Der Bericht nennt die Anzahl je Stufe. Einen Inhalt, der in Nexura bearbeitet wurde,
+ändert der Importer nicht mehr. Importieren, solange die Instanz nicht aus dem Internet erreichbar
+ist: Was einmal öffentlich war, kann in Caches bleiben.
+
 Zuerst mit `--dry-run`: Er liest und wandelt alles um und schreibt nichts außer dem Bericht. Mit
 `--only=users,terms` laufen nur die genannten Schritte. Der Bericht (`import-report-<zeit>.md`, auch
 auf der Konsole) nennt Anzahlen, verknüpfte und übersprungene Benutzer, geänderte Slugs und nicht

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.IntNode;
 import com.fasterxml.jackson.databind.node.TextNode;
 import de.mwmrs.nexura.core.importing.ImportMappings;
+import de.mwmrs.nexura.core.importing.ImportedRedirects;
 import de.mwmrs.nexura.core.importing.ImportedSettings;
 import de.mwmrs.nexura.core.importing.Mapping;
 import de.mwmrs.nexura.core.setting.SettingsService;
@@ -34,8 +35,11 @@ public class SettingsStep implements ImportStep {
     private final ImportedSettings settings;
     private final ImportMappings mappings;
     private final SettingsService current;
+    private final ImportedRedirects redirects;
 
-    SettingsStep(ImportedSettings settings, ImportMappings mappings, SettingsService current) {
+    SettingsStep(ImportedSettings settings, ImportMappings mappings, SettingsService current,
+            ImportedRedirects redirects) {
+        this.redirects = redirects;
         this.settings = settings;
         this.mappings = mappings;
         this.current = current;
@@ -139,6 +143,10 @@ public class SettingsStep implements ImportStep {
             report.remark(NOT_TAKEN, "Startseite ist die WordPress-Seite " + page
                     + ", die (noch) nicht importiert ist; die Startseite bleibt unverändert");
             return Optional.empty();
+        }
+        if (redirects.publicPath(mapping.get().targetId()).isEmpty()) {
+            report.remark("Hinweise", "Startseite ist die WordPress-Seite " + page + ", die Gäste nicht sehen; sie"
+                    + " bekommen stattdessen die Beitragsliste (siehe --public-ids)");
         }
         return Optional.of(Long.toString(mapping.get().targetId()));
     }
