@@ -175,7 +175,7 @@ public class MediaStep implements ImportStep {
                         skip(context.report(), label, "Datei fehlt oder liegt außerhalb von --wp-extra-dir");
                         return;
                     }
-                    importFile(path.get(), new ImportedMedia.ImportedFile(ImportedMedia.pathId(url),
+                    importFile(path.get(), new ImportedMedia.ImportedFile(ImportMappings.pathId(url),
                             displayName(path.get(), replacement.isPresent()), MediaIngest.sha256(path.get()),
                             null, null, null, null), context, label);
                 });

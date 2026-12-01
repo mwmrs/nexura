@@ -90,7 +90,7 @@ final class WpLinks implements Links {
         }
         Optional<String> extra = extraPath(url);
         if (extra.isPresent()) {
-            return ref(ImportedMedia.pathId(extra.get())).<Upload>map(WpLinks::imported)
+            return ref(ImportMappings.pathId(extra.get())).<Upload>map(WpLinks::imported)
                     .orElseGet(() -> new Upload.Skipped(DocumentBuilder.filename(path), "nicht importiert"));
         }
         if (!path.startsWith(UPLOADS)) {

@@ -1,7 +1,9 @@
 package de.mwmrs.nexura.core.importing;
 
+import de.mwmrs.nexura.core.media.MediaIngest;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.Optional;
@@ -13,12 +15,21 @@ import java.util.Optional;
 @ApplicationScoped
 public class ImportMappings {
 
+    /** Limit of {@code import_mapping.source_id}. */
+    static final int MAX_SOURCE_ID = 200;
+
     private final EntityManager entityManager;
     private final Clock clock;
 
     ImportMappings(EntityManager entityManager, Clock clock) {
         this.entityManager = entityManager;
         this.clock = clock;
+    }
+
+    /** The source ID of a record that is identified by its path; long paths are shortened to a hash. */
+    public static String pathId(String path) {
+        return path.length() <= MAX_SOURCE_ID ? path
+                : "sha256:" + MediaIngest.sha256(path.getBytes(StandardCharsets.UTF_8));
     }
 
     public Optional<Mapping> find(String system, String type, String sourceId) {

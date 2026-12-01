@@ -14,6 +14,8 @@ import de.mwmrs.nexura.core.content.Content;
 import de.mwmrs.nexura.core.content.ContentStatus;
 import de.mwmrs.nexura.core.content.ContentType;
 import de.mwmrs.nexura.core.content.Visibility;
+import de.mwmrs.nexura.core.importing.ImportedRedirects;
+import de.mwmrs.nexura.core.importing.Outcome;
 import de.mwmrs.nexura.core.media.Media;
 import de.mwmrs.nexura.core.media.MediaFormat;
 import de.mwmrs.nexura.core.media.MediaStorage;
@@ -82,6 +84,9 @@ class WordPressImportTest {
 
     @Inject
     MediaStorage storage;
+
+    @Inject
+    ImportedRedirects redirects;
 
     /** The migrator role, which may create tables (the comments plugin's own migration). */
     @Inject
@@ -666,6 +671,18 @@ class WordPressImportTest {
         assertEquals(Visibility.PUBLIC, content(ContentType.POST, "klassisch").visibility);
         assertTrue(text.contains("- 0 public (aus WordPress"), text);
         assertTrue(text.contains("Startseite ist die WordPress-Seite 200, die Gäste nicht sehen"), text);
+    }
+
+    @Test
+    @Order(14)
+    void redirectsFromVeryLongAddresses() {
+        String source = "/index.php/2025/02/19/" + "a".repeat(250);
+        assertEquals(Outcome.CREATED, inTx(() -> redirects.put("wordpress", source, "/kurz", null)));
+        assertEquals(Outcome.UNCHANGED, inTx(() -> redirects.put("wordpress", source, "/kurz", null)));
+        assertEquals(Outcome.UPDATED, inTx(() -> redirects.put("wordpress", source, "/neu", null)));
+        assertEquals("/neu", redirect(source).targetPath);
+        // another long address with the same beginning is a record of its own
+        assertEquals(Outcome.CREATED, inTx(() -> redirects.put("wordpress", source + "b", "/neu", null)));
     }
 
     @Test

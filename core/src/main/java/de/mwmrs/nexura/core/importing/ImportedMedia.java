@@ -11,7 +11,6 @@ import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
 import jakarta.persistence.EntityManager;
-import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -41,23 +40,15 @@ public class ImportedMedia {
     static final int MAX_ALT = 1000;
     static final int MAX_CAPTION = 2000;
     static final int MAX_FILENAME = 255;
-    /** Limit of {@code import_mapping.source_id}. */
-    static final int MAX_SOURCE_ID = 200;
 
     /**
      * A file from the source.
      *
-     * @param sourceId the attachment ID, or {@link #pathId} of a file outside the media library
+     * @param sourceId the attachment ID, or {@link ImportMappings#pathId} of a file outside the media library
      * @param sha256   hex SHA-256 of the source bytes ({@link MediaIngest#sha256})
      */
     public record ImportedFile(String sourceId, String filename, String sha256, String alt, String caption,
             Long uploadedBy, OffsetDateTime createdAt) {
-    }
-
-    /** Source ID of a file that has no attachment: its path, which starts with a slash, unlike an ID. */
-    public static String pathId(String path) {
-        return path.length() <= MAX_SOURCE_ID ? path
-                : "sha256:" + MediaIngest.sha256(path.getBytes(StandardCharsets.UTF_8));
     }
 
     private final EntityManager entityManager;
