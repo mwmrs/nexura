@@ -228,6 +228,18 @@ public interface NexuraConfig {
         @WithDefault("10485760")
         long maxUploadSize();
 
+        /** Largest audio or video file in bytes; above {@link #maxUploadSize()} it is uploaded in parts. */
+        @WithDefault("1073741824")
+        long maxAvSize();
+
+        /** Parts (8 MiB each, held in memory) of such uploads received at the same time. */
+        @WithDefault("4")
+        int uploadParts();
+
+        /** An unfinished upload without activity for this long is discarded. */
+        @WithDefault("PT24H")
+        Duration uploadExpiry();
+
         /** Largest JPEG, PNG or GIF in pixels (width × height), checked before decoding. */
         @WithDefault("25000000")
         long maxPixels();

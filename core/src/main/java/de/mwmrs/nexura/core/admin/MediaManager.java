@@ -225,27 +225,37 @@ public class MediaManager {
         media.visibility = visibility;
         media.uploadedBy = viewer.userId();
         storage.put(media.storageKey, stored, format);
+        UploadResult result;
         try {
-            return QuarkusTransaction.requiringNew().call(() -> {
-                // Two identical uploads at the same time: the second one finds the first.
-                entityManager.createNativeQuery("SELECT pg_advisory_xact_lock(hashtextextended(?1, 0))")
-                        .setParameter(1, sha256)
-                        .getSingleResult();
-                Optional<Media> raced = duplicate(viewer, sha256);
-                if (raced.isPresent()) {
-                    removeQuietly(media.storageKey);
-                    return new UploadResult(detail(viewer, raced.get()), false);
-                }
-                entityManager.persist(media);
-                entityManager.flush();
-                entityManager.refresh(media);
-                pluginEvents.fire(new MediaUploaded(media.id, media.publicId, media.format.mimeType()));
-                return new UploadResult(detail(viewer, media), true);
-            });
+            result = QuarkusTransaction.requiringNew().call(() -> insertOrFind(viewer, media));
         } catch (RuntimeException e) {
             removeQuietly(media.storageKey);
             throw e;
         }
+        if (!result.created()) {
+            removeQuietly(media.storageKey);
+        }
+        return result;
+    }
+
+    /**
+     * Inserts the medium, or finds an identical one the viewer may see; the caller then removes the
+     * stored object after the commit. Runs in the caller's transaction.
+     */
+    UploadResult insertOrFind(Viewer viewer, Media media) {
+        // Two identical uploads at the same time: the second one finds the first.
+        entityManager.createNativeQuery("SELECT pg_advisory_xact_lock(hashtextextended(?1, 0))")
+                .setParameter(1, media.sha256)
+                .getSingleResult();
+        Optional<Media> raced = duplicate(viewer, media.sha256);
+        if (raced.isPresent()) {
+            return new UploadResult(detail(viewer, raced.get()), false);
+        }
+        entityManager.persist(media);
+        entityManager.flush();
+        entityManager.refresh(media);
+        pluginEvents.fire(new MediaUploaded(media.id, media.publicId, media.format.mimeType()));
+        return new UploadResult(detail(viewer, media), true);
     }
 
     /** Replaces alt text, caption and visibility. */
@@ -328,16 +338,24 @@ public class MediaManager {
     }
 
     /** Records the rejected upload and answers with the rule it breaks, as a 422 for {@code file}. */
-    private InvalidInputException reject(Viewer viewer, Client client, Reason reason) {
-        events.record(Type.MEDIA_REJECTED, viewer.userId(), ipHasher.hash(client.ip()),
-                Map.of("reason", reason.name().toLowerCase(Locale.ROOT)));
-        return new InvalidInputException("file", switch (reason) {
+    InvalidInputException reject(Viewer viewer, Client client, Reason reason) {
+        return reject(viewer, client, reason, switch (reason) {
             case UNSUPPORTED_TYPE -> "must be a JPEG, PNG, GIF, WebP, PDF, MP3, M4A, MP4 or WebM file";
-            case TOO_LARGE -> "must not be larger than " + megabytes(config.maxUploadSize()) + " MB";
+            case TOO_LARGE -> tooLarge(config.maxUploadSize());
             case TOO_MANY_PIXELS -> "must not have more than " + megapixels(config.maxPixels())
                     + " megapixels (WebP: " + megapixels(config.maxWebpPixels()) + ")";
             case DAMAGED -> "is damaged or does not match its file type";
         });
+    }
+
+    InvalidInputException reject(Viewer viewer, Client client, Reason reason, String message) {
+        events.record(Type.MEDIA_REJECTED, viewer.userId(), ipHasher.hash(client.ip()),
+                Map.of("reason", reason.name().toLowerCase(Locale.ROOT)));
+        return new InvalidInputException("file", message);
+    }
+
+    static String tooLarge(long limit) {
+        return "must not be larger than " + megabytes(limit) + " MB";
     }
 
     private static String megabytes(long bytes) {
@@ -352,7 +370,7 @@ public class MediaManager {
         return value == Math.rint(value) ? Long.toString((long) value) : String.format(Locale.ROOT, "%.1f", value);
     }
 
-    private void removeQuietly(String key) {
+    void removeQuietly(String key) {
         try {
             storage.delete(key);
         } catch (RuntimeException e) {
@@ -375,7 +393,7 @@ public class MediaManager {
         }
     }
 
-    private static void requireUpload(Viewer viewer) {
+    static void requireUpload(Viewer viewer) {
         if (!viewer.isAuthenticated()
                 || (viewer.role() != Role.ADMIN && viewer.role() != Role.EDITOR && viewer.role() != Role.AUTHOR)) {
             throw new ActionForbiddenException("upload media");
@@ -396,7 +414,7 @@ public class MediaManager {
         }
     }
 
-    private static String text(String value, String field, int max, List<Violation> violations) {
+    static String text(String value, String field, int max, List<Violation> violations) {
         if (value == null || value.isBlank()) {
             return null;
         }
@@ -409,6 +427,12 @@ public class MediaManager {
 
     /** The name without any path and control characters, for display only. */
     static String filename(String value, MediaFormat format) {
+        String name = cleanName(value);
+        return name.isEmpty() || name.equals(".") || name.equals("..") ? "datei." + format.extension() : name;
+    }
+
+    /** Like {@link #filename}, but empty if nothing remains. */
+    static String cleanName(String value) {
         String name = value == null ? "" : value;
         name = name.substring(Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\')) + 1);
         name = name.codePoints()
@@ -416,12 +440,8 @@ public class MediaManager {
                 .collect(StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append)
                 .toString()
                 .strip();
-        if (name.isEmpty() || name.equals(".") || name.equals("..")) {
-            name = "datei." + format.extension();
-        }
         return name.length() > MAX_FILENAME ? name.substring(0, MAX_FILENAME) : name;
     }
-
 
     private Map<Long, String> uploaderNames(List<Media> media) {
         List<Long> ids = media.stream().map(m -> m.uploadedBy).filter(id -> id != null).distinct().toList();

@@ -1,5 +1,6 @@
 package de.mwmrs.nexura.app.web;
 
+import de.mwmrs.nexura.core.admin.MediaUploads;
 import de.mwmrs.nexura.core.auth.KeyRing;
 import de.mwmrs.nexura.core.config.NexuraConfig;
 import de.mwmrs.nexura.core.site.SecurityTxt;
@@ -75,6 +76,17 @@ public class WebConfigGuard {
         if (config.media().maxUploadSize() + MULTIPART_ENVELOPE > maxBodySize) {
             violations.add("quarkus.http.limits.max-body-size must exceed nexura.media.max-upload-size by at least "
                     + MULTIPART_ENVELOPE + " bytes");
+        }
+        if (MediaUploads.PART_SIZE > maxBodySize) {
+            violations.add("quarkus.http.limits.max-body-size must not be smaller than an upload part of "
+                    + MediaUploads.PART_SIZE + " bytes");
+        }
+        if (config.media().maxAvSize() < 1
+                || config.media().maxAvSize() > (long) MediaUploads.PART_SIZE * MediaUploads.MAX_PARTS) {
+            violations.add("nexura.media.max-av-size must fit into " + MediaUploads.MAX_PARTS + " upload parts");
+        }
+        if (config.media().uploadParts() < 1) {
+            violations.add("nexura.media.upload-parts must be at least 1");
         }
         return violations;
     }

@@ -2,15 +2,20 @@ package de.mwmrs.nexura.core.media;
 
 import de.mwmrs.nexura.core.config.NexuraConfig;
 import jakarta.enterprise.context.ApplicationScoped;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.UUID;
 import software.amazon.awssdk.core.ResponseInputStream;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.CompletedPart;
 import software.amazon.awssdk.services.s3.model.GetObjectResponse;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
+import software.amazon.awssdk.services.s3.model.S3Exception;
 
 /**
  * Files in the private bucket (SPEC §11): {@code media/{uuid}/original.{ext}} and the variants
@@ -84,5 +89,59 @@ public class MediaStorage {
 
     public void delete(String key) {
         s3.deleteObject(request -> request.bucket(bucket).key(key));
+    }
+
+    /** Starts an upload in parts and returns its S3 upload ID. */
+    public String startMultipart(String key, MediaFormat format) {
+        return s3.createMultipartUpload(request -> request.bucket(bucket).key(key).contentType(format.mimeType()))
+                .uploadId();
+    }
+
+    /** Stores one part (not copied again) and returns its ETag; empty if the upload no longer exists. */
+    public Optional<String> putPart(String key, String uploadId, int number, byte[] data) {
+        try {
+            return Optional.of(s3.uploadPart(request -> request.bucket(bucket).key(key).uploadId(uploadId)
+                            .partNumber(number).contentLength((long) data.length),
+                    RequestBody.fromContentProvider(() -> new ByteArrayInputStream(data), data.length,
+                            "application/octet-stream")).eTag());
+        } catch (S3Exception e) {
+            // Garage answers before the part is sent completely; the error code is not always readable then.
+            if (e.statusCode() == 404) {
+                return Optional.empty();
+            }
+            throw e;
+        }
+    }
+
+    /** Joins the parts (ETag by number); false if the upload no longer exists, e.g. already completed. */
+    public boolean completeMultipart(String key, String uploadId, Map<Integer, String> parts) {
+        var completed = new TreeMap<>(parts).entrySet().stream()
+                .map(part -> CompletedPart.builder().partNumber(part.getKey()).eTag(part.getValue()).build())
+                .toList();
+        try {
+            s3.completeMultipartUpload(request -> request.bucket(bucket).key(key).uploadId(uploadId)
+                    .multipartUpload(upload -> upload.parts(completed)));
+            return true;
+        } catch (S3Exception e) {
+            if (isNoSuchUpload(e)) {
+                return false;
+            }
+            throw e;
+        }
+    }
+
+    /** Discards the parts of an upload; no error if it no longer exists. */
+    public void abortMultipart(String key, String uploadId) {
+        try {
+            s3.abortMultipartUpload(request -> request.bucket(bucket).key(key).uploadId(uploadId));
+        } catch (S3Exception e) {
+            if (!isNoSuchUpload(e)) {
+                throw e;
+            }
+        }
+    }
+
+    private static boolean isNoSuchUpload(S3Exception e) {
+        return e.awsErrorDetails() != null && "NoSuchUpload".equals(e.awsErrorDetails().errorCode());
     }
 }

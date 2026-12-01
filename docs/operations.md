@@ -216,6 +216,9 @@ Dateien liegen im privaten Garage-Bucket `media` und werden nur über die App au
 | Einstellung | Standard | Bedeutung |
 |---|---|---|
 | `NEXURA_MEDIA_MAX_UPLOAD_SIZE` | `10485760` | größter Upload in Bytes; `quarkus.http.limits.max-body-size` (11M) muss mindestens 64 KiB darüber liegen |
+| `NEXURA_MEDIA_MAX_AV_SIZE` | `1073741824` | größte Audio- oder Videodatei in Bytes; über `NEXURA_MEDIA_MAX_UPLOAD_SIZE` geht sie in Teilen von 8 MiB hoch, auch das Body-Limit muss einen Teil zulassen |
+| `NEXURA_MEDIA_UPLOAD_PARTS` | `4` | Teile, die gleichzeitig angenommen werden; jeder belegt 8 MiB Heap |
+| `NEXURA_MEDIA_UPLOAD_EXPIRY` | `PT24H` | unfertige Uploads ohne Aktivität werden danach verworfen |
 | `NEXURA_MEDIA_MAX_PIXELS` / `NEXURA_MEDIA_MAX_WEBP_PIXELS` | `25000000` / `12000000` | Pixelgrenze vor dem Dekodieren |
 | `NEXURA_MEDIA_WORKERS` | `1` | gleichzeitige Bildverarbeitungen; je Worker Speicher einplanen |
 | `NEXURA_MEDIA_TIMEOUT` | `PT30S` | Abbruch einer Bildverarbeitung |
@@ -224,6 +227,10 @@ Dateien liegen im privaten Garage-Bucket `media` und werden nur über die App au
 | `NEXURA_MEDIA_WIDTHS` / `NEXURA_MEDIA_VARIANT_QUALITY` | `320,640,960,1280,1920` / `80` | Breiten und WebP-Qualität der Bildvarianten; sie liegen nach der ersten Anfrage im Bucket (eine Änderung der Qualität gilt nur für neue Varianten) |
 | `NEXURA_MEDIA_MAX_STREAMS` | `8` | Audio- und Videodateien, die gleichzeitig als Ganzes (ohne `Range`) gesendet werden; Player fordern Teile an und sind nicht begrenzt |
 | `NEXURA_MEDIA_S3_ENDPOINT` | `http://garage:3900` | S3-Endpunkt (Garage, Path-Style) |
+
+Der Abschluss eines Uploads in Teilen liest die Datei einmal aus Garage, um sie zu prüfen. Bricht
+ein Proxy die Anfrage vorher ab, fragt das Admin bis zu fünf Minuten lang nach. Unfertige Uploads
+belegen Platz in Garage, bis sie verworfen werden.
 
 Die S3-Schlüssel kommen aus den Secrets `s3_access_key` und `s3_secret_key`; ohne sie startet
 die App nicht.

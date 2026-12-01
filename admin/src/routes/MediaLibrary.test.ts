@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { forgetMedia } from '../lib/media/media';
 import { Router } from '../lib/router.svelte';
 import { page, problem, signIn, stubApi } from '../testing/api';
-import { file, ID, medium } from '../testing/media';
+import { file, ID, largeFile, medium } from '../testing/media';
 import MediaLibrary from './MediaLibrary.svelte';
 
 function show(path = '/admin/media') {
@@ -125,6 +125,161 @@ describe('MediaLibrary', () => {
 
     expect(await screen.findAllByText(/Zu viele Uploads/)).toHaveLength(2);
     expect(requests.filter((r) => r.method === 'POST')).toHaveLength(1);
+  });
+
+  const MIB = 1024 * 1024;
+  const UPLOAD = '9c1d5c2e-1a3d-4c8e-9f00-000000000009';
+  const UPLOADS = '/api/v1/media/uploads';
+
+  async function choose(...files: File[]) {
+    const input = (await screen.findByLabelText('Dateien auswählen')) as HTMLInputElement;
+    Object.defineProperty(input, 'files', { value: files });
+    await fireEvent.change(input);
+  }
+
+  /** Answers like the server; `part` can answer a part differently. */
+  function stubParts(
+    part: (number: number, call: number) => Response | null | Promise<Response | null>,
+  ) {
+    let call = 0;
+    return stubApi(async (request, url) => {
+      if (request.method === 'POST' && url.pathname === UPLOADS) {
+        return Response.json({ id: UPLOAD, partSize: 8 * MIB }, { status: 201 });
+      }
+      const number = /\/parts\/(\d+)$/.exec(url.pathname)?.[1];
+      if (number !== undefined) {
+        return (await part(Number(number), ++call)) ?? new Response(null, { status: 204 });
+      }
+      if (url.pathname.endsWith('/complete')) {
+        return Response.json(medium({ filename: 'film.mp4', mimeType: 'video/mp4' }), {
+          status: 201,
+        });
+      }
+      return request.method === 'DELETE' ? new Response(null, { status: 204 }) : page([]);
+    });
+  }
+
+  const sent = (requests: Request[]) =>
+    requests
+      .filter((r) => r.method !== 'GET')
+      .map((r) => `${r.method} ${new URL(r.url).pathname.replace(`${UPLOADS}/${UPLOAD}`, '…')}`);
+
+  it('uploads large audio and video in parts and shows the progress', async () => {
+    signIn('author');
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const requests = stubParts(async (number) => {
+      if (number === 2) {
+        await held;
+      }
+      return null;
+    });
+    show();
+    await choose(largeFile('film.mp4', 'video/mp4', 20 * MIB));
+
+    expect(await screen.findByText('33 %')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: 'film.mp4' })).toHaveValue(33);
+    release();
+    expect(await screen.findByText(/hochgeladen$/)).toBeInTheDocument();
+    expect(sent(requests)).toEqual([
+      `POST ${UPLOADS}`,
+      'PUT …/parts/1',
+      'PUT …/parts/2',
+      'PUT …/parts/3',
+      'POST …/complete',
+    ]);
+    const start = requests.find((r) => r.method === 'POST')!;
+    expect(await start.json()).toEqual({
+      filename: 'film.mp4',
+      sizeBytes: 20 * MIB,
+      visibility: 'protected',
+    });
+    const parts = requests.filter((r) => r.method === 'PUT');
+    expect(parts[0]!.headers.get('Content-Type')).toBe('application/octet-stream');
+    expect(parts[0]!.headers.get('X-CSRF-Token')).toBe('token');
+    expect(await parts[2]!.text()).toBe(`${16 * MIB}-${20 * MIB}`);
+  });
+
+  it('sends images and small files as a whole', async () => {
+    signIn('author');
+    const requests = stubApi((request) =>
+      request.method === 'POST' ? Response.json(medium(), { status: 201 }) : page([]),
+    );
+    show();
+    await choose(
+      largeFile('foto.jpg', 'image/jpeg', 11 * MIB),
+      largeFile('plan.pdf', 'application/pdf', 11 * MIB),
+      largeFile('folge.mp3', 'audio/mpeg', 10 * MIB),
+    );
+    await vi.waitFor(() => expect(screen.getAllByText(/hochgeladen$/)).toHaveLength(3));
+    expect(sent(requests)).toEqual(Array(3).fill('POST /api/v1/media'));
+  });
+
+  it('sends a part again after a server error', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      signIn('author');
+      const requests = stubParts((_number, call) => (call <= 2 ? problem(503) : null));
+      show();
+      await choose(largeFile('folge.mp3', 'audio/mpeg', 11 * MIB));
+      await vi.advanceTimersByTimeAsync(1000);
+      await vi.advanceTimersByTimeAsync(4000);
+      expect(await screen.findByText(/hochgeladen$/)).toBeInTheDocument();
+      expect(sent(requests).filter((r) => r === 'PUT …/parts/1')).toHaveLength(3);
+      expect(sent(requests)).not.toContain('DELETE …');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('discards a rejected upload at once', async () => {
+    signIn('author');
+    const requests = stubParts(() =>
+      problem(422, {
+        errors: [{ field: 'file', message: 'must be an MP3, M4A, MP4 or WebM file' }],
+      }),
+    );
+    show();
+    await choose(largeFile('film.mov', 'video/quicktime', 11 * MIB));
+    expect(await screen.findByText(/dürfen nur MP3/)).toBeInTheDocument();
+    expect(sent(requests)).toEqual([`POST ${UPLOADS}`, 'PUT …/parts/1', 'DELETE …']);
+  });
+
+  it('aborts a large upload and goes on with the next file', async () => {
+    signIn('author');
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const requests = stubApi(async (request, url) => {
+      if (url.pathname === UPLOADS) {
+        return Response.json({ id: UPLOAD, partSize: 8 * MIB }, { status: 201 });
+      }
+      if (request.method === 'PUT') {
+        await held;
+        return new Response(null, { status: 204 });
+      }
+      if (request.method === 'DELETE') {
+        return new Response(null, { status: 204 });
+      }
+      return request.method === 'POST' ? Response.json(medium(), { status: 201 }) : page([]);
+    });
+    show();
+    await choose(largeFile('film.mp4', 'video/mp4', 20 * MIB), file('eins.png'));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Abbrechen' }));
+    release();
+
+    expect(await screen.findByText(/abgebrochen/)).toBeInTheDocument();
+    expect(await screen.findByText(/hochgeladen$/)).toBeInTheDocument();
+    expect(sent(requests)).toContain('DELETE …');
+    expect(sent(requests)).not.toContain('POST …/complete');
+  });
+
+  it('stops after too many unfinished uploads', async () => {
+    signIn('author');
+    const requests = stubApi((request) => (request.method === 'POST' ? problem(429) : page([])));
+    show();
+    await choose(largeFile('film.mp4', 'video/mp4', 20 * MIB), file('eins.png'));
+    expect(await screen.findAllByText(/Zu viele Uploads/)).toHaveLength(2);
+    expect(sent(requests)).toEqual([`POST ${UPLOADS}`]);
   });
 
   it('saves alt text and visibility with the version and shows where the medium is used', async () => {

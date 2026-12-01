@@ -1,6 +1,8 @@
 import { api } from '../api/client';
-import { problemMessage, ruleMessage, send, type Problem } from '../api/problem';
+import { problemMessage, ruleMessage, send, type Outcome, type Problem } from '../api/problem';
 import type { components } from '../api/schema';
+import { t } from '../i18n';
+import { goesInParts, uploadInParts } from './parts';
 
 export type Media = components['schemas']['MediaDetail'];
 export type MediaVisibility = components['schemas']['MediaVisibility'];
@@ -58,12 +60,14 @@ export function uploadMessage(problem: Problem): string {
 
 /**
  * Uploads the files one after another (SPEC §11): every waiting request would hold its file
- * in the server's temporary directory. After the upload limit (429) the rest is not sent.
+ * in the server's temporary directory. Large audio and video files go up in parts. After the
+ * upload limit (429) the rest is not sent.
  */
 export async function uploadFiles(
   files: File[],
   visibility: MediaVisibility,
   onEach: (outcome: UploadOutcome, index: number) => void = () => {},
+  onProgress: (percent: number, index: number, abort: () => void) => void = () => {},
 ): Promise<UploadOutcome[]> {
   const outcomes: UploadOutcome[] = [];
   let limited: string | null = null;
@@ -72,13 +76,17 @@ export async function uploadFiles(
     if (limited !== null) {
       outcome = { file, status: 'failed', message: limited };
     } else {
-      const form = new FormData();
-      form.append('file', file);
-      form.append('visibility', visibility);
+      const controller = new AbortController();
       try {
-        const result = await send(
-          api.POST('/api/v1/media', { body: { visibility }, bodySerializer: () => form }),
-        );
+        let result: Outcome<Media>;
+        if (goesInParts(file)) {
+          const progress = (percent: number) =>
+            onProgress(percent, index, () => controller.abort());
+          progress(0);
+          result = await uploadInParts(file, visibility, progress, controller.signal);
+        } else {
+          result = await uploadWhole(file, visibility);
+        }
         if (result.ok) {
           remember([result.data]);
           outcome = {
@@ -96,7 +104,9 @@ export async function uploadFiles(
         outcome = {
           file,
           status: 'failed',
-          message: problemMessage({ status: 0, type: 'about:blank', errors: [] }),
+          message: controller.signal.aborted
+            ? t('media.aborted')
+            : problemMessage({ status: 0, type: 'about:blank', errors: [] }),
         };
       }
     }
@@ -104,6 +114,13 @@ export async function uploadFiles(
     onEach(outcome, index);
   }
   return outcomes;
+}
+
+function uploadWhole(file: File, visibility: MediaVisibility): Promise<Outcome<Media>> {
+  const form = new FormData();
+  form.append('file', file);
+  form.append('visibility', visibility);
+  return send(api.POST('/api/v1/media', { body: { visibility }, bodySerializer: () => form }));
 }
 
 // Media by ID for the editor's previews and the featured image; filled by lists and uploads.

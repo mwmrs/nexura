@@ -332,15 +332,18 @@ export const de = {
   'media.drop': 'Dateien hierher ziehen oder',
   'media.chooseFiles': 'Dateien auswählen',
   'media.dropHint':
-    'JPEG, PNG, GIF, WebP, PDF, MP3, M4A, MP4 oder WebM, höchstens 10 MB je Datei. Audio und Video werden unverändert gespeichert: Angaben wie Aufnahmeort und Gerät bleiben in der Datei.',
+    'JPEG, PNG, GIF, WebP, PDF, MP3, M4A, MP4 oder WebM. Bilder und PDF höchstens 10 MB, Audio und Video höchstens 1 GB je Datei. Audio und Video werden unverändert gespeichert: Angaben wie Aufnahmeort und Gerät bleiben in der Datei.',
   'media.dropImagesHint': 'JPEG, PNG, GIF oder WebP, höchstens 10 MB je Datei.',
   'media.dropAudioHint':
-    'MP3 oder M4A, höchstens 10 MB je Datei. Angaben in der Datei bleiben erhalten.',
+    'MP3 oder M4A, höchstens 1 GB je Datei. Angaben in der Datei bleiben erhalten.',
   'media.dropVideoHint':
-    'MP4 oder WebM, höchstens 10 MB je Datei. Angaben wie Aufnahmeort und Gerät bleiben in der Datei.',
+    'MP4 oder WebM, höchstens 1 GB je Datei. Angaben wie Aufnahmeort und Gerät bleiben in der Datei.',
   'media.uploadVisibility': 'Sichtbarkeit neuer Dateien',
   'media.waiting': 'wartet',
   'media.uploading': 'wird hochgeladen …',
+  'media.processing': 'wird geprüft …',
+  'media.abort': 'Abbrechen',
+  'media.aborted': 'abgebrochen',
   'media.created': 'hochgeladen',
   'media.existing': 'war schon in der Mediathek',
   'media.empty': 'Keine Medien gefunden.',

@@ -52,6 +52,16 @@ class WebConfigGuardTest {
                 .size());
     }
 
+    @Test
+    void uploadPartsMustFit() {
+        // Only the part is too large for this body limit.
+        assertTrue(WebConfigGuard.check(config(Map.of("nexura.media.max-upload-size", "1000000")), 5_000_000)
+                .getFirst().contains("upload part"));
+        assertEquals(1, WebConfigGuard.check(config(Map.of("nexura.media.max-av-size", "90000000000")), MAX_BODY)
+                .size());
+        assertEquals(1, WebConfigGuard.check(config(Map.of("nexura.media.upload-parts", "0")), MAX_BODY).size());
+    }
+
     private static NexuraConfig config(Map<String, String> overrides) {
         Map<String, String> properties = new HashMap<>(Map.of(
                 "nexura.site.base-url", "https://example.org",

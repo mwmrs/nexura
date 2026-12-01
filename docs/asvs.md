@@ -60,10 +60,11 @@ einer Liste `errors: [{field, message}]`.
 | Widget- und Theme-Einstellungen | Teilmenge von JSON Schema je Widget bzw. Theme | wie im Schema | `SettingsSchema` |
 | Passwörter | NIST SP 800-63B, siehe „Authentifizierung“ | 12 bis 128 Zeichen | `PasswordPolicy` |
 | Kommentare (Plugin) | reiner Text, nur Angemeldete, Inhalt lesbar und offen, Zeitstempel und Honeypot | Länge und Anzahl je Stunde als Plugin-Einstellung | `CommentService` |
-| HTTP | Body | 11 MiB je Anfrage (Uploads 10 MiB) | `quarkus.http.limits.max-body-size` |
+| HTTP | Body | 11 MiB je Anfrage (Uploads 10 MiB, Upload-Teile 8 MiB) | `quarkus.http.limits.max-body-size` |
 
 Grenzen je Benutzer und global: Anmeldedrosselung je Konto und IP-Hash („Authentifizierung“),
-Upload-Rate je Benutzer (`UploadThrottle`), ein Bild-Worker für die ganze Installation, höchstens
+Upload-Rate je Benutzer (`UploadThrottle`), höchstens 3 offene Uploads in Teilen je Benutzer und
+4 Teile gleichzeitig im Speicher (`MediaUploads`), ein Bild-Worker für die ganze Installation, höchstens
 `max-concurrent` Passwort-Hashes gleichzeitig, Kommentar-Rate je Benutzer.
 
 ### Uploads
@@ -71,6 +72,7 @@ Upload-Rate je Benutzer (`UploadThrottle`), ein Bild-Worker für die ganze Insta
 | Feature | Typen (nur nach Dateisignatur) | Größe | Weitere Grenzen |
 |---|---|---|---|
 | Mediathek (Redaktion) | JPEG, PNG, GIF, WebP (neu kodiert zu WebP/JPEG/PNG), PDF, MP3, M4A, MP4, WebM (unverändert) | 10 MiB (`NEXURA_MEDIA_MAX_UPLOAD_SIZE`) | JPEG/PNG/GIF höchstens 25 MP, WebP 12 MP, geprüft vor dem Dekodieren; vips mit 30 s und 512 MiB je Prozess |
+| Mediathek, Upload in Teilen | MP3, M4A, MP4, WebM (unverändert; Signatur am ersten Teil und nach dem Zusammenfügen) | 1 GiB (`NEXURA_MEDIA_MAX_AV_SIZE`), je Teil genau 8 MiB | 3 offene je Benutzer, Ablauf nach 24 h |
 
 Keine Archive, kein SVG, keine weiteren Upload-Wege. Dateinamen dienen nur der Anzeige und werden
 bereinigt, die Ablage nutzt interne Schlüssel. Einzelheiten in SPEC §11 und
@@ -307,7 +309,7 @@ Anforderungstexte: [V5 im ASVS 5.0.0](https://github.com/OWASP/ASVS/blob/v5.0.0/
 | ID | L | Status | Umsetzung, Nachweis oder Begründung |
 |---|---|---|---|
 | V5.1.1 | 2 | ✅ | Erlaubte Typen, Größen und Pixelgrenzen unter „Uploads“ und in SPEC §11; keine Archive. |
-| V5.2.1 | 1 | ✅ | Größe höchstens 10 MiB, Pixelgrenzen vor dem Dekodieren, ein Worker mit Zeit- und Speichergrenze (`MediaApiTest`). |
+| V5.2.1 | 1 | ✅ | Größe höchstens 10 MiB, Audio und Video in Teilen bis 1 GiB (`MediaUploadApiTest.sizesAndNumbersAreEnforced`), Pixelgrenzen vor dem Dekodieren, ein Worker mit Zeit- und Speichergrenze (`MediaApiTest`). |
 | V5.2.2 | 1 | ✅ | Typ allein aus der Dateisignatur (`FileSignature`), Endung wird daraus abgeleitet; Bilder neu kodiert (`MediaApiTest`). |
 | V5.2.3 | 2 | ➖ | Archive werden nicht angenommen; Dekompressionsbomben in Bildern begrenzen die Pixelgrenzen vor dem Dekodieren. |
 | V5.3.1 | 1 | ✅ | Dateien liegen im privaten Bucket und werden nur über `MediaResource` als Daten ausgeliefert, nie ausgeführt. |
