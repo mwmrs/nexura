@@ -10,6 +10,7 @@ import de.mwmrs.nexura.core.auth.IpHasher;
 import de.mwmrs.nexura.core.auth.OneTimeTokens;
 import de.mwmrs.nexura.core.auth.SecurityEvents;
 import de.mwmrs.nexura.core.cache.SiteChanged;
+import de.mwmrs.nexura.core.config.NexuraConfig;
 import de.mwmrs.nexura.core.content.AccessControl;
 import de.mwmrs.nexura.core.content.AccessControl.Condition;
 import de.mwmrs.nexura.core.content.AclPermission;
@@ -95,11 +96,15 @@ public class ContentEditor {
     private final PluginContent plugins;
     private final PluginEvents pluginEvents;
     private final ContentSlugs slugs;
+    private final MediaRules mediaRules;
+    private final NexuraConfig config;
 
     ContentEditor(EntityManager entityManager, AccessControl accessControl, UserService users,
             SecurityEvents events, IpHasher ipHasher, OneTimeTokens tokens, Clock clock,
             Event<SiteChanged> siteChanged, PluginContent plugins, PluginEvents pluginEvents, SiteUrls urls,
-            ContentSlugs slugs) {
+            ContentSlugs slugs, MediaRules mediaRules, NexuraConfig config) {
+        this.mediaRules = mediaRules;
+        this.config = config;
         this.urls = urls;
         this.slugs = slugs;
         this.siteChanged = siteChanged;
@@ -527,7 +532,7 @@ public class ContentEditor {
             content.body = null;
         }
         content.visibility = input.visibility() != null ? input.visibility()
-                : isNew ? Visibility.PUBLIC : content.visibility;
+                : isNew ? Visibility.byDefault(config) : content.visibility;
         content.menuOrder = input.menuOrder() != null ? input.menuOrder() : content.menuOrder;
         content.commentsEnabled = input.commentsEnabled() != null ? input.commentsEnabled() : content.commentsEnabled;
         content.layout = layout(input.layout(), violations);
@@ -809,7 +814,7 @@ public class ContentEditor {
                 .setParameter("ids", all)
                 .getResultStream()
                 .collect(Collectors.toMap(m -> m.publicId, m -> m));
-        Condition visible = MediaRules.libraryVisible(viewer);
+        Condition visible = mediaRules.libraryVisible(viewer);
         Set<Long> visibleIds = new HashSet<>(visible.bind(entityManager.createQuery(
                         "select m.id from Media m where m.publicId in :ids and " + visible.hql(), Long.class))
                 .setParameter("ids", all)

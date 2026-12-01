@@ -152,7 +152,8 @@ class MediaDeliveryTest {
     @Test
     void pdfsAreDownloadedInASandbox() {
         byte[] pdf = de.mwmrs.nexura.core.media.Fixtures.uniquePdf();
-        UUID id = UUID.fromString(as("editor").upload("/api/v1/media", "Satzung (2026).pdf", pdf)
+        UUID id = UUID.fromString(as("editor").upload("/api/v1/media", "Satzung (2026).pdf", pdf,
+                "visibility", "public")
                 .jsonPath().getString("id"));
         ExtractableResponse<Response> response = as("anonymous").get(original(id, "pdf"));
         assertEquals(200, response.statusCode());

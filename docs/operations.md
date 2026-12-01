@@ -196,6 +196,14 @@ Je Upload startet die App zwei kurzlebige vips-Prozesse mit höchstens 512 MiB A
 zusammen 100–250 MiB. Der Heap muss deshalb deutlich unter dem Container-Limit bleiben. Wird
 der Speicher trotzdem knapp, beendet der Kernel zuerst vips (`oom_score_adj`), nicht die JVM.
 
+## Sichtbarkeit
+
+Neue Inhalte sind nur für Angemeldete lesbar (`members`), neue Medien geschützt. Für eine offene
+Website stellt `NEXURA_CONTENT_DEFAULT_VISIBILITY=public` beides um; bestehende Inhalte und Medien
+ändern sich nicht. Beim Update von einer älteren Version gilt der neue Standard ohne weiteres Zutun.
+Geschützte Medien in öffentlichen Beiträgen sehen auch Gäste; sie werden aber nicht
+zwischengespeichert und erscheinen nicht als Vorschaubild beim Teilen.
+
 ## Medien
 
 Dateien liegen im privaten Garage-Bucket `media` und werden nur über die App ausgeliefert

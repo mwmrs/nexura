@@ -29,7 +29,7 @@
   } = $props();
 
   const usage = new Resource<MediaUsage>();
-  let form = $state({ alt: '', caption: '', visibility: 'public' as MediaVisibility });
+  let form = $state({ alt: '', caption: '', visibility: 'protected' as MediaVisibility });
   let problem = $state<Problem | null>(null);
   let busy = $state(false);
   let confirmOpen = $state(false);

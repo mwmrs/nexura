@@ -6,7 +6,7 @@
   // gets its line with the outcome.
 
   let {
-    visibility = $bindable('public'),
+    visibility = $bindable('protected'),
     accept,
     hint,
     onuploaded,

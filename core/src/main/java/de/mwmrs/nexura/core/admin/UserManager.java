@@ -66,10 +66,12 @@ public class UserManager {
     private final IpHasher ipHasher;
     private final Clock clock;
     private final Event<SiteChanged> siteChanged;
+    private final MediaRules mediaRules;
 
     UserManager(EntityManager entityManager, AuthService auth, InvitationService invitations,
             SessionService sessions, OneTimeTokens tokens, SecurityEvents events, IpHasher ipHasher, Clock clock,
-            Event<SiteChanged> siteChanged) {
+            Event<SiteChanged> siteChanged, MediaRules mediaRules) {
+        this.mediaRules = mediaRules;
         this.siteChanged = siteChanged;
         this.entityManager = entityManager;
         this.auth = auth;
@@ -499,7 +501,7 @@ public class UserManager {
         if (media != null && media.id.equals(user.photoMediaId)) {
             return media.id;
         }
-        Condition visible = MediaRules.libraryVisible(viewer);
+        Condition visible = mediaRules.libraryVisible(viewer);
         boolean usable = media != null && visible.bind(entityManager.createQuery(
                         "select count(m) from Media m where m.id = :id and " + visible.hql(), Long.class))
                 .setParameter("id", media.id)
@@ -516,7 +518,7 @@ public class UserManager {
         return user.photoMediaId;
     }
 
-    /** Media rules only look at user and role. */
+    /** Without groups: a photo must be public anyway, so media of group content never qualify. */
     private static Viewer mediaViewer(CurrentSession actor) {
         return Viewer.user(actor.userId(), actor.role(), actor.username(), Set.of());
     }

@@ -75,7 +75,7 @@ describe('MediaLibrary', () => {
     expect(posts).toHaveLength(3);
     expect(posts[0]!.headers.get('X-CSRF-Token')).toBe('token');
     const form = await posts[0]!.formData();
-    expect(form.get('visibility')).toBe('public');
+    expect(form.get('visibility')).toBe('protected');
     expect(form.has('file')).toBe(true);
   });
 

@@ -1,6 +1,7 @@
 package de.mwmrs.nexura.core.media;
 
 import com.fasterxml.jackson.annotation.JsonValue;
+import de.mwmrs.nexura.core.config.NexuraConfig;
 import de.mwmrs.nexura.core.persistence.LowercaseEnumConverter;
 import java.util.Locale;
 
@@ -16,6 +17,14 @@ public enum MediaVisibility {
     @JsonValue
     public String code() {
         return name().toLowerCase(Locale.ROOT);
+    }
+
+    /** Visibility of uploads if nothing else is given: follows the one of new content. */
+    public static MediaVisibility byDefault(NexuraConfig config) {
+        return switch (config.content().defaultVisibility()) {
+            case MEMBERS -> PROTECTED;
+            case PUBLIC -> PUBLIC;
+        };
     }
 
     public static class Converter extends LowercaseEnumConverter<MediaVisibility> {

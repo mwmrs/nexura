@@ -2,16 +2,10 @@ package de.mwmrs.nexura.core.media;
 
 import de.mwmrs.nexura.core.access.Viewer;
 import de.mwmrs.nexura.core.config.NexuraConfig;
-import de.mwmrs.nexura.core.content.AccessControl;
 import de.mwmrs.nexura.core.content.AccessControl.Condition;
-import de.mwmrs.nexura.core.content.ContentStatus;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
-import java.time.Clock;
-import java.time.OffsetDateTime;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Matcher;
@@ -42,20 +36,18 @@ public class MediaDelivery {
     }
 
     private final EntityManager entityManager;
-    private final AccessControl accessControl;
+    private final MediaRules rules;
     private final MediaStorage storage;
     private final ImageProcessor images;
     private final List<Integer> widths;
-    private final Clock clock;
 
-    MediaDelivery(EntityManager entityManager, AccessControl accessControl, MediaStorage storage,
-            ImageProcessor images, NexuraConfig config, Clock clock) {
+    MediaDelivery(EntityManager entityManager, MediaRules rules, MediaStorage storage,
+            ImageProcessor images, NexuraConfig config) {
         this.entityManager = entityManager;
-        this.accessControl = accessControl;
+        this.rules = rules;
         this.storage = storage;
         this.images = images;
         this.widths = List.copyOf(config.media().widths());
-        this.clock = clock;
     }
 
     /**
@@ -93,28 +85,12 @@ public class MediaDelivery {
     }
 
     private Optional<Media> find(Viewer viewer, UUID publicId) {
-        Condition deliverable = deliverable(viewer);
+        Condition deliverable = rules.libraryVisible(viewer);
         return deliverable.bind(entityManager.createQuery("from Media m where m.publicId = :mId and "
                         + deliverable.hql(), Media.class))
                 .setParameter("mId", publicId)
                 .getResultStream()
                 .findFirst();
-    }
-
-    /** The library rule plus every protected medium in content the viewer may see (SPEC §6.2). */
-    Condition deliverable(Viewer viewer) {
-        Condition library = MediaRules.libraryVisible(viewer);
-        if (MediaRules.isManager(viewer)) {
-            return library;
-        }
-        Condition live = new Condition("(c.status = :mdLive and c.publishedAt <= :mdNow)",
-                Map.of("mdLive", ContentStatus.PUBLISHED, "mdNow", OffsetDateTime.now(clock)));
-        Condition content = live.and(accessControl.readable(viewer, "c")).or(accessControl.writable(viewer, "c"));
-        Map<String, Object> parameters = new HashMap<>(library.parameters());
-        parameters.putAll(content.parameters());
-        return new Condition("(" + library.hql() + " or (m.deletedAt is null and exists (select 1 from ContentMedia cm,"
-                + " Content c where cm.mediaId = m.id and c.id = cm.contentId and " + content.hql() + ")))",
-                parameters);
     }
 
     private static File file(Media media, byte[] data, MediaFormat format, String variant) {

@@ -29,6 +29,8 @@ export function signIn(role: string, id = 1, pluginPages: Me['pluginPages'] = []
     role,
     csrfToken: 'token',
     pluginPages,
+    defaultVisibility: 'members',
+    defaultMediaVisibility: 'protected',
   };
   session.me = me;
   setCsrfToken(me.csrfToken);

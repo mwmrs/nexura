@@ -134,6 +134,24 @@ describe('ContentEditor', () => {
     expect(within(dialog).getByLabelText('Sichtbarkeit neuer Dateien')).toHaveValue('protected');
   });
 
+  it('warns about public media in content that is not public', async () => {
+    signIn('editor');
+    api(() => Response.json(detail({ visibility: 'members', featuredMediaId: ID })));
+    show('/admin/posts/7', { id: '7' });
+
+    expect(await screen.findByText(/sehen auch Gäste.*strand\.jpg/)).toBeInTheDocument();
+    await fireEvent.change(screen.getByLabelText('Sichtbarkeit'), { target: { value: 'public' } });
+    await vi.waitFor(() => expect(screen.queryByText(/sehen auch Gäste/)).not.toBeInTheDocument());
+  });
+
+  it('starts new content with the default visibility', async () => {
+    signIn('author');
+    api(() => page([]));
+    show('/admin/posts/new', {});
+
+    expect(await screen.findByLabelText('Sichtbarkeit')).toHaveValue('members');
+  });
+
   it('loads the content and saves it with its version', async () => {
     signIn('editor');
     const requests = api((request) =>

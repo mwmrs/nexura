@@ -73,13 +73,18 @@ public class MediaManager {
     private final SecurityEvents events;
     private final IpHasher ipHasher;
     private final NexuraConfig.Media config;
+    private final MediaVisibility defaultVisibility;
+    private final MediaRules mediaRules;
     private final Clock clock;
     private final Event<SiteChanged> siteChanged;
     private final PluginEvents pluginEvents;
 
     MediaManager(EntityManager entityManager, MediaIngest ingest, MediaStorage storage, MediaImages urls,
             ContentEditor contents, UploadThrottle throttle, SecurityEvents events, IpHasher ipHasher,
-            NexuraConfig config, Clock clock, Event<SiteChanged> siteChanged, PluginEvents pluginEvents) {
+            NexuraConfig config, Clock clock, Event<SiteChanged> siteChanged, PluginEvents pluginEvents,
+            MediaRules mediaRules) {
+        this.mediaRules = mediaRules;
+        this.defaultVisibility = MediaVisibility.byDefault(config);
         this.siteChanged = siteChanged;
         this.pluginEvents = pluginEvents;
         this.entityManager = entityManager;
@@ -180,7 +185,7 @@ public class MediaManager {
         String alt = text(upload.alt(), "alt", MAX_ALT, violations);
         String caption = text(upload.caption(), "caption", MAX_CAPTION, violations);
         Lists.throwIfAny(violations);
-        MediaVisibility visibility = upload.visibility() == null ? MediaVisibility.PUBLIC : upload.visibility();
+        MediaVisibility visibility = upload.visibility() == null ? defaultVisibility : upload.visibility();
         byte[] data = upload.data();
         if (data == null || data.length == 0) {
             throw new InvalidInputException("file", "is required");
@@ -296,8 +301,8 @@ public class MediaManager {
     // Internals
 
     /** Media the viewer may see in the library; never deleted ones. */
-    private static Condition visible(Viewer viewer) {
-        return MediaRules.libraryVisible(viewer);
+    private Condition visible(Viewer viewer) {
+        return mediaRules.libraryVisible(viewer);
     }
 
     /** Unknown, deleted and invisible media answer alike. */

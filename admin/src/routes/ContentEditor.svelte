@@ -4,12 +4,13 @@
   import { fieldErrors, problemMessage, ruleMessage } from '../lib/api/problem';
   import type { components } from '../lib/api/schema';
   import { ContentDraft } from '../lib/editor/draft.svelte';
-  import type { BlockIssue } from '../lib/editor/document';
+  import { mediaIds, type BlockIssue } from '../lib/editor/document';
   import RichText from '../lib/editor/RichText.svelte';
   import { dateTime, idParam } from '../lib/format';
   import { FORMATS } from '../lib/formats';
   import { t } from '../lib/i18n';
   import type { MessageKey } from '../lib/i18n/de';
+  import { lookup } from '../lib/media/media';
   import { BASE, type Router } from '../lib/router.svelte';
   import { session } from '../lib/session.svelte';
   import Alert from '../lib/ui/Alert.svelte';
@@ -72,6 +73,34 @@
   const uploadVisibility = $derived(
     form.visibility === 'public' && !form.aclInherit ? 'public' : 'protected',
   );
+  // Public media stay open to guests even in content that is not. Whether an inheriting page is
+  // public depends on its parent, so it gets no notice.
+  let publicMedia = $state<string[]>([]);
+  const guarded = $derived(form.visibility !== 'public' && !form.aclInherit);
+  const usedMedia = $derived(
+    guarded
+      ? [
+          ...new Set([
+            ...mediaIds(form.body),
+            ...(form.featuredMediaId ? [form.featuredMediaId] : []),
+          ]),
+        ]
+          .sort()
+          .join(' ')
+      : '',
+  );
+  $effect(() => {
+    const ids = usedMedia === '' ? [] : usedMedia.split(' ');
+    let current = true;
+    void Promise.all(ids.map(lookup)).then((found) => {
+      if (current) {
+        publicMedia = found.filter((m) => m?.visibility === 'public').map((m) => m!.filename);
+      }
+    });
+    return () => {
+      current = false;
+    };
+  });
   const scheduled = $derived(
     form.status === 'published' &&
       form.publishedAt !== '' &&
@@ -380,6 +409,11 @@
               {/each}
             </select>
           </Field>
+          {#if publicMedia.length > 0}
+            <p class="mb-3 text-sm text-amber-900" role="status">
+              {t('editor.publicMedia', { names: publicMedia.join(', ') })}
+            </p>
+          {/if}
           {#if type === 'page'}
             <Field id="content-parent" label={t('editor.parent')} error={errors.parentId}>
               <select
