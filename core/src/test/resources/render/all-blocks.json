@@ -27,6 +27,8 @@
     {"type": "horizontalRule"},
     {"type": "image", "attrs": {"mediaId": "0f8fad5b-d9cb-469f-a165-70867728950e", "alt": "Ein Bild", "caption": "Bildunterschrift", "align": "wide"}},
     {"type": "gallery", "attrs": {"mediaIds": ["0f8fad5b-d9cb-469f-a165-70867728950e", "7c9e6679-7425-40de-944b-e07fc1f90ae7"], "columns": 2, "align": "full"}},
+    {"type": "audio", "attrs": {"mediaId": "3d3f4a7e-64a5-4b4c-8f0f-5a2c8a3a7b10", "caption": "Folge <1>"}},
+    {"type": "video", "attrs": {"mediaId": "9a1d2c3b-7e6f-4d5c-a1b2-c3d4e5f60718", "align": "wide"}},
     {"type": "embed", "attrs": {"url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "caption": "Ein Video", "align": "wide"}},
     {"type": "embed", "attrs": {"url": "https://datawrapper.dwcdn.net/AbC12/3/", "height": 476, "title": "Säulen: Wahlergebnis"}},
     {"type": "table", "attrs": {"align": "wide"}, "content": [

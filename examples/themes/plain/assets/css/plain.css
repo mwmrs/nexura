@@ -233,6 +233,9 @@ button, .nx-button {
 }
 .nx-block-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: 0.5rem; padding: 0; list-style: none; }
 .nx-gallery-item { margin: 0; }
+.nx-block-audio audio { display: block; width: 100%; }
+/* The real ratio replaces 16:9 once the metadata is there. */
+.nx-block-video video { display: block; width: 100%; max-height: 80vh; aspect-ratio: auto 16 / 9; background: #000; }
 
 /* Wide and full blocks reach beyond the text column only in the full-width layout. */
 .nx-layout-full-width .nx-content > :not(.nx-align-wide):not(.nx-align-full) { max-width: var(--measure); }

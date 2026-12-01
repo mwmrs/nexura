@@ -51,7 +51,10 @@ export function mediaIds(doc: JSONContent | null | undefined): string[] {
   };
   some(doc, (node) => {
     const attrs = node.attrs ?? {};
-    if (node.type === 'image' && typeof attrs.mediaId === 'string') {
+    if (
+      (node.type === 'image' || node.type === 'audio' || node.type === 'video') &&
+      typeof attrs.mediaId === 'string'
+    ) {
       ids.add(attrs.mediaId);
     } else if (node.type === 'gallery' && Array.isArray(attrs.mediaIds)) {
       attrs.mediaIds.forEach((id: string) => ids.add(id));

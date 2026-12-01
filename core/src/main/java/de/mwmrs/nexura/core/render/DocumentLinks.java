@@ -23,7 +23,7 @@ public final class DocumentLinks {
 
     /**
      * The media the document links to ({@code /media/{id}/…}): link marks, buttons and {@code html}
-     * blocks. Images and galleries are in {@link DocumentSchema#mediaIds}.
+     * blocks. Blocks that show media are in {@link DocumentSchema#mediaIds}.
      */
     public static Set<UUID> mediaIds(JsonNode doc) {
         Set<UUID> ids = new LinkedHashSet<>();

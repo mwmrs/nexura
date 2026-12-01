@@ -4,6 +4,7 @@ import de.mwmrs.nexura.core.config.NexuraConfig;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -12,10 +13,10 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
- * Images for rendering (SPEC §11): looks up the media of a document in one query and builds
- * their URLs and {@code srcset}. Access is not checked here: whoever sees the content sees its
- * images, and {@link MediaDelivery} decides when the browser fetches them. Deleted media and
- * anything but images are left out.
+ * Images, audio and video for rendering (SPEC §11): looks up the media of a document in one query
+ * and builds their URLs and {@code srcset}. Access is not checked here: whoever sees the content sees its
+ * images, and {@link MediaDelivery} decides when the browser fetches them. Deleted media
+ * are left out, and everything but images where only images make sense.
  */
 @ApplicationScoped
 public class MediaImages {
@@ -33,16 +34,28 @@ public class MediaImages {
         this.widths = config.media().widths().stream().sorted().toList();
     }
 
-    public Map<UUID, ImageView> byPublicId(Collection<UUID> ids) {
+    /** The media a document shows, in one query. */
+    public DocumentMedia ofDocument(Collection<UUID> ids) {
         if (ids.isEmpty()) {
-            return Map.of();
+            return DocumentMedia.NONE;
         }
-        return entityManager.createQuery("from Media m where m.publicId in :ids and m.deletedAt is null"
-                        + " and m.format in :images", Media.class)
+        Map<UUID, ImageView> images = new HashMap<>();
+        Map<UUID, PlayerView> audio = new HashMap<>();
+        Map<UUID, PlayerView> video = new HashMap<>();
+        entityManager.createQuery("from Media m where m.publicId in :ids and m.deletedAt is null", Media.class)
                 .setParameter("ids", ids)
-                .setParameter("images", IMAGES)
                 .getResultStream()
-                .collect(Collectors.toMap(m -> m.publicId, this::view));
+                .forEach(m -> {
+                    switch (m.format.kind()) {
+                        case IMAGE -> images.put(m.publicId, view(m));
+                        case AUDIO -> audio.put(m.publicId, player(m));
+                        case VIDEO -> video.put(m.publicId, player(m));
+                        case PDF -> {
+                            // only linked
+                        }
+                    }
+                });
+        return new DocumentMedia(images, audio, video);
     }
 
     /** Like {@link #byId}, but only public images: for pictures on public pages such as author photos. */
@@ -101,6 +114,10 @@ public class MediaImages {
 
     private static String base(Media media) {
         return "/media/" + media.publicId + "/";
+    }
+
+    private static PlayerView player(Media media) {
+        return new PlayerView(originalUrl(media), media.format.mimeType());
     }
 
     ImageView view(Media media) {

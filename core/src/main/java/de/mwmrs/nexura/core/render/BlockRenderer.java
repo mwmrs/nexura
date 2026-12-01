@@ -2,8 +2,10 @@ package de.mwmrs.nexura.core.render;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import de.mwmrs.nexura.core.html.UrlPolicy;
+import de.mwmrs.nexura.core.media.DocumentMedia;
 import de.mwmrs.nexura.core.media.ImageView;
 import de.mwmrs.nexura.core.media.MediaImages;
+import de.mwmrs.nexura.core.media.PlayerView;
 import io.quarkus.qute.Engine;
 import io.quarkus.qute.RawString;
 import io.quarkus.qute.Template;
@@ -32,7 +34,7 @@ public class BlockRenderer {
 
     static final Logger LOG = Logger.getLogger(BlockRenderer.class);
 
-    private static final Set<String> ALIGNABLE = Set.of("image", "gallery", "embed", "table", "columns");
+    private static final Set<String> ALIGNABLE = Set.of("image", "gallery", "video", "embed", "table", "columns");
     private static final Set<String> VARIANTS_CALLOUT = Set.of("info", "warning", "success");
     private static final Set<String> VARIANTS_BUTTON = Set.of("primary", "secondary");
 
@@ -56,19 +58,19 @@ public class BlockRenderer {
         if (document == null || !"doc".equals(document.path("type").asText())) {
             return new RawString("");
         }
-        Map<UUID, ImageView> images = mediaImages.byPublicId(DocumentSchema.mediaIds(document));
-        return new RawString(children(document, 0, images));
+        DocumentMedia media = mediaImages.ofDocument(DocumentSchema.mediaIds(document));
+        return new RawString(children(document, 0, media));
     }
 
-    private String children(JsonNode node, int depth, Map<UUID, ImageView> images) {
+    private String children(JsonNode node, int depth, DocumentMedia media) {
         StringBuilder out = new StringBuilder();
         for (JsonNode child : node.path("content")) {
-            out.append(block(child, depth + 1, images));
+            out.append(block(child, depth + 1, media));
         }
         return out.toString();
     }
 
-    private String block(JsonNode node, int depth, Map<UUID, ImageView> images) {
+    private String block(JsonNode node, int depth, DocumentMedia media) {
         String type = node.path("type").asText();
         if (depth > DocumentSchema.MAX_DEPTH || !DocumentSchema.NODES.containsKey(type)
                 || DocumentSchema.INLINE.contains(type) || type.equals("doc")) {
@@ -98,10 +100,10 @@ public class BlockRenderer {
                 if (start > 1) {
                     values.put("start", start);
                 }
-                content = children(node, depth, images);
+                content = children(node, depth, media);
             }
             case "image" -> {
-                ImageView image = image(attrs.path("mediaId"), images);
+                ImageView image = find(attrs.path("mediaId"), media.images());
                 if (image == null) {
                     LOG.warnf("Skipping image of a missing medium");
                     return "";
@@ -113,7 +115,7 @@ public class BlockRenderer {
             case "gallery" -> {
                 List<ImageView> gallery = new ArrayList<>();
                 attrs.path("mediaIds").forEach(id -> {
-                    ImageView image = image(id, images);
+                    ImageView image = find(id, media.images());
                     if (image != null) {
                         gallery.add(image);
                     }
@@ -126,6 +128,16 @@ public class BlockRenderer {
                 values.put("count", gallery.size());
                 values.put("columns", Math.clamp(attrs.path("columns").asInt(3), 2, 4));
                 classes.append(" nx-gallery-columns-").append(values.get("columns"));
+                content = "";
+            }
+            case "audio", "video" -> {
+                PlayerView player = find(attrs.path("mediaId"), type.equals("audio") ? media.audio() : media.video());
+                if (player == null) {
+                    LOG.warnf("Skipping %s of a missing medium", type);
+                    return "";
+                }
+                values.put(type, player);
+                text(attrs, "caption", values);
                 content = "";
             }
             case "embed" -> {
@@ -148,7 +160,7 @@ public class BlockRenderer {
                 String variant = oneOf(attrs.path("variant").asText(), VARIANTS_CALLOUT, "info");
                 values.put("variant", variant);
                 classes.append(" nx-callout-").append(variant);
-                content = children(node, depth, images);
+                content = children(node, depth, media);
             }
             case "button" -> {
                 Optional<String> url = UrlPolicy.check(attrs.path("url").asText(null));
@@ -171,14 +183,14 @@ public class BlockRenderer {
             case "tableCell", "tableHeader" -> {
                 span(attrs, "colspan", values);
                 span(attrs, "rowspan", values);
-                content = children(node, depth, images);
+                content = children(node, depth, media);
             }
             case "columns" -> {
                 values.put("count", node.path("content").size());
                 classes.append(" nx-columns-").append(node.path("content").size());
-                content = children(node, depth, images);
+                content = children(node, depth, media);
             }
-            default -> content = children(node, depth, images);
+            default -> content = children(node, depth, media);
         }
         if (ALIGNABLE.contains(type)) {
             Align align = Align.parse(attrs.path("align").asText()).orElse(Align.CONTENT);
@@ -194,13 +206,13 @@ public class BlockRenderer {
                 .render();
     }
 
-    /** The image for a media UUID in the document; null if it is no UUID or the medium is gone. */
-    private static ImageView image(JsonNode id, Map<UUID, ImageView> images) {
+    /** The medium for a UUID in the document; null if it is no UUID or no existing medium of this kind. */
+    private static <T> T find(JsonNode id, Map<UUID, T> media) {
         if (id == null || !id.isTextual()) {
             return null;
         }
         try {
-            return images.get(UUID.fromString(id.asText()));
+            return media.get(UUID.fromString(id.asText()));
         } catch (IllegalArgumentException e) {
             return null;
         }

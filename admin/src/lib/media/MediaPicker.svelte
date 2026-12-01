@@ -9,10 +9,10 @@
   import SearchField from '../ui/SearchField.svelte';
   import MediaGrid from './MediaGrid.svelte';
   import {
-    ALL_TYPES,
-    IMAGE_TYPES,
+    kindOf,
     mayUpload,
     remember,
+    typesOf,
     type Media,
     type MediaKind,
     type MediaVisibility,
@@ -26,6 +26,12 @@
   type MediaList = components['schemas']['MediaList'];
 
   const SIZE = 24;
+  const HINTS = {
+    image: 'media.dropImagesHint',
+    audio: 'media.dropAudioHint',
+    video: 'media.dropVideoHint',
+    pdf: 'media.dropHint',
+  } as const;
 
   let {
     open = $bindable(false),
@@ -92,7 +98,7 @@
 
   function uploaded(outcomes: UploadOutcome[]) {
     const added = outcomes.flatMap((outcome) =>
-      outcome.status === 'failed' || (kind === 'image' && outcome.media.thumbnailUrl == null)
+      outcome.status === 'failed' || (kind !== undefined && kindOf(outcome.media) !== kind)
         ? []
         : [outcome.media],
     );
@@ -121,8 +127,8 @@
       {#if mayUpload(session.me?.role)}
         <UploadZone
           bind:visibility={uploadVisibility}
-          accept={kind === 'image' ? IMAGE_TYPES : ALL_TYPES}
-          hint={t(kind === 'image' ? 'media.dropImagesHint' : 'media.dropHint')}
+          accept={typesOf(kind)}
+          hint={t(HINTS[kind ?? 'pdf'])}
           onuploaded={uploaded}
         />
       {/if}

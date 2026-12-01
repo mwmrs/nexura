@@ -961,6 +961,24 @@ a {
   .nx-gallery-columns-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
+.nx-block-audio audio {
+  display: block;
+  width: 100%;
+}
+
+/* The real ratio replaces 16:9 once the metadata is there. */
+.nx-block-video video {
+  @apply block rounded-lg;
+  width: 100%;
+  max-height: 80vh;
+  aspect-ratio: auto 16 / 9;
+  background: #000;
+}
+
+.nx-content > .nx-align-full.nx-block-video video {
+  border-radius: 0;
+}
+
 .nx-embed {
   @apply flex flex-col items-center justify-center gap-3 rounded-lg p-6 text-center;
   aspect-ratio: 16 / 9;

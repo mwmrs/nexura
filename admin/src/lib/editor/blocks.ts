@@ -7,6 +7,8 @@ import type { MessageKey } from '../i18n/de';
 export interface BlockHost {
   /** Opens the media picker for images; `onpick` gets the chosen IDs in order. */
   pickImages(multiple: boolean, onpick: (ids: string[]) => void): void;
+  /** Opens the media picker for one audio or video file. */
+  pickPlayable(kind: 'audio' | 'video', onpick: (id: string) => void): void;
 }
 
 /** A block that the insert menu and the "/" menu offer. */
@@ -122,6 +124,20 @@ export const BLOCKS: BlockCommand[] = [
       }),
   },
   {
+    id: 'audio',
+    label: 'block.audio',
+    keywords: 'ton podcast mp3 musik medien',
+    run: (e, host) =>
+      host.pickPlayable('audio', (id) => insertBlock(e, { type: 'audio', attrs: { mediaId: id } })),
+  },
+  {
+    id: 'video',
+    label: 'block.video',
+    keywords: 'film mp4 medien',
+    run: (e, host) =>
+      host.pickPlayable('video', (id) => insertBlock(e, { type: 'video', attrs: { mediaId: id } })),
+  },
+  {
     id: 'table',
     label: 'block.table',
     keywords: 'tabelle',
@@ -182,6 +198,8 @@ const SETTINGS = new Set([
   'codeBlock',
   'image',
   'gallery',
+  'audio',
+  'video',
   'embed',
   'table',
   'columns',

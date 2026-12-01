@@ -376,6 +376,12 @@ nur schmaler als das Original) und das Original; `src` ist die größte Variante
 die Spaltenbreiten kennt. Ein gelöschtes Medium fehlt in der Ausgabe; eine Galerie ohne Bilder
 entfällt.
 
+Audio und Video (`blocks/audio.html`, `blocks/video.html`) erhalten `block.attrs.audio` bzw.
+`block.attrs.video` mit `src` und `mimeType`, dazu optional `block.attrs.caption`; Video hat außerdem
+`block.attrs.align`. Maße sind nicht bekannt: Das Theme reserviert den Platz per CSS, zum Beispiel mit
+`aspect-ratio: auto 16 / 9`. Ein fehlendes Medium fehlt auch in der Ausgabe. Die Elemente dürfen keine
+`autoplay`-Wiedergabe starten; Audio sollte `preload="none"` behalten.
+
 Embeds (`blocks/embed.html`) erhalten `block.attrs.embed` mit `providerName`, `kind` (`video` oder
 `chart`, dazu `chart` als Wahrheitswert), `playerUrl` (mit Autoplay, für das Laden per Skript),
 `frameUrl` (ohne Autoplay), `watchUrl` und `anchor` (eindeutige ID), außerdem `block.attrs.load`.

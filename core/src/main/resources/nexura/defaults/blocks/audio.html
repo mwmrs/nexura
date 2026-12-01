@@ -1,0 +1,5 @@
+{! Loads nothing before the visitor starts it. !}
+<figure class="{block.classes}">
+  <audio controls preload="none" src="{block.attrs.audio.src}" aria-label="{#if block.attrs.caption??}{block.attrs.caption}{#else}Audio{/if}"><a href="{block.attrs.audio.src}">Audiodatei laden</a></audio>
+  {#if block.attrs.caption??}<figcaption>{block.attrs.caption}</figcaption>{/if}
+</figure>

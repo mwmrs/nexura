@@ -56,7 +56,12 @@ describe('MediaLibrary', () => {
         return Response.json(medium(), { status: 200 });
       }
       return problem(422, {
-        errors: [{ field: 'file', message: 'must be a JPEG, PNG, GIF, WebP, PDF, MP3, M4A, MP4 or WebM file' }],
+        errors: [
+          {
+            field: 'file',
+            message: 'must be a JPEG, PNG, GIF, WebP, PDF, MP3, M4A, MP4 or WebM file',
+          },
+        ],
       });
     });
     show();

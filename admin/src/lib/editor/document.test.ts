@@ -10,6 +10,8 @@ describe('mediaIds', () => {
         type: 'doc',
         content: [
           { type: 'image', attrs: { mediaId: id(1) } },
+          { type: 'audio', attrs: { mediaId: id(8) } },
+          { type: 'video', attrs: { mediaId: id(9) } },
           { type: 'gallery', attrs: { mediaIds: [id(1), id(2)] } },
           { type: 'button', attrs: { url: `/media/${id(3)}/original.pdf` } },
           {
@@ -31,7 +33,7 @@ describe('mediaIds', () => {
           },
         ],
       }),
-    ).toEqual([id(1), id(2), id(3), id(4)]);
+    ).toEqual([id(1), id(8), id(9), id(2), id(3), id(4)]);
     expect(mediaIds(null)).toEqual([]);
   });
 });

@@ -20,6 +20,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
 import java.util.UUID;
+import org.hibernate.query.TypedParameterValue;
+import org.hibernate.type.StandardBasicTypes;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -36,6 +38,9 @@ class BlockRendererTest {
     static final String SMALL = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
     static final String DELETED = "5b1c7ad0-1f49-4c7e-9a43-2f0d6c3a1e11";
 
+    static final String AUDIO = "3d3f4a7e-64a5-4b4c-8f0f-5a2c8a3a7b10";
+    static final String VIDEO = "9a1d2c3b-7e6f-4d5c-a1b2-c3d4e5f60718";
+
     @Inject
     BlockRenderer renderer;
 
@@ -48,10 +53,12 @@ class BlockRendererTest {
             insert(PHOTO, "image/jpeg", 2400, 1600, "Alt aus der Mediathek", false);
             insert(SMALL, "image/png", 500, 400, null, false);
             insert(DELETED, "image/png", 500, 400, null, true);
+            insert(AUDIO, "audio/mpeg", null, null, null, false);
+            insert(VIDEO, "video/mp4", null, null, null, false);
         });
     }
 
-    private void insert(String id, String mimeType, int width, int height, String alt, boolean deleted) {
+    private void insert(String id, String mimeType, Integer width, Integer height, String alt, boolean deleted) {
         entityManager.createNativeQuery("INSERT INTO media (public_id, storage_key, original_filename, mime_type,"
                         + " size_bytes, sha256, width, height, alt_text, deleted_at)"
                         + " VALUES (CAST(?1 AS uuid), ?2, 'x', ?3, 1, repeat('0', 64), ?4, ?5, ?6,"
@@ -59,8 +66,8 @@ class BlockRendererTest {
                 .setParameter(1, id)
                 .setParameter(2, "media/" + id + "/original")
                 .setParameter(3, mimeType)
-                .setParameter(4, width)
-                .setParameter(5, height)
+                .setParameter(4, new TypedParameterValue<>(StandardBasicTypes.INTEGER, width))
+                .setParameter(5, new TypedParameterValue<>(StandardBasicTypes.INTEGER, height))
                 .setParameter(6, alt)
                 .setParameter(7, deleted)
                 .executeUpdate();
@@ -141,6 +148,27 @@ class BlockRendererTest {
         assertFalse(html.contains(DELETED), html);
         assertEquals(1, html.split("nx-block-gallery", -1).length - 1, html);
         assertTrue(html.contains("aria-label=\"Galerie mit einem Bild\""), html);
+    }
+
+    @Test
+    void audioAndVideoShowOnlyMediaOfTheirKind() throws IOException {
+        JsonNode doc = JSON.readTree("""
+                {"type":"doc","content":[
+                  {"type":"audio","attrs":{"mediaId":"%s","caption":"\\"><script>x"}},
+                  {"type":"video","attrs":{"mediaId":"%s","align":"full"}},
+                  {"type":"audio","attrs":{"mediaId":"%s"}},
+                  {"type":"video","attrs":{"mediaId":"%s"}},
+                  {"type":"video","attrs":{"mediaId":"%s"}},
+                  {"type":"image","attrs":{"mediaId":"%s"}}
+                ]}""".formatted(AUDIO, VIDEO, VIDEO, PHOTO, UUID.randomUUID(), AUDIO));
+        String html = renderer.render(doc).getValue();
+        assertEquals(1, html.split("<audio", -1).length - 1, html);
+        assertEquals(1, html.split("<video", -1).length - 1, html);
+        assertFalse(html.contains("<img"), html);
+        assertFalse(html.contains("<script"), html);
+        assertTrue(html.contains("preload=\"none\" src=\"/media/" + AUDIO + "/original.mp3\""), html);
+        assertTrue(html.contains("src=\"/media/" + VIDEO + "/original.mp4\""), html);
+        assertTrue(html.contains("nx-block-video nx-align-full"), html);
     }
 
     @Test

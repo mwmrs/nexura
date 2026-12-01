@@ -26,13 +26,17 @@ function edit(content: JSONContent[]): Editor {
 }
 
 /** A host whose picker answers at once with `ids`. */
-function host(ids: string[]): BlockHost & { calls: boolean[] } {
-  const calls: boolean[] = [];
+function host(ids: string[]): BlockHost & { calls: (boolean | string)[] } {
+  const calls: (boolean | string)[] = [];
   return {
     calls,
     pickImages(multiple, onpick) {
       calls.push(multiple);
       onpick(ids);
+    },
+    pickPlayable(kind, onpick) {
+      calls.push(kind);
+      onpick(ids[0]!);
     },
   };
 }
@@ -65,6 +69,37 @@ describe('media blocks', () => {
       ['image', A],
       ['gallery', [B, C]],
     ]);
+  });
+
+  it('inserts audio and video, names the file and replaces it in the settings', async () => {
+    remember([
+      medium({ id: A, filename: 'folge.mp3', mimeType: 'audio/mpeg', thumbnailUrl: undefined }),
+      medium({ id: B, filename: 'film.mp4', mimeType: 'video/mp4', thumbnailUrl: undefined }),
+    ]);
+    stubApi(() => undefined);
+    const e = edit([{ type: 'paragraph' }]);
+    const audio = host([A]);
+    block('audio').run(e, audio);
+    const video = host([B]);
+    block('video').run(e, video);
+    expect([audio.calls, video.calls]).toEqual([['audio'], ['video']]);
+    await vi.waitFor(() => expect(e.view.dom).toHaveTextContent('Audio: folge.mp3'));
+    expect(e.view.dom).toHaveTextContent('Video: film.mp4');
+
+    const other = host([C]);
+    render(BlockSettings, {
+      editor: e,
+      block: selectedBlock(e)!,
+      admin: false,
+      editable: true,
+      host: other,
+    });
+    await fireEvent.click(screen.getByRole('button', { name: 'Datei austauschen …' }));
+    await fireEvent.input(screen.getByLabelText('Beschriftung'), { target: { value: 'Sommer' } });
+    expect(other.calls).toEqual(['video']);
+    const blocks = e.getJSON().content!;
+    expect(blocks.map((node) => node.type)).toEqual(['audio', 'video']);
+    expect(blocks[1]!.attrs).toMatchObject({ mediaId: C });
   });
 
   it('inserts nothing when the picker is cancelled', () => {
