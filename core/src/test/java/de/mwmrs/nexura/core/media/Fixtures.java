@@ -84,6 +84,44 @@ public final class Fixtures {
         return png.toByteArray();
     }
 
+    /** An MP3 of silent-looking frames (MPEG 1 Layer III, 128 kbit/s, 44.1 kHz) of at least the given size. */
+    public static byte[] uniqueMp3(int size) {
+        int frame = 417;
+        byte[] data = new byte[(size + frame - 1) / frame * frame];
+        for (int i = 0; i < data.length; i++) {
+            data[i] = (byte) (i * 31 + i / 256);
+        }
+        for (int i = 0; i < data.length; i += frame) {
+            System.arraycopy(new byte[] {(byte) 0xFF, (byte) 0xFB, (byte) 0x90, 0}, 0, data, i, 4);
+        }
+        ByteBuffer.wrap(data).putInt(100, SEED.incrementAndGet());
+        return data;
+    }
+
+    /** The start of an ISO base media file with the given major brand. */
+    public static byte[] mp4(String brand) {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        out.writeBytes(ByteBuffer.allocate(4).putInt(20).array());
+        out.writeBytes(("ftyp" + brand).getBytes(StandardCharsets.US_ASCII));
+        out.writeBytes(new byte[4]);
+        out.writeBytes(brand.getBytes(StandardCharsets.US_ASCII));
+        out.writeBytes(ByteBuffer.allocate(12).putInt(12).put("mdat".getBytes(StandardCharsets.US_ASCII))
+                .putInt(SEED.incrementAndGet()).array());
+        return out.toByteArray();
+    }
+
+    /** An EBML header with the given DocType. */
+    public static byte[] ebml(String docType) {
+        byte[] type = docType.getBytes(StandardCharsets.US_ASCII);
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        out.writeBytes(new byte[] {0x1A, 0x45, (byte) 0xDF, (byte) 0xA3, (byte) (0x80 | 4 + 3 + type.length)});
+        out.writeBytes(new byte[] {0x42, (byte) 0x86, (byte) 0x81, 1}); // EBMLVersion
+        out.writeBytes(new byte[] {0x42, (byte) 0x82, (byte) (0x80 | type.length)});
+        out.writeBytes(type);
+        out.writeBytes(ByteBuffer.allocate(8).putInt(SEED.incrementAndGet()).array());
+        return out.toByteArray();
+    }
+
     /** The first {@code length} bytes. */
     public static byte[] truncated(byte[] data, int length) {
         byte[] head = new byte[length];

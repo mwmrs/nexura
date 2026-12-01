@@ -18,6 +18,7 @@ import de.mwmrs.nexura.core.media.Media;
 import de.mwmrs.nexura.core.media.MediaFormat;
 import de.mwmrs.nexura.core.media.MediaImages;
 import de.mwmrs.nexura.core.media.MediaIngest;
+import de.mwmrs.nexura.core.media.MediaKind;
 import de.mwmrs.nexura.core.media.MediaRules;
 import de.mwmrs.nexura.core.media.MediaStorage;
 import de.mwmrs.nexura.core.media.MediaVisibility;
@@ -108,8 +109,8 @@ public class MediaManager {
         StringBuilder where = new StringBuilder(visible.hql());
         Map<String, Object> parameters = new HashMap<>(visible.parameters());
         if (kind != null) {
-            where.append(kind == MediaKind.PDF ? " and m.format = :pdf" : " and m.format <> :pdf");
-            parameters.put("pdf", MediaFormat.PDF);
+            where.append(" and m.format in :formats");
+            parameters.put("formats", MediaFormat.of(kind));
         }
         if (visibility != null) {
             where.append(" and m.visibility = :visibility");
@@ -331,7 +332,7 @@ public class MediaManager {
         events.record(Type.MEDIA_REJECTED, viewer.userId(), ipHasher.hash(client.ip()),
                 Map.of("reason", reason.name().toLowerCase(Locale.ROOT)));
         return new InvalidInputException("file", switch (reason) {
-            case UNSUPPORTED_TYPE -> "must be a JPEG, PNG, GIF, WebP or PDF file";
+            case UNSUPPORTED_TYPE -> "must be a JPEG, PNG, GIF, WebP, PDF, MP3, M4A, MP4 or WebM file";
             case TOO_LARGE -> "must not be larger than " + megabytes(config.maxUploadSize()) + " MB";
             case TOO_MANY_PIXELS -> "must not have more than " + megapixels(config.maxPixels())
                     + " megapixels (WebP: " + megapixels(config.maxWebpPixels()) + ")";

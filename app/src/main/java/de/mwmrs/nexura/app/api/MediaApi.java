@@ -2,13 +2,13 @@ package de.mwmrs.nexura.app.api;
 
 import de.mwmrs.nexura.core.admin.MediaDetail;
 import de.mwmrs.nexura.core.admin.MediaInput;
-import de.mwmrs.nexura.core.admin.MediaKind;
 import de.mwmrs.nexura.core.admin.MediaList;
 import de.mwmrs.nexura.core.admin.MediaManager;
 import de.mwmrs.nexura.core.admin.MediaUpload;
 import de.mwmrs.nexura.core.admin.MediaUsage;
 import de.mwmrs.nexura.core.admin.UploadResult;
 import de.mwmrs.nexura.core.editing.InvalidInputException;
+import de.mwmrs.nexura.core.media.MediaKind;
 import de.mwmrs.nexura.core.media.MediaVisibility;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.ws.rs.Consumes;
@@ -59,7 +59,7 @@ public class MediaApi {
     @GET
     public MediaList list(
             @QueryParam("kind") @Parameter(schema = @Schema(type = SchemaType.STRING,
-                    enumeration = {"image", "pdf"})) String kind,
+                    enumeration = {"image", "audio", "video", "pdf"})) String kind,
             @QueryParam("visibility") @Parameter(schema = @Schema(type = SchemaType.STRING,
                     enumeration = {"public", "protected"})) String visibility,
             @QueryParam("q") String search,
@@ -70,7 +70,7 @@ public class MediaApi {
     }
 
     /**
-     * Uploads a JPEG, PNG, GIF, WebP or PDF; images are re-encoded. 201 for a new medium, 200 with
+     * Uploads an image, audio, video or PDF file (see MediaFormat); images are re-encoded. 201 for a new medium, 200 with
      * the existing one if the same file is already in the library for the caller.
      */
     @RolesAllowed({"admin", "editor", "author"})

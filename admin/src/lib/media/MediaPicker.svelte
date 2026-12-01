@@ -14,6 +14,7 @@
     mayUpload,
     remember,
     type Media,
+    type MediaKind,
     type MediaVisibility,
     type UploadOutcome,
   } from './media';
@@ -37,7 +38,7 @@
     open?: boolean;
     title: string;
     multiple?: boolean;
-    kind?: 'image' | 'pdf';
+    kind?: MediaKind;
     /** Visibility proposed for uploads, e.g. protected for content that is not public. */
     visibility: MediaVisibility;
     /** The chosen media in the order they were chosen. */

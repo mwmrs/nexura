@@ -184,8 +184,8 @@ const RULES: [RegExp, (match: RegExpMatchArray) => string][] = [
   [/^must be at most (\d+) characters$/, (m) => `darf höchstens ${m[1]} Zeichen lang sein.`],
   [/^must be one of .*$/, () => 'hat keinen der erlaubten Werte.'],
   [
-    /^must be a JPEG, PNG, GIF, WebP or PDF file$/,
-    () => 'Erlaubt sind nur JPEG, PNG, GIF, WebP und PDF.',
+    /^must be a JPEG, PNG, GIF, WebP, PDF, MP3, M4A, MP4 or WebM file$/,
+    () => 'Erlaubt sind nur JPEG, PNG, GIF, WebP, PDF, MP3, M4A, MP4 und WebM.',
   ],
   [/^must not be larger than ([\d.]+) MB$/, (m) => `Die Datei ist größer als ${m[1]} MB.`],
   [

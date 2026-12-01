@@ -56,7 +56,7 @@ describe('MediaLibrary', () => {
         return Response.json(medium(), { status: 200 });
       }
       return problem(422, {
-        errors: [{ field: 'file', message: 'must be a JPEG, PNG, GIF, WebP or PDF file' }],
+        errors: [{ field: 'file', message: 'must be a JPEG, PNG, GIF, WebP, PDF, MP3, M4A, MP4 or WebM file' }],
       });
     });
     show();
@@ -77,6 +77,36 @@ describe('MediaLibrary', () => {
     const form = await posts[0]!.formData();
     expect(form.get('visibility')).toBe('protected');
     expect(form.has('file')).toBe(true);
+  });
+
+  it('filters audio and plays it in the dialog', async () => {
+    signIn('contributor');
+    const url = `/media/${ID}/original.mp3`;
+    const requests = stubApi((_request, path) =>
+      path.pathname.endsWith('/usage')
+        ? Response.json({ items: [], total: 0, hidden: 0, photoUsers: 0 })
+        : page([
+            medium({
+              filename: 'folge.mp3',
+              mimeType: 'audio/mpeg',
+              url,
+              thumbnailUrl: undefined,
+              width: undefined,
+              height: undefined,
+            }),
+          ]),
+    );
+    show('/admin/media?kind=audio');
+
+    const tile = await screen.findByRole('button', { name: /folge\.mp3/ });
+    expect(new URL(requests[0]!.url).searchParams.get('kind')).toBe('audio');
+    expect(within(tile).getByText('Audio')).toBeInTheDocument();
+    await fireEvent.click(tile);
+    const dialog = await screen.findByRole('dialog');
+    const player = dialog.querySelector('audio')!;
+    expect(player).toHaveAttribute('src', url);
+    expect(player).toHaveAttribute('preload', 'none');
+    expect(within(dialog).queryByLabelText('Alternativtext')).toBeNull();
   });
 
   it('stops after the upload limit', async () => {

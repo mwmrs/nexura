@@ -50,6 +50,15 @@ public class Browser {
         return remember(given().redirects().follow(false).header("X-Forwarded-For", ip).cookies(cookies).get(path).then().extract());
     }
 
+    /** A GET or HEAD request with further headers (name/value pairs). */
+    public ExtractableResponse<Response> request(String method, String path, String... headers) {
+        RequestSpecification spec = given().redirects().follow(false).header("X-Forwarded-For", ip).cookies(cookies);
+        for (int i = 0; i < headers.length; i += 2) {
+            spec = spec.header(headers[i], headers[i + 1]);
+        }
+        return remember(spec.request(method, path).then().extract());
+    }
+
     /** Posts a form; adds the remembered CSRF token unless {@code csrf} is given. */
     public ExtractableResponse<Response> post(String path, String... fields) {
         return post(given(), path, fields);

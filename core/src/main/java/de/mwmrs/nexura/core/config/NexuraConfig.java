@@ -268,6 +268,10 @@ public interface NexuraConfig {
         @WithDefault("320,640,960,1280,1920")
         List<Integer> widths();
 
+        /** Audio and video files sent as a whole (without {@code Range}) at the same time. */
+        @WithDefault("8")
+        int maxStreams();
+
         /** WebP quality of the variants. */
         @WithDefault("80")
         int variantQuality();
