@@ -18,6 +18,7 @@ public class ImporterMain implements QuarkusApplication {
               --wp-user=<user> --wp-password-file=<file> \\
               [--wp-table-prefix=wp_] \\
               [--wp-uploads-dir=<path to wp-content/uploads>] \\
+              [--wp-extra-dir=<path prefix>=<directory>]... [--wp-replacements-dir=<directory>] \\
               [--wp-site-url=<https://old-domain>] \\
               [--dry-run] [--media-originals] \\
               [--only=users,terms,media,content,comments,menus,settings,redirects] \\

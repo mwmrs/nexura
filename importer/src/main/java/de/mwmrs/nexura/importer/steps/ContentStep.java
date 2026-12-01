@@ -82,7 +82,7 @@ public class ContentStep implements ImportStep {
         ImportReport.Section report = context.report();
         Map<String, String> options = context.source().options(List.of("home", "siteurl"));
         WpLinks links = new WpLinks(mappings, media, WpLinks.origins(context.options().siteUrl(), options, baseUrl),
-                context.source().attachments());
+                context.source().attachments(), context.options().extraDirs());
         Map<Long, List<Long>> relationships = context.source().termRelationships();
         Map<Long, List<String>> oembeds = context.source().oembeds();
         ZoneId zone = settings.site().timezone();

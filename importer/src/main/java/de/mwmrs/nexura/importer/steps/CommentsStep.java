@@ -82,7 +82,7 @@ public class CommentsStep implements ImportStep {
         int maxDepth = comments.maxDepth();
         Map<String, String> options = context.source().options(List.of("home", "siteurl"));
         WpLinks links = new WpLinks(mappings, media, WpLinks.origins(context.options().siteUrl(), options, baseUrl),
-                context.source().attachments());
+                context.source().attachments(), context.options().extraDirs());
         ZoneId zone = settings.site().timezone();
         boolean created = false;
 

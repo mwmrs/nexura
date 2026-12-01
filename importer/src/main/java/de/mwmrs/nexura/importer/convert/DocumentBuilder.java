@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import de.mwmrs.nexura.core.html.UrlPolicy;
+import de.mwmrs.nexura.core.media.MediaKind;
 import de.mwmrs.nexura.core.render.Embeds;
 import de.mwmrs.nexura.core.render.HtmlSanitizer;
 import java.net.URLDecoder;
@@ -303,13 +304,93 @@ public final class DocumentBuilder {
     }
 
     private void media(Block b, ArrayNode out) {
-        Element el = Jsoup.parseBodyFragment(b.innerHtml()).body().selectFirst("audio[src], video[src], source[src]");
-        String src = el == null ? b.attrs().path("src").asText("") : el.attr("src");
-        if (src.isBlank()) {
+        Element root = Jsoup.parseBodyFragment(b.innerHtml()).body();
+        Element caption = root.selectFirst("figcaption");
+        List<String> sources = sources(root);
+        if (sources.isEmpty()) {
+            sources = List.of(b.attrs().path("src").asText(""));
+        }
+        player(playable(b.attrs().path("id").asLong(0)), sources, b.shortName().equals("audio") ? "Audio" : "Video",
+                caption == null ? null : caption.text(), align(b.attrs()), out);
+    }
+
+    private Optional<Links.Upload.Imported> playable(long attachmentId) {
+        return attachmentId > 0 ? links.attachment(attachmentId).filter(Links.Upload.Imported::playable)
+                : Optional.empty();
+    }
+
+    /** The addresses of an audio or video element (or of those inside), in order. */
+    private static List<String> sources(Element root) {
+        return root.select("audio[src], video[src], source[src]").stream().map(e -> e.attr("src").strip())
+                .filter(src -> !src.isBlank()).toList();
+    }
+
+    private Optional<Links.Upload.Imported> firstImported(List<String> sources) {
+        return sources.stream().map(links::upload).filter(Links.Upload.Imported.class::isInstance)
+                .map(Links.Upload.Imported.class::cast).findFirst();
+    }
+
+    /**
+     * The given medium or the first imported one of the sources. Without one, a note for an own file
+     * and a link for a foreign one; nothing if there is no source at all.
+     */
+    private void player(Optional<Links.Upload.Imported> medium, List<String> sources, String label, String caption,
+            String align, ArrayNode out) {
+        Optional<Links.Upload.Imported> found = medium.or(() -> firstImported(sources));
+        if (found.isPresent()) {
+            out.add(mediumNode(found.get(), caption, align));
             return;
         }
-        note((b.shortName().equals("audio") ? "Audio" : "Video") + " „" + filename(src) + "“ wurde nicht übernommen.", out);
-        remarks.add(Remarks.NOT_IMPORTED_FILES, filename(src));
+        String src = sources.stream().filter(s -> !s.isBlank()).findFirst().orElse("");
+        if (src.isEmpty()) {
+            return;
+        }
+        if (links.upload(src) instanceof Links.Upload.Skipped skipped) {
+            notImported(label, skipped, out);
+            return;
+        }
+        String url = src.startsWith("//") ? "https:" + src : src;
+        Optional<String> href = links.isOwn(url) || !url.matches("(?i)https?://.*") ? Optional.empty()
+                : UrlPolicy.check(url);
+        if (href.isEmpty()) {
+            // an unknown path, or an address like blob: that only worked in someone's browser
+            note(label + " „" + filename(src) + "“ wurde nicht übernommen.", out);
+            remarks.add(Remarks.NOT_IMPORTED_FILES, filename(src));
+            return;
+        }
+        remarks.add(Remarks.EXTERNAL_MEDIA, href.get());
+        out.add(linkParagraph(href.get(), caption == null || caption.isBlank() ? href.get() : caption.strip()));
+    }
+
+    private void notImported(String label, Links.Upload.Skipped skipped, ArrayNode out) {
+        remarks.add(Remarks.NOT_IMPORTED_FILES, skipped.filename() + " (" + skipped.reason() + ")");
+        note(label + " „" + skipped.filename() + "“ wurde nicht übernommen.", out);
+    }
+
+    /** The block for an imported medium by what it is; a link for a PDF. */
+    private static ObjectNode mediumNode(Links.Upload.Imported medium, String caption, String align) {
+        return switch (medium.kind()) {
+            case IMAGE -> imageNode(medium.publicId(), null, caption, align);
+            case PDF -> linkParagraph(medium.path(), caption == null || caption.isBlank() ? "PDF" : caption.strip());
+            case AUDIO, VIDEO -> {
+                boolean video = medium.kind() == MediaKind.VIDEO;
+                ObjectNode attrs = F.objectNode().put("mediaId", medium.publicId().toString());
+                if (caption != null && !caption.isBlank()) {
+                    attrs.put("caption", limit(caption.strip(), MAX_CAPTION));
+                }
+                if (video && align != null) {
+                    attrs.put("align", align);
+                }
+                yield (ObjectNode) F.objectNode().put("type", video ? "video" : "audio").set("attrs", attrs);
+            }
+        };
+    }
+
+    private static ObjectNode linkParagraph(String href, String text) {
+        ArrayNode run = F.arrayNode();
+        addText(run, text, List.of((ObjectNode) F.objectNode().put("type", "link")
+                .set("attrs", F.objectNode().put("href", href))));
+        return paragraphNode(run);
     }
 
     private void file(Block b, ArrayNode out) {
@@ -338,8 +419,12 @@ public final class DocumentBuilder {
     private void mediaText(Block b, ArrayNode out) {
         long id = b.attrs().path("mediaId").asLong(0);
         Optional<UUID> media = id > 0 ? links.image(id) : Optional.empty();
+        Optional<Links.Upload.Imported> playable = playable(id);
+        List<String> sources = sources(Jsoup.parseBodyFragment(b.innerHtml()).body());
         if (media.isPresent()) {
             out.add(imageNode(media.get(), null, null, null));
+        } else if (playable.isPresent() || !sources.isEmpty()) {
+            player(playable, sources, "Video", null, null, out);
         } else {
             Element img = Jsoup.parseBodyFragment(b.innerHtml()).body().selectFirst("img");
             if (img != null) {
@@ -399,12 +484,7 @@ public final class DocumentBuilder {
             case "hr" -> out.add(F.objectNode().put("type", "horizontalRule"));
             case "table" -> table(e, out);
             case "figure" -> figure(e, out);
-            case "audio", "video" -> {
-                Element source = e.hasAttr("src") ? e : e.selectFirst("source[src]");
-                String src = source == null ? "" : source.attr("src");
-                note((tag.equals("audio") ? "Audio" : "Video") + " „" + filename(src) + "“ wurde nicht übernommen.", out);
-                remarks.add(Remarks.NOT_IMPORTED_FILES, filename(src));
-            }
+            case "audio", "video" -> playerElement(e, null, out);
             case "nx-gallery" -> {
                 List<UUID> ids = new ArrayList<>();
                 for (String id : e.attr("data-ids").split(",")) {
@@ -432,6 +512,10 @@ public final class DocumentBuilder {
                 htmlNode(e.outerHtml(), tag, out);
             }
         }
+    }
+
+    private void playerElement(Element e, String caption, ArrayNode out) {
+        player(Optional.empty(), sources(e), e.normalName().equals("audio") ? "Audio" : "Video", caption, null, out);
     }
 
     private void paragraph(Element p, ArrayNode out) {
@@ -547,6 +631,8 @@ public final class DocumentBuilder {
         Element iframe = figure.selectFirst("iframe");
         if (img != null && figure.select("img").size() == 1 && figure.selectFirst("table, blockquote") == null) {
             img(img, captionText, null, out);
+        } else if (figure.select("audio, video").size() == 1) {
+            playerElement(figure.selectFirst("audio, video"), captionText, out);
         } else if (iframe != null) {
             embedUrl(iframe.attr("src"), captionText, null, meta(iframe), out);
         } else {
@@ -586,6 +672,11 @@ public final class DocumentBuilder {
                 ArrayNode embeds = F.arrayNode();
                 embedUrl(e.attr("src"), null, null, meta(e), embeds);
                 embeds.forEach(n -> lifted.add((ObjectNode) n));
+            }
+            case "audio", "video" -> {
+                ArrayNode players = F.arrayNode();
+                playerElement(e, null, players);
+                players.forEach(n -> lifted.add((ObjectNode) n));
             }
             case "a" -> link(e, marks, run, lifted);
             case "strong", "b" -> inlineChildren(e, with(marks, mark("bold")), run, lifted, out);
@@ -768,6 +859,20 @@ public final class DocumentBuilder {
             out.add(F.objectNode().put("type", "embed").set("attrs", attrs));
             return;
         }
+        // WordPress also embeds the address of a file.
+        switch (links.upload(value)) {
+            case Links.Upload.Imported imported -> {
+                out.add(mediumNode(imported, caption, align));
+                return;
+            }
+            case Links.Upload.Skipped skipped -> {
+                notImported(MediaFiles.label(value), skipped, out);
+                return;
+            }
+            case Links.Upload.None none -> {
+                // a page or a foreign provider
+            }
+        }
         String relative = links.relativize(value);
         Optional<String> href = UrlPolicy.check(relative);
         if (href.isEmpty()) {
@@ -776,17 +881,13 @@ public final class DocumentBuilder {
         if (!links.isOwn(value)) {
             remarks.add(Remarks.EMBEDS, value);
         }
-        ArrayNode run = F.arrayNode();
-        ObjectNode attrs = F.objectNode().put("href", href.get());
-        addText(run, caption != null && !caption.isBlank() ? caption.strip() : href.get(),
-                List.of((ObjectNode) F.objectNode().put("type", "link").set("attrs", attrs)));
-        out.add(paragraphNode(run));
+        out.add(linkParagraph(href.get(), caption != null && !caption.isBlank() ? caption.strip() : href.get()));
     }
 
     /**
      * HTML with own links and uploads rewritten like in documents: links to imported files point to
      * the medium, own addresses become paths, links to files that were not imported become text,
-     * images that were not imported are removed. Not sanitized; the caller does that.
+     * images that were not imported are removed, audio and video become a link or are removed. Not sanitized; the caller does that.
      */
     public String cleanHtml(String html) {
         Element body = Jsoup.parseBodyFragment(html == null ? "" : html).body();
@@ -805,6 +906,16 @@ public final class DocumentBuilder {
                 img.removeAttr("srcset");
             } else {
                 img.remove();
+            }
+        }
+        for (Element media : body.select("audio, video")) {
+            List<String> sources = sources(media);
+            Optional<Links.Upload.Imported> imported = firstImported(sources);
+            if (imported.isPresent()) {
+                media.replaceWith(new Element("a").attr("href", imported.get().path())
+                        .text(filename(sources.getFirst())));
+            } else {
+                media.remove();
             }
         }
         for (Element iframe : body.select("iframe")) {
@@ -940,7 +1051,8 @@ public final class DocumentBuilder {
         }
     }
 
-    static String filename(String url) {
+    /** The decoded file name in a URL, for notes. */
+    public static String filename(String url) {
         if (url == null || url.isBlank()) {
             return "unbekannt";
         }

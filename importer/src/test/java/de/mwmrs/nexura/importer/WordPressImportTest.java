@@ -14,7 +14,10 @@ import de.mwmrs.nexura.core.content.Content;
 import de.mwmrs.nexura.core.content.ContentStatus;
 import de.mwmrs.nexura.core.content.ContentType;
 import de.mwmrs.nexura.core.content.Visibility;
+import de.mwmrs.nexura.core.importing.ImportedRedirects;
+import de.mwmrs.nexura.core.importing.Outcome;
 import de.mwmrs.nexura.core.media.Media;
+import de.mwmrs.nexura.core.media.MediaFormat;
 import de.mwmrs.nexura.core.media.MediaStorage;
 import de.mwmrs.nexura.core.media.MediaVisibility;
 import de.mwmrs.nexura.core.menu.Menu;
@@ -27,6 +30,7 @@ import de.mwmrs.nexura.core.testing.VipsTestResource;
 import de.mwmrs.nexura.core.user.AppUser;
 import de.mwmrs.nexura.importer.report.ImportReport;
 import de.mwmrs.nexura.importer.report.Step;
+import de.mwmrs.nexura.importer.steps.ExtraDir;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.agroal.DataSource;
 import io.quarkus.narayana.jta.QuarkusTransaction;
@@ -35,6 +39,8 @@ import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import com.fasterxml.jackson.databind.JsonNode;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -79,6 +85,9 @@ class WordPressImportTest {
     @Inject
     MediaStorage storage;
 
+    @Inject
+    ImportedRedirects redirects;
+
     /** The migrator role, which may create tables (the comments plugin's own migration). */
     @Inject
     @DataSource("migration")
@@ -93,7 +102,7 @@ class WordPressImportTest {
         assertFalse(report.failed(), report.markdown());
         assertEquals(before, counts());
         assertEquals(8, report.section(Step.USERS).counts().get("neu angelegt"));
-        assertEquals(4, report.section(Step.MEDIA).counts().get("neu angelegt"));
+        assertEquals(8, report.section(Step.MEDIA).counts().get("neu angelegt"));
         assertEquals(11, report.section(Step.CONTENT).counts().get("neu angelegt"));
         assertEquals(1, report.section(Step.MENUS).counts().get("neu angelegt"));
         assertEquals(13, report.section(Step.REDIRECTS).counts().get("neu angelegt"));
@@ -209,15 +218,18 @@ class WordPressImportTest {
 
     @Test
     @Order(3)
-    void importsMediaAndContent() {
+    void importsMediaAndContent() throws IOException {
         String text = lastReport.markdown();
 
-        // media: foto, bild, flyer, geheim imported; kopie has the bytes of foto; the rest is reported
+        // media: foto, bild, flyer, geheim, folge, film (converted) and two files outside the media library; kopie has the bytes of foto; the rest is reported
         Map<String, Integer> media = lastReport.section(Step.MEDIA).counts();
-        assertEquals(4, media.get("neu angelegt"), text);
+        assertEquals(8, media.get("neu angelegt"), text);
         assertEquals(1, media.get("mit Vorhandenem verknüpft"), text);
-        assertEquals(5, media.get("übersprungen"), text);
-        assertTrue(text.contains("Medium 13 („2024/05/folge.mp3“): Audio und Video werden nicht importiert"), text);
+        assertEquals(7, media.get("übersprungen"), text);
+        assertTrue(text.contains("Medium 21 („2024/05/roh.mov“): kein erlaubter Dateityp (Audio und Video: vorher"), text);
+        assertTrue(text.contains("Datei „/wp-content/pcloud/videos/fehlt.mp4“: Datei fehlt oder liegt außerhalb"), text);
+        assertTrue(text.contains("Datei „/wp-content/pcloud/ausbruch.mp4“: Datei fehlt oder liegt außerhalb"), text);
+        assertTrue(text.contains("- /wp-content/pcloud/unbenutzt.mp4"), text);
         assertTrue(text.contains("Medium 14 („2024/05/logo.svg“): SVG wird nicht importiert"), text);
         assertTrue(text.contains("Medium 17 („2024/05/kaputt.jpg“): beschädigt"), text);
         assertTrue(text.contains("Medium 18 („../geheim.txt“): Datei fehlt oder liegt außerhalb"), text);
@@ -228,6 +240,17 @@ class WordPressImportTest {
         assertEquals(user("mila").id, foto.uploadedBy);
         assertTrue(storage.get(foto.storageKey).isPresent());
         assertEquals(MediaVisibility.PUBLIC, foto.visibility);
+        // audio and video
+        Media folge = medium("folge.mp3");
+        assertEquals(MediaFormat.MP3, folge.format);
+        assertEquals(MediaVisibility.PUBLIC, folge.visibility);
+        assertEquals(Files.size(uploads().resolve("2024/05/folge.mp3")), folge.sizeBytes);
+        assertEquals(folge.sizeBytes, storage.get(folge.storageKey).orElseThrow().length);
+        assertEquals(MediaFormat.MP4, medium("film.mp4").format);
+        assertEquals(MediaVisibility.PUBLIC, medium("Fest Umzug.mp4").visibility);
+        assertEquals(MediaVisibility.PROTECTED, medium("privat.m4a").visibility);
+        assertEquals(1L, count("select count(*) from import_mapping where source_type = 'attachment'"
+                + " and source_id = '/wp-content/pcloud/videos/Fest Umzug.mp4'", true));
         // only used by the private post
         assertEquals(MediaVisibility.PROTECTED, medium("geheim.webp").visibility);
         // only linked, from a public post
@@ -251,18 +274,20 @@ class WordPressImportTest {
         assertTrue(body.contains("\"href\":\"/verein/vorstand/\""), body);
         assertTrue(body.contains("\"href\":\"/?p=105\""), body);
         assertTrue(body.contains("\"href\":\"/media/" + medium("flyer.pdf").publicId + "/original.pdf\""), body);
-        assertTrue(body.contains("Audio „folge.mp3“ wurde nicht übernommen."), body);
+        assertTrue(body.contains("Video „roh.mov“ wurde nicht übernommen."), body);
+        assertTrue(body.contains("Video „fehlt.mp4“ wurde nicht übernommen."), body);
+        assertTrue(body.contains("Folge 1"), body);
         assertTrue(body.contains("datawrapper.dwcdn.net/AbC12/3/"), body);
         // height and title of the chart from the cached oEmbed answer
         assertTrue(body.contains("\"height\":476"), body);
         assertTrue(body.contains("\"title\":\"Erfundenes Diagramm\""), body);
         assertFalse(body.contains("famz.test"), body);
         assertFalse(body.contains("wp-content"), body);
-        assertEquals(List.of("image", "gallery", "embed", "columns"), types(post.body).stream()
+        assertEquals(List.of("image", "gallery", "audio", "video", "video", "embed", "columns"), types(post.body).stream()
                 .filter(t -> !t.equals("paragraph")).toList());
         assertEquals(3L, count("select count(*) from content_term where content_id = " + post.id, true));
-        // image, gallery and the linked PDF
-        assertEquals(3L, count("select count(*) from content_media where content_id = " + post.id, true));
+        // image, gallery, the linked PDF, audio and two videos
+        assertEquals(6L, count("select count(*) from content_media where content_id = " + post.id, true));
         assertTrue(text.contains("Beitrag 100 („Bilder & mehr“): Block „latest-posts“"), text);
 
         Content secret = content(ContentType.POST, "nur-fuer-uns");
@@ -434,6 +459,8 @@ class WordPressImportTest {
         assertEquals(before.get("content"), counts().get("content"));
         assertNull(report.section(Step.MEDIA).counts().get("neu angelegt"));
         assertNull(report.section(Step.CONTENT).counts().get("neu angelegt"));
+        // the files of audio and video and those outside the media library are recognised as well
+        assertEquals(7, report.section(Step.MEDIA).counts().get("unverändert"), text);
         assertEquals("Neu aus WP", content(ContentType.POST, "bilder-mehr").title);
         assertEquals("In Nexura", content(ContentType.POST, "klassisch").title);
         assertTrue(text.contains("Beitrag 105 („Neu aus WP“): seit dem Import in Nexura bearbeitet"), text);
@@ -596,7 +623,7 @@ class WordPressImportTest {
         assertEquals(MediaVisibility.PROTECTED, medium("flyer.pdf").visibility);
         // still used by the public classic post
         assertEquals(MediaVisibility.PUBLIC, medium("foto.jpg").visibility);
-        assertTrue(report.markdown().contains("2 bisher öffentliche Medien sind jetzt geschützt"), report.markdown());
+        assertTrue(report.markdown().contains("5 bisher öffentliche Medien sind jetzt geschützt"), report.markdown());
 
         sql("UPDATE content SET visibility = 'public' WHERE id = " + parent.id);
         ImportReport again = importer.run(options(false, EnumSet.of(Step.CONTENT), "wp_"));
@@ -647,6 +674,18 @@ class WordPressImportTest {
     }
 
     @Test
+    @Order(14)
+    void redirectsFromVeryLongAddresses() {
+        String source = "/index.php/2025/02/19/" + "a".repeat(250);
+        assertEquals(Outcome.CREATED, inTx(() -> redirects.put("wordpress", source, "/kurz", null)));
+        assertEquals(Outcome.UNCHANGED, inTx(() -> redirects.put("wordpress", source, "/kurz", null)));
+        assertEquals(Outcome.UPDATED, inTx(() -> redirects.put("wordpress", source, "/neu", null)));
+        assertEquals("/neu", redirect(source).targetPath);
+        // another long address with the same beginning is a record of its own
+        assertEquals(Outcome.CREATED, inTx(() -> redirects.put("wordpress", source + "b", "/neu", null)));
+    }
+
+    @Test
     void masksAddressesInErrorMessages() {
         String message = Importer.safeMessage(new RuntimeException(new IllegalStateException(
                 "Key (lower(email))=(jemand@famz.test) already exists.")));
@@ -660,7 +699,8 @@ class WordPressImportTest {
 
     private static ImportOptions options(boolean dryRun, Set<Step> steps, String prefix, Set<Long> publicIds) {
         return new ImportOptions(WordPressSource.jdbcUrl(), WordPressSource.READ_ONLY_USER,
-                WordPressSource.READ_ONLY_PASSWORD, prefix, Optional.of(uploads()), Optional.empty(), dryRun, false,
+                WordPressSource.READ_ONLY_PASSWORD, prefix, Optional.of(uploads()), Optional.of(wp("replacements")),
+                List.of(new ExtraDir("/wp-content/pcloud/", pcloud())), Optional.empty(), dryRun, false,
                 publicIds, steps, Path.of("target"));
     }
 
@@ -669,8 +709,26 @@ class WordPressImportTest {
     }
 
     private static Path uploads() {
+        return wp("uploads");
+    }
+
+    /** With a symbolic link that leads outside. */
+    private static Path pcloud() {
+        Path dir = wp("pcloud");
         try {
-            return Path.of(WordPressImportTest.class.getResource("/wp/uploads").toURI());
+            Path link = dir.resolve("ausbruch.mp4");
+            if (!Files.isSymbolicLink(link)) {
+                Files.createSymbolicLink(link, wp("draussen.mp4"));
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return dir;
+    }
+
+    private static Path wp(String name) {
+        try {
+            return Path.of(WordPressImportTest.class.getResource("/wp/" + name).toURI());
         } catch (URISyntaxException e) {
             throw new IllegalStateException(e);
         }

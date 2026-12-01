@@ -12,6 +12,7 @@ public final class Remarks {
 
     public static final String DROPPED = "Entfallene Blöcke";
     public static final String NOT_IMPORTED_FILES = "Nicht übernommene Dateien";
+    public static final String EXTERNAL_MEDIA = "Fremde Audio- und Videodateien als Link";
     public static final String EMBEDS = "Embeds als Link";
     public static final String SHORTCODES = "Unbekannte Shortcodes";
     public static final String HTML = "Als HTML übernommen";

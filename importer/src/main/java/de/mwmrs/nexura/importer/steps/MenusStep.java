@@ -62,7 +62,7 @@ public class MenusStep implements ImportStep {
         ImportReport.Section report = context.report();
         Map<String, String> options = context.source().options(List.of("home", "siteurl", "stylesheet"));
         WpLinks links = new WpLinks(mappings, media, WpLinks.origins(context.options().siteUrl(), options, baseUrl),
-                List.of());
+                List.of(), List.of());
         Map<Long, List<String>> locations = locations(context, options.get("stylesheet"), report);
         Map<Long, WpTerm> terms = new HashMap<>();
         context.source().terms().forEach(t -> terms.put(t.termId(), t));

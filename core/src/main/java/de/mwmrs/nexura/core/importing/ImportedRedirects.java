@@ -91,7 +91,7 @@ public class ImportedRedirects {
         }
         String fixedTarget = contentId == null ? target : null;
         Optional<Redirect> existing = find(path);
-        Optional<Mapping> mapping = mappings.find(system, TYPE, path);
+        Optional<Mapping> mapping = mappings.find(system, TYPE, ImportMappings.pathId(path));
         if (existing.isPresent()) {
             Redirect redirect = existing.get();
             if (mapping.isEmpty() || mapping.get().targetId() != redirect.id) {
@@ -114,7 +114,7 @@ public class ImportedRedirects {
         redirect.statusCode = 301;
         entityManager.persist(redirect);
         entityManager.flush();
-        mappings.put(system, TYPE, path, redirect.id, false);
+        mappings.put(system, TYPE, ImportMappings.pathId(path), redirect.id, false);
         return Outcome.CREATED;
     }
 

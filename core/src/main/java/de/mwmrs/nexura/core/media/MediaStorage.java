@@ -5,6 +5,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.nio.file.Path;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
@@ -44,6 +45,20 @@ public class MediaStorage {
     public void put(String key, byte[] data, MediaFormat format) {
         s3.putObject(request -> request.bucket(bucket).key(key).contentType(format.mimeType())
                 .contentLength((long) data.length), RequestBody.fromBytes(data));
+    }
+
+    /** Stores a file without holding it in memory. */
+    public void put(String key, Path file, MediaFormat format) {
+        s3.putObject(request -> request.bucket(bucket).key(key).contentType(format.mimeType()),
+                RequestBody.fromFile(file));
+    }
+
+    public void put(String key, MediaIngest.Prepared prepared) {
+        if (prepared.file() != null) {
+            put(key, prepared.file(), prepared.format());
+        } else {
+            put(key, prepared.data(), prepared.format());
+        }
     }
 
     /** The object, or empty if there is none under the key. */

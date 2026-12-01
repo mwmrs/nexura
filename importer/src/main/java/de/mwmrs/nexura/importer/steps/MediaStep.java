@@ -1,5 +1,6 @@
 package de.mwmrs.nexura.importer.steps;
 
+import de.mwmrs.nexura.core.config.NexuraConfig;
 import de.mwmrs.nexura.core.importing.ImportMappings;
 import de.mwmrs.nexura.core.importing.ImportedMedia;
 import de.mwmrs.nexura.core.importing.ImportedUsers;
@@ -8,11 +9,15 @@ import de.mwmrs.nexura.core.importing.Outcome;
 import de.mwmrs.nexura.core.importing.Result;
 import de.mwmrs.nexura.core.media.MediaIngest;
 import de.mwmrs.nexura.core.media.UnusableFileException;
+import de.mwmrs.nexura.importer.convert.DocumentBuilder;
+import de.mwmrs.nexura.importer.convert.MediaFiles;
+import de.mwmrs.nexura.importer.convert.Remarks;
 import de.mwmrs.nexura.importer.report.ImportReport;
 import de.mwmrs.nexura.importer.report.Step;
 import de.mwmrs.nexura.importer.wp.PhpFormatException;
 import de.mwmrs.nexura.importer.wp.PhpUnserializer;
 import de.mwmrs.nexura.importer.wp.WpAttachment;
+import de.mwmrs.nexura.importer.wp.WpContent;
 import de.mwmrs.nexura.importer.wp.WpText;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -20,33 +25,43 @@ import jakarta.transaction.SystemException;
 import jakarta.transaction.Transaction;
 import jakarta.transaction.TransactionManager;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 /**
- * Step 3: media (SPEC §16.2). Every attachment's file comes from {@code --wp-uploads-dir} and must
- * stay inside it. SVG, audio and video are not imported, nor are missing, oversized or rejected
- * files; all of them are reported. Files are re-encoded outside any transaction; every medium is
+ * Step 3: media (SPEC §16.2). Every attachment's file comes from {@code --wp-uploads-dir}, files
+ * outside the media library that content refers to from {@code --wp-extra-dir}; both must stay inside
+ * their directory. A converted file in {@code --wp-replacements-dir} takes precedence. SVG is not
+ * imported, nor are missing, oversized or rejected files; all of them are reported. Images are
+ * re-encoded outside any transaction, audio and video are never read as a whole. Every medium is
  * stored on its own, so one bad file does not stop the step.
  */
 @ApplicationScoped
 public class MediaStep implements ImportStep {
 
     static final String NOT_IMPORTED = "Nicht importiert";
-    private static final Set<String> AUDIO_VIDEO = Set.of("mp3", "m4a", "ogg", "oga", "wav", "flac", "aac", "wma",
-            "mp4", "m4v", "mov", "webm", "ogv", "avi", "wmv", "mkv", "3gp");
+    static final String NOT_REFERENCED = "Nicht importiert, kein Inhalt verweist darauf";
+    private static final String UPLOADS = "/wp-content/uploads/";
+    private static final List<String> REPLACEMENTS = List.of(".mp4", ".m4a");
 
     private final ImportedMedia media;
     private final MediaIngest ingest;
     private final ImportMappings mappings;
     private final TransactionManager transactions;
+    private final Optional<String> baseUrl;
 
-    MediaStep(ImportedMedia media, MediaIngest ingest, ImportMappings mappings, TransactionManager transactions) {
+    MediaStep(ImportedMedia media, MediaIngest ingest, ImportMappings mappings, TransactionManager transactions,
+            NexuraConfig config) {
+        this.baseUrl = config.site().baseUrl();
         this.media = media;
         this.ingest = ingest;
         this.mappings = mappings;
@@ -65,56 +80,116 @@ public class MediaStep implements ImportStep {
 
     @Override
     public void run(StepContext context) throws Exception {
-        ImportReport.Section report = context.report();
         Path uploads = context.options().uploadsDir()
                 .orElseThrow(() -> new IllegalStateException("--wp-uploads-dir is required for the media step"))
                 .toRealPath();
-        for (WpAttachment attachment : context.source().attachments()) {
+        Optional<Path> replacements = realPath(context.options().replacementsDir());
+        List<WpAttachment> attachments = context.source().attachments();
+        for (WpAttachment attachment : attachments) {
             String label = "Medium " + attachment.id() + " („" + (attachment.file() == null ? attachment.title()
                     : attachment.file()) + "“)";
-            try {
-                importOne(attachment, uploads, context, label);
-            } catch (RuntimeException | IOException e) {
-                report.count(Outcome.SKIPPED);
-                report.remark(NOT_IMPORTED, label + ": Fehler beim Speichern (" + e.getClass().getSimpleName() + ")");
+            guarded(context, label, () -> importAttachment(attachment, uploads, replacements, context, label));
+        }
+        importExtraFiles(context, attachments, replacements);
+    }
+
+    /** One bad file does not stop the step. */
+    private static void guarded(StepContext context, String label, FileImport work) {
+        try {
+            work.run();
+        } catch (RuntimeException | IOException e) {
+            skip(context.report(), label, "Fehler beim Speichern (" + e.getClass().getSimpleName() + ")");
+        }
+    }
+
+    private interface FileImport {
+        void run() throws IOException;
+    }
+
+    private static void skip(ImportReport.Section report, String label, String reason) {
+        report.count(Outcome.SKIPPED);
+        report.remark(NOT_IMPORTED, label + ": " + reason);
+    }
+
+    private static Optional<Path> realPath(Optional<Path> dir) throws IOException {
+        return dir.isEmpty() ? Optional.empty() : Optional.of(dir.get().toRealPath());
+    }
+
+    private void importAttachment(WpAttachment attachment, Path uploads, Optional<Path> replacements,
+            StepContext context, String label) throws IOException {
+        ImportReport.Section report = context.report();
+        String skip = skipReason(attachment);
+        if (skip != null) {
+            skip(report, label, skip);
+            return;
+        }
+        Optional<Path> replacement = replacement(replacements, UPLOADS + attachment.file());
+        Optional<Path> file = replacement.isPresent() ? replacement : file(uploads, attachment.file());
+        if (file.isEmpty()) {
+            skip(report, label, "Datei fehlt oder liegt außerhalb des Upload-Verzeichnisses");
+            return;
+        }
+        Path path = file.get();
+        if (context.options().mediaOriginals() && replacement.isEmpty()) {
+            path = original(uploads, attachment, path, report, label);
+        }
+        Long uploadedBy = mappings.find(SYSTEM, ImportedUsers.TYPE, Long.toString(attachment.author()))
+                .map(Mapping::targetId).orElse(null);
+        importFile(path, new ImportedMedia.ImportedFile(
+                Long.toString(attachment.id()),
+                displayName(path, replacement.isPresent()),
+                MediaIngest.sha256(path),
+                WpText.decodeEntities(attachment.alt()),
+                WpText.plainText(attachment.caption()),
+                uploadedBy,
+                UsersStep.registered(attachment.dateGmt())), context, label);
+    }
+
+    /** Files of {@code --wp-extra-dir} that content refers to, as the content step resolves them. */
+    private void importExtraFiles(StepContext context, List<WpAttachment> attachments, Optional<Path> replacements)
+            throws Exception {
+        List<ExtraDir> dirs = context.options().extraDirs();
+        if (dirs.isEmpty()) {
+            return;
+        }
+        Map<String, String> options = context.source().options(List.of("home", "siteurl"));
+        RecordingLinks links = new RecordingLinks(new WpLinks(mappings, media,
+                WpLinks.origins(context.options().siteUrl(), options, baseUrl), attachments, dirs));
+        for (WpContent content : context.source().contents()) {
+            new DocumentBuilder(links, new Remarks()).document(content.content());
+        }
+        for (ExtraDir extra : dirs) {
+            Path dir = extra.dir().toRealPath();
+            Set<Path> used = new HashSet<>();
+            for (String url : links.paths()) {
+                if (!url.startsWith(extra.prefix())) {
+                    continue;
+                }
+                String label = "Datei „" + url + "“";
+                guarded(context, label, () -> {
+                    Optional<Path> source = file(dir, url.substring(extra.prefix().length()));
+                    source.ifPresent(used::add);
+                    Optional<Path> replacement = replacement(replacements, url);
+                    Optional<Path> path = replacement.isPresent() ? replacement : source;
+                    if (path.isEmpty()) {
+                        skip(context.report(), label, "Datei fehlt oder liegt außerhalb von --wp-extra-dir");
+                        return;
+                    }
+                    importFile(path.get(), new ImportedMedia.ImportedFile(ImportMappings.pathId(url),
+                            displayName(path.get(), replacement.isPresent()), MediaIngest.sha256(path.get()),
+                            null, null, null, null), context, label);
+                });
+            }
+            try (Stream<Path> files = Files.walk(dir)) {
+                files.filter(f -> Files.isRegularFile(f) && !used.contains(f)).sorted().forEach(f ->
+                        context.report().remark(NOT_REFERENCED, extra.prefix() + dir.relativize(f)));
             }
         }
     }
 
-    private void importOne(WpAttachment attachment, Path uploads, StepContext context, String label) throws IOException {
+    private void importFile(Path path, ImportedMedia.ImportedFile imported, StepContext context, String label)
+            throws IOException {
         ImportReport.Section report = context.report();
-        String skip = skipReason(attachment);
-        if (skip != null) {
-            report.count(Outcome.SKIPPED);
-            report.remark(NOT_IMPORTED, label + ": " + skip);
-            return;
-        }
-        Optional<Path> file = file(uploads, attachment.file());
-        if (file.isEmpty()) {
-            report.count(Outcome.SKIPPED);
-            report.remark(NOT_IMPORTED, label + ": Datei fehlt oder liegt außerhalb des Upload-Verzeichnisses");
-            return;
-        }
-        Path path = file.get();
-        if (context.options().mediaOriginals()) {
-            path = original(uploads, attachment, path, report, label);
-        }
-        if (Files.size(path) > ingest.maxUploadSize()) {
-            report.count(Outcome.SKIPPED);
-            report.remark(NOT_IMPORTED, label + ": größer als die erlaubte Upload-Größe");
-            return;
-        }
-        byte[] data = Files.readAllBytes(path);
-        Long uploadedBy = mappings.find(SYSTEM, ImportedUsers.TYPE, Long.toString(attachment.author()))
-                .map(Mapping::targetId).orElse(null);
-        ImportedMedia.ImportedFile imported = new ImportedMedia.ImportedFile(
-                Long.toString(attachment.id()),
-                path.getFileName().toString(),
-                MediaIngest.sha256(data),
-                WpText.decodeEntities(attachment.alt()),
-                WpText.plainText(attachment.caption()),
-                uploadedBy,
-                UsersStep.registered(attachment.dateGmt()));
         Optional<Result> reused = media.reuse(SYSTEM, imported);
         Result result;
         if (reused.isPresent()) {
@@ -122,10 +197,17 @@ public class MediaStep implements ImportStep {
         } else {
             MediaIngest.Prepared prepared;
             try {
-                prepared = outsideTransaction(() -> ingest.prepare(data));
+                prepared = outsideTransaction(() -> {
+                    try {
+                        return ingest.prepare(path);
+                    } catch (IOException e) {
+                        throw new UncheckedIOException(e);
+                    }
+                });
             } catch (UnusableFileException e) {
-                report.count(Outcome.SKIPPED);
-                report.remark(NOT_IMPORTED, label + ": " + reason(e.reason()));
+                skip(report, label, reason(e.reason()) + (e.reason() == UnusableFileException.Reason.UNSUPPORTED_TYPE
+                        && MediaFiles.isAudioOrVideo(path.toString())
+                        ? " (Audio und Video: vorher umpacken, siehe --wp-replacements-dir)" : ""));
                 return;
             }
             result = media.store(SYSTEM, imported, prepared, context.options().dryRun());
@@ -133,6 +215,28 @@ public class MediaStep implements ImportStep {
         report.count(result.outcome());
         result.notes().forEach(note -> report.remark(
                 result.outcome() == Outcome.LINKED ? "Verknüpft" : "Hinweise", label + ": " + note));
+    }
+
+    /**
+     * A converted file that replaces the one at the given path of the old site: the same path below
+     * {@code --wp-replacements-dir} with the new extension appended.
+     */
+    private static Optional<Path> replacement(Optional<Path> dir, String path) throws IOException {
+        if (dir.isPresent()) {
+            for (String extension : REPLACEMENTS) {
+                Optional<Path> file = file(dir.get(), path.substring(1) + extension);
+                if (file.isPresent()) {
+                    return file;
+                }
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** {@code film.mov.mp4} is shown as {@code film.mp4}. */
+    private static String displayName(Path path, boolean replacement) {
+        String name = path.getFileName().toString();
+        return replacement ? name.replaceFirst("\\.[^.]+(\\.[^.]+)$", "$1") : name;
     }
 
     /** Re-encoding must not run inside a transaction; in a dry run, the dry run's is suspended. */
@@ -166,9 +270,6 @@ public class MediaStep implements ImportStep {
         }
         if (mime.contains("svg") || ext.equals("svg") || ext.equals("svgz")) {
             return "SVG wird nicht importiert";
-        }
-        if (mime.startsWith("audio/") || mime.startsWith("video/") || AUDIO_VIDEO.contains(ext)) {
-            return "Audio und Video werden nicht importiert";
         }
         return null;
     }

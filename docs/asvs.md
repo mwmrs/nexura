@@ -157,7 +157,7 @@ fallen. Das Inventar wird bei jeder Änderung an Kryptografie oder Secrets mit a
 | App | SMTP-Server | SMTP mit STARTTLS | Einladungen, Resets, Benachrichtigungen |
 | Docker (Healthcheck) | App `:9000` (nur im Container) | HTTP | `/q/health` |
 | Browser (nach Klick) | YouTube (nocookie), Vimeo, Datawrapper | HTTPS (iframe) | Embeds; die App selbst ruft diese Dienste nie auf |
-| Importer (einmalig) | WordPress-Datenbank, Uploads-Verzeichnis | JDBC (nur lesend), Dateisystem | Migration (SPEC §16) |
+| Importer (einmalig) | WordPress-Datenbank, Uploads-Verzeichnis, angegebene weitere Verzeichnisse | JDBC (nur lesend), Dateisystem | Migration (SPEC §16) |
 | Backup-Container | PostgreSQL, Garage, lokales Verzeichnis | wie oben | `scripts/backup.sh` |
 
 Benutzer können keine Adressen angeben, die der Server abruft (kein oEmbed, keine Link-Vorschau,

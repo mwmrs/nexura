@@ -4,6 +4,7 @@ import de.mwmrs.nexura.core.cache.SiteChanged;
 import de.mwmrs.nexura.core.media.Media;
 import de.mwmrs.nexura.core.media.MediaImages;
 import de.mwmrs.nexura.core.media.MediaIngest;
+import de.mwmrs.nexura.core.media.MediaKind;
 import de.mwmrs.nexura.core.media.MediaStorage;
 import de.mwmrs.nexura.core.media.MediaVisibility;
 import io.quarkus.narayana.jta.QuarkusTransaction;
@@ -43,7 +44,8 @@ public class ImportedMedia {
     /**
      * A file from the source.
      *
-     * @param sha256 hex SHA-256 of the source bytes ({@link MediaIngest#sha256})
+     * @param sourceId the attachment ID, or {@link ImportMappings#pathId} of a file outside the media library
+     * @param sha256   hex SHA-256 of the source bytes ({@link MediaIngest#sha256})
      */
     public record ImportedFile(String sourceId, String filename, String sha256, String alt, String caption,
             Long uploadedBy, OffsetDateTime createdAt) {
@@ -103,7 +105,7 @@ public class ImportedMedia {
         UUID publicId = UUID.randomUUID();
         String key = MediaStorage.originalKey(publicId, prepared.format());
         if (!dryRun) {
-            storage.put(key, prepared.data(), prepared.format());
+            storage.put(key, prepared);
         }
         try {
             return QuarkusTransaction.joiningExisting().call(() -> {
@@ -114,7 +116,7 @@ public class ImportedMedia {
                 media.storageKey = key;
                 media.originalFilename = filename(file.filename());
                 media.format = prepared.format();
-                media.sizeBytes = prepared.data().length;
+                media.sizeBytes = prepared.size();
                 media.sha256 = file.sha256();
                 media.width = prepared.width();
                 media.height = prepared.height();
@@ -211,16 +213,20 @@ public class ImportedMedia {
     /**
      * What imported content needs to know about a medium.
      *
-     * @param path  where its file is delivered ({@link MediaImages#originalUrl})
-     * @param image true for images (usable in image and gallery blocks)
+     * @param path where its file is delivered ({@link MediaImages#originalUrl})
+     * @param kind decides in which blocks it can be used
      */
-    public record Ref(UUID publicId, String path, boolean image) {
+    public record Ref(UUID publicId, String path, MediaKind kind) {
+
+        public boolean image() {
+            return kind == MediaKind.IMAGE;
+        }
     }
 
     public Optional<Ref> ref(long mediaId) {
         return Optional.ofNullable(entityManager.find(Media.class, mediaId))
                 .filter(m -> m.deletedAt == null)
-                .map(m -> new Ref(m.publicId, MediaImages.originalUrl(m), m.format.isImage()));
+                .map(m -> new Ref(m.publicId, MediaImages.originalUrl(m), m.format.kind()));
     }
 
     private Result update(String system, ImportedFile file, Media media, Mapping mapping, List<String> notes) {

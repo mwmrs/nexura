@@ -177,7 +177,9 @@ INSERT INTO wp_posts (ID, post_author, post_date, post_date_gmt, post_content, p
     (16, 1, '2024-05-01 12:00:00', '2024-05-01 10:00:00', '', 'Geheim', '', 'inherit', 'geheim', 101, 'attachment', 'image/webp'),
     (17, 1, '2024-05-01 12:00:00', '2024-05-01 10:00:00', '', 'Kaputt', '', 'inherit', 'kaputt', 0, 'attachment', 'image/jpeg'),
     (18, 1, '2024-05-01 12:00:00', '2024-05-01 10:00:00', '', 'Ausbruch', '', 'inherit', 'ausbruch', 0, 'attachment', 'text/plain'),
-    (19, 1, '2024-05-01 12:00:00', '2024-05-01 10:00:00', '', 'Fehlt', '', 'inherit', 'fehlt', 0, 'attachment', 'image/jpeg');
+    (19, 1, '2024-05-01 12:00:00', '2024-05-01 10:00:00', '', 'Fehlt', '', 'inherit', 'fehlt', 0, 'attachment', 'image/jpeg'),
+    (20, 1, '2024-05-01 12:00:00', '2024-05-01 10:00:00', '', 'Film', '', 'inherit', 'film', 100, 'attachment', 'video/quicktime'),
+    (21, 1, '2024-05-01 12:00:00', '2024-05-01 10:00:00', '', 'Roh', '', 'inherit', 'roh', 100, 'attachment', 'video/quicktime');
 
 INSERT INTO wp_postmeta (post_id, meta_key, meta_value) VALUES
     (10, '_wp_attached_file', '2024/05/foto.jpg'),
@@ -192,6 +194,8 @@ INSERT INTO wp_postmeta (post_id, meta_key, meta_value) VALUES
     (17, '_wp_attached_file', '2024/05/kaputt.jpg'),
     (18, '_wp_attached_file', '../geheim.txt'),
     (19, '_wp_attached_file', '2024/05/gibt-es-nicht.jpg'),
+    (20, '_wp_attached_file', '2024/05/film.mov'),
+    (21, '_wp_attached_file', '2024/05/roh.mov'),
     (100, '_thumbnail_id', '10'),
     (100, '_oembed_0c8b1e9b0f7f2a6c1b4c6d0e5a2f3b4c', '<iframe title="Erfundenes Diagramm" aria-label="Säulen" id="datawrapper-chart-AbC12" src="https://datawrapper.dwcdn.net/AbC12/3/" scrolling="no" frameborder="0" style="width: 0; min-width: 100% !important; border: none;" height="476" data-external="1"></iframe><script type="text/javascript">!function(){}();</script>'),
     (100, '_oembed_time_0c8b1e9b0f7f2a6c1b4c6d0e5a2f3b4c', '1714600000'),
@@ -223,8 +227,34 @@ INSERT INTO wp_posts (ID, post_author, post_date, post_date_gmt, post_content, p
 <!-- /wp:file -->
 
 <!-- wp:audio {"id":13} -->
-<figure class="wp-block-audio"><audio controls src="https://famz.test/wp-content/uploads/2024/05/folge.mp3"></audio></figure>
+<figure class="wp-block-audio"><audio controls src="https://famz.test/wp-content/uploads/2024/05/folge.mp3"></audio><figcaption>Folge 1</figcaption></figure>
 <!-- /wp:audio -->
+
+<!-- wp:video {"id":20} -->
+<figure class="wp-block-video"><video controls src="https://famz.test/wp-content/uploads/2024/05/film.mov"></video></figure>
+<!-- /wp:video -->
+
+<!-- wp:video {"id":21} -->
+<figure class="wp-block-video"><video controls src="https://famz.test/wp-content/uploads/2024/05/roh.mov"></video></figure>
+<!-- /wp:video -->
+
+<!-- wp:embed {"url":"https://famz.test/wp-content/pcloud/videos/Fest%20Umzug.mp4","type":"video"} -->
+<figure class="wp-block-embed is-type-video"><div class="wp-block-embed__wrapper">
+https://famz.test/wp-content/pcloud/videos/Fest%20Umzug.mp4
+</div></figure>
+<!-- /wp:embed -->
+
+<!-- wp:embed {"url":"https://famz.test/wp-content/pcloud/videos/fehlt.mp4","type":"video"} -->
+<figure class="wp-block-embed"><div class="wp-block-embed__wrapper">
+https://famz.test/wp-content/pcloud/videos/fehlt.mp4
+</div></figure>
+<!-- /wp:embed -->
+
+<!-- wp:embed {"url":"https://famz.test/wp-content/pcloud/ausbruch.mp4","type":"video"} -->
+<figure class="wp-block-embed"><div class="wp-block-embed__wrapper">
+https://famz.test/wp-content/pcloud/ausbruch.mp4
+</div></figure>
+<!-- /wp:embed -->
 
 <!-- wp:embed {"url":"https://datawrapper.dwcdn.net/AbC12/3/","type":"rich","providerNameSlug":"datawrapper"} -->
 <figure class="wp-block-embed is-provider-datawrapper"><div class="wp-block-embed__wrapper">
@@ -251,7 +281,11 @@ https://datawrapper.dwcdn.net/AbC12/3/
 <!-- wp:latest-posts {"postsToShow":3} /-->', 'Bilder &amp; mehr', '', 'publish', 'open', '', 'bilder-mehr', 0, 0, 'post'),
     (101, 2, '2024-05-03 12:00:00', '2024-05-03 10:00:00', '<!-- wp:image {"id":16} -->
 <figure class="wp-block-image"><img src="https://famz.test/wp-content/uploads/2024/05/geheim.webp" alt="" class="wp-image-16"/></figure>
-<!-- /wp:image -->', 'Nur für uns', '', 'private', 'closed', '', 'nur-fuer-uns', 0, 0, 'post'),
+<!-- /wp:image -->
+
+<!-- wp:audio -->
+<figure class="wp-block-audio"><audio controls src="https://famz.test/wp-content/pcloud/privat.m4a"></audio></figure>
+<!-- /wp:audio -->', 'Nur für uns', '', 'private', 'closed', '', 'nur-fuer-uns', 0, 0, 'post'),
     (102, 1, '2024-05-04 12:00:00', '2024-05-04 10:00:00', '<!-- wp:paragraph --><p>Geheim</p><!-- /wp:paragraph -->', 'Mit Passwort', '', 'publish', 'open', 'geheim', 'mit-passwort', 0, 0, 'post'),
     (103, 1, '2099-01-01 12:00:00', '2099-01-01 11:00:00', '<!-- wp:paragraph --><p>Später</p><!-- /wp:paragraph -->', 'Geplant', '', 'future', 'open', '', 'geplant', 0, 0, 'post'),
     (104, 1, '2024-05-05 12:00:00', '0000-00-00 00:00:00', '<!-- wp:paragraph --><p>Noch nicht fertig</p><!-- /wp:paragraph -->', 'Entwurf ohne Slug', '', 'draft', 'open', '', '', 0, 0, 'post'),
