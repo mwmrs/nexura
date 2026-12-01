@@ -14,14 +14,16 @@ import java.util.stream.Collectors;
 /**
  * Images for rendering (SPEC §11): looks up the media of a document in one query and builds
  * their URLs and {@code srcset}. Access is not checked here: whoever sees the content sees its
- * images, and {@link MediaDelivery} decides when the browser fetches them. Deleted media and PDFs
- * are left out.
+ * images, and {@link MediaDelivery} decides when the browser fetches them. Deleted media and
+ * anything but images are left out.
  */
 @ApplicationScoped
 public class MediaImages {
 
     /** The {@code src} for browsers without {@code srcset} support: no wider than this. */
     static final int FALLBACK_WIDTH = 1280;
+
+    private static final List<MediaFormat> IMAGES = MediaFormat.of(MediaKind.IMAGE);
 
     private final EntityManager entityManager;
     private final List<Integer> widths;
@@ -36,9 +38,9 @@ public class MediaImages {
             return Map.of();
         }
         return entityManager.createQuery("from Media m where m.publicId in :ids and m.deletedAt is null"
-                        + " and m.format <> :pdf", Media.class)
+                        + " and m.format in :images", Media.class)
                 .setParameter("ids", ids)
-                .setParameter("pdf", MediaFormat.PDF)
+                .setParameter("images", IMAGES)
                 .getResultStream()
                 .collect(Collectors.toMap(m -> m.publicId, this::view));
     }
@@ -49,9 +51,9 @@ public class MediaImages {
             return Map.of();
         }
         return entityManager.createQuery("from Media m where m.id in :ids and m.deletedAt is null"
-                        + " and m.format <> :pdf and m.visibility = :public", Media.class)
+                        + " and m.format in :images and m.visibility = :public", Media.class)
                 .setParameter("ids", ids)
-                .setParameter("pdf", MediaFormat.PDF)
+                .setParameter("images", IMAGES)
                 .setParameter("public", MediaVisibility.PUBLIC)
                 .getResultStream()
                 .collect(Collectors.toMap(m -> m.id, this::view));
@@ -62,9 +64,9 @@ public class MediaImages {
             return Map.of();
         }
         return entityManager.createQuery("from Media m where m.id in :ids and m.deletedAt is null"
-                        + " and m.format <> :pdf", Media.class)
+                        + " and m.format in :images", Media.class)
                 .setParameter("ids", ids)
-                .setParameter("pdf", MediaFormat.PDF)
+                .setParameter("images", IMAGES)
                 .getResultStream()
                 .collect(Collectors.toMap(m -> m.id, this::view));
     }
@@ -75,9 +77,9 @@ public class MediaImages {
      */
     public Optional<ShareImage> shareable(long id) {
         return entityManager.createQuery("from Media m where m.id = :id and m.deletedAt is null"
-                        + " and m.format <> :pdf and m.visibility = :public", Media.class)
+                        + " and m.format in :images and m.visibility = :public", Media.class)
                 .setParameter("id", id)
-                .setParameter("pdf", MediaFormat.PDF)
+                .setParameter("images", IMAGES)
                 .setParameter("public", MediaVisibility.PUBLIC)
                 .getResultStream()
                 .findFirst()
@@ -89,7 +91,7 @@ public class MediaImages {
         return base(media) + "original." + media.format.extension();
     }
 
-    /** The narrowest variant for previews in the admin, the original if none is narrower; none for PDFs. */
+    /** The narrowest variant for previews in the admin, the original if none is narrower; only for images. */
     public String thumbnailUrl(Media media) {
         if (!media.format.isImage()) {
             return null;

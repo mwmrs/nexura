@@ -232,6 +232,10 @@ class ContentMediaTest {
                 "title", P + "pdf", "featuredMediaId", pdf), null);
         assertEquals(422, refused.statusCode());
         assertEquals("must be an image", refused.jsonPath().getString("errors[0].message"));
+        UUID video = UUID.fromString(as("author").upload("/api/v1/media", "a.mp4",
+                de.mwmrs.nexura.core.media.Fixtures.mp4("isom")).jsonPath().getString("id"));
+        assertEquals(422, as("author").api("POST", CONTENTS, Map.of("type", "post",
+                "title", P + "video", "featuredMediaId", video), null).statusCode());
     }
 
     @Test

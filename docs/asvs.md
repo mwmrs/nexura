@@ -70,7 +70,7 @@ Upload-Rate je Benutzer (`UploadThrottle`), ein Bild-Worker für die ganze Insta
 
 | Feature | Typen (nur nach Dateisignatur) | Größe | Weitere Grenzen |
 |---|---|---|---|
-| Mediathek (Redaktion) | JPEG, PNG, GIF, WebP (neu kodiert zu WebP/JPEG/PNG), PDF (unverändert) | 10 MiB (`NEXURA_MEDIA_MAX_UPLOAD_SIZE`) | JPEG/PNG/GIF höchstens 25 MP, WebP 12 MP, geprüft vor dem Dekodieren; vips mit 30 s und 512 MiB je Prozess |
+| Mediathek (Redaktion) | JPEG, PNG, GIF, WebP (neu kodiert zu WebP/JPEG/PNG), PDF, MP3, M4A, MP4, WebM (unverändert) | 10 MiB (`NEXURA_MEDIA_MAX_UPLOAD_SIZE`) | JPEG/PNG/GIF höchstens 25 MP, WebP 12 MP, geprüft vor dem Dekodieren; vips mit 30 s und 512 MiB je Prozess |
 
 Keine Archive, kein SVG, keine weiteren Upload-Wege. Dateinamen dienen nur der Anzeige und werden
 bereinigt, die Ablage nutzt interne Schlüssel. Einzelheiten in SPEC §11 und
@@ -263,7 +263,7 @@ Anforderungstexte: [V3 im ASVS 5.0.0](https://github.com/OWASP/ASVS/blob/v5.0.0/
 
 | ID | L | Status | Umsetzung, Nachweis oder Begründung |
 |---|---|---|---|
-| V3.2.1 | 1 | ✅ | Korrekte `Content-Type`-Header, `nosniff` überall, API nur JSON, Medien mit `Content-Disposition` und PDFs mit `CSP: sandbox` (`MediaDeliveryTest`). |
+| V3.2.1 | 1 | ✅ | Korrekte `Content-Type`-Header, `nosniff` überall, API nur JSON, Medien mit `Content-Disposition` und PDFs, Audio und Video mit `CSP: sandbox` (`MediaDeliveryTest`). |
 | V3.2.2 | 1 | ✅ | Admin (Svelte) ohne `{@html}` (`csp.test.ts`); Theme-Skripte setzen nur Text und Attribute. |
 | V3.3.1 | 1 | ✅ | Alle Cookies `Secure` mit `__Host-`-Präfix (`SessionCookies`; `LoginFlowTest.memberSignsInWithPassword`). |
 | V3.3.2 | 2 | ✅ | Sitzung und Pre-Session `SameSite=Strict`; Token-Cookie für Mail-Links bewusst `Lax` (begründet in „Offene Punkte aus M2“). |
@@ -314,7 +314,7 @@ Anforderungstexte: [V5 im ASVS 5.0.0](https://github.com/OWASP/ASVS/blob/v5.0.0/
 | V5.3.2 | 1 | ✅ | Objekt-Schlüssel werden intern erzeugt; der Dateiname dient nur zur Anzeige. |
 | V5.4.1 | 2 | ✅ | Dateinamen werden bereinigt gespeichert; `Content-Disposition` mit eigenem Dateinamen (`MediaResource`). |
 | V5.4.2 | 2 | ✅ | Dateiname in `Content-Disposition` nach RFC 6266 kodiert (`filename*=UTF-8''…`), Steuerzeichen entfernt (`MediaDeliveryTest`). |
-| V5.4.3 | 2 | ⚠️ | Kein Virenscanner (Entscheidung M8.4). Ausgleich: Bilder werden immer neu kodiert (Content Disarm), PDFs nur von Redaktionsmitgliedern mit 2FA und mit `CSP: sandbox` und `Content-Disposition` ausgeliefert; ClamAV wäre auf einem Raspberry Pi zu schwer. |
+| V5.4.3 | 2 | ⚠️ | Kein Virenscanner (Entscheidung M8.4). Ausgleich: Bilder werden immer neu kodiert (Content Disarm), PDFs, Audio und Video (unverändert) nur von Redaktionsmitgliedern mit 2FA und mit `CSP: sandbox` (PDFs auch `Content-Disposition`) ausgeliefert; ClamAV wäre auf einem Raspberry Pi zu schwer. |
 
 ### V6 Authentication
 

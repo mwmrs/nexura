@@ -4,7 +4,7 @@ package de.mwmrs.nexura.core.media;
 public class UnusableFileException extends RuntimeException {
 
     public enum Reason {
-        /** Not a JPEG, PNG, GIF, WebP or PDF by its signature. */
+        /** None of the accepted types ({@link MediaFormat}) by its signature. */
         UNSUPPORTED_TYPE,
         /** Larger than {@code nexura.media.max-upload-size}. */
         TOO_LARGE,

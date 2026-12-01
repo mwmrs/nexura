@@ -19,7 +19,7 @@ public class MediaIngest {
     /**
      * A checked file, ready to be stored.
      *
-     * @param data the bytes to store (re-encoded for images, unchanged for PDFs)
+     * @param data the bytes to store (re-encoded for images, unchanged otherwise)
      */
     public record Prepared(MediaFormat format, byte[] data, Integer width, Integer height) {
     }

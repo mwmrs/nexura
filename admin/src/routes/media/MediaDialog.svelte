@@ -5,7 +5,7 @@
   import type { components } from '../../lib/api/schema';
   import { dateTime } from '../../lib/format';
   import { t } from '../../lib/i18n';
-  import type { Media, MediaVisibility } from '../../lib/media/media';
+  import { KIND_BADGES, kindOf, type Media, type MediaVisibility } from '../../lib/media/media';
   import { Resource } from '../../lib/resource.svelte';
   import { BASE } from '../../lib/router.svelte';
   import Alert from '../../lib/ui/Alert.svelte';
@@ -142,9 +142,14 @@
                   height={media.height}
                   class="max-h-80 w-auto object-contain"
                 />
+              {:else if kindOf(media) === 'audio'}
+                <audio class="m-4 w-full" src={media.url} controls preload="none"></audio>
+              {:else if kindOf(media) === 'video'}
+                <!-- svelte-ignore a11y_media_has_caption (a preview of the stored file) -->
+                <video class="max-h-80 w-full" src={media.url} controls preload="metadata"></video>
               {:else}
                 <span class="py-16 text-2xl font-semibold text-gray-600" aria-hidden="true"
-                  >PDF</span
+                  >{KIND_BADGES[kindOf(media)]}</span
                 >
               {/if}
             </div>

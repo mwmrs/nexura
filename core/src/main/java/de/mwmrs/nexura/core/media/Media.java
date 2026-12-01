@@ -14,7 +14,7 @@ import java.util.UUID;
 import org.hibernate.annotations.UpdateTimestamp;
 
 /**
- * An uploaded image or PDF (SPEC §5.2, §11). The file lives in the private bucket under
+ * An uploaded image, audio, video or PDF file (SPEC §5.2, §11). The file lives in the private bucket under
  * {@link #storageKey}; outside the app a medium is only known by its {@link #publicId}.
  */
 @Entity
@@ -44,7 +44,7 @@ public class Media extends PanacheEntityBase {
     /** SHA-256 of the uploaded bytes (hex), before re-encoding: finds repeated uploads. */
     public String sha256;
 
-    /** Null for PDFs. */
+    /** Images only. */
     public Integer width;
 
     public Integer height;

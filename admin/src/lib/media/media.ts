@@ -12,7 +12,23 @@ export type UploadOutcome =
 
 /** File types the server accepts (SPEC §11); it decides by the signature, this only filters the dialog. */
 export const IMAGE_TYPES = 'image/jpeg,image/png,image/gif,image/webp';
-export const ALL_TYPES = IMAGE_TYPES + ',application/pdf';
+export const ALL_TYPES = 
+  IMAGE_TYPES + ',application/pdf,audio/mpeg,audio/mp4,audio/x-m4a,video/mp4,video/webm';
+
+export type MediaKind = 'image' | 'audio' | 'video' | 'pdf';
+
+export function kindOf(media: Media): MediaKind {
+  const type = media.mimeType.split('/')[0];
+  return type === 'image' || type === 'audio' || type === 'video' ? type : 'pdf';
+}
+
+/** Stands in for the preview of media without a thumbnail. */
+export const KIND_BADGES: Record<MediaKind, string> = {
+  image: '',
+  audio: 'Audio',
+  video: 'Video',
+  pdf: 'PDF',
+};
 
 /** Who may upload (SPEC §6.1); the server checks again. */
 export function mayUpload(role: string | undefined): boolean {

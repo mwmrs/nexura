@@ -113,6 +113,27 @@ class MediaApiTest {
     }
 
     @Test
+    void audioAndVideoAreStoredUnchanged() {
+        byte[] mp3 = de.mwmrs.nexura.core.media.Fixtures.uniqueMp3(5000);
+        // Name and client type do not matter.
+        ExtractableResponse<Response> created = as("editor").upload(MEDIA, "Folge 1.jpg", mp3);
+        assertEquals(201, created.statusCode(), created.asString());
+        assertEquals("audio/mpeg", created.jsonPath().getString("mimeType"));
+        assertNull(created.jsonPath().get("width"));
+        assertNull(created.jsonPath().get("thumbnailUrl"));
+        String id = created.jsonPath().getString("id");
+        assertArrayEquals(mp3, s3.getObjectAsBytes(r -> r.bucket(GarageTestResource.BUCKET)
+                .key("media/" + id + "/original.mp3")).asByteArray());
+        assertEquals("video/mp4", as("editor").upload(MEDIA, "film.mp4",
+                de.mwmrs.nexura.core.media.Fixtures.mp4("mp42")).jsonPath().getString("mimeType"));
+        // QuickTime and Matroska are not accepted.
+        assertEquals(422, as("editor").upload(MEDIA, "film.mp4",
+                de.mwmrs.nexura.core.media.Fixtures.mp4("qt  ")).statusCode());
+        assertEquals(422, as("editor").upload(MEDIA, "film.webm",
+                de.mwmrs.nexura.core.media.Fixtures.ebml("matroska")).statusCode());
+    }
+
+    @Test
     void manipulatedFilesAreRejectedAndRecorded() throws IOException {
         long before = accounts.events(ids.get("author2"), "media_rejected");
         byte[] jpeg = de.mwmrs.nexura.core.media.Fixtures.read("rotated-p3.jpg");
@@ -127,7 +148,7 @@ class MediaApiTest {
             assertEquals(422, rejected.statusCode(), file.getKey());
             assertEquals("file", rejected.jsonPath().getString("errors[0].field"));
         }
-        assertEquals("must be a JPEG, PNG, GIF, WebP or PDF file", as("author2")
+        assertEquals("must be a JPEG, PNG, GIF, WebP, PDF, MP3, M4A, MP4 or WebM file", as("author2")
                 .upload(MEDIA, "x.svg", "<svg/>".getBytes(StandardCharsets.UTF_8))
                 .jsonPath().getString("errors[0].message"));
         assertEquals(before + files.size() + 1, accounts.events(ids.get("author2"), "media_rejected"));
@@ -360,7 +381,16 @@ class MediaApiTest {
                 unique(de.mwmrs.nexura.core.media.Fixtures.pdf())).statusCode());
         ExtractableResponse<Response> images = as("editor").get(MEDIA + "?kind=image&q=" + P + "filter");
         assertEquals(List.of("image/webp"), images.jsonPath().getList("items.mimeType"));
-        assertEquals(422, as("editor").get(MEDIA + "?kind=video").statusCode());
+        assertEquals(201, as("editor").upload(MEDIA, P + "filter-folge.mp3",
+                de.mwmrs.nexura.core.media.Fixtures.uniqueMp3(5000)).statusCode());
+        assertEquals(201, as("editor").upload(MEDIA, P + "filter-film.mp4",
+                de.mwmrs.nexura.core.media.Fixtures.mp4("isom")).statusCode());
+        for (var kind : Map.of("image", "image/webp", "audio", "audio/mpeg", "video", "video/mp4",
+                "pdf", "application/pdf").entrySet()) {
+            assertEquals(List.of(kind.getValue()), as("editor").get(MEDIA + "?kind=" + kind.getKey() + "&q=" + P
+                    + "filter").jsonPath().getList("items.mimeType"));
+        }
+        assertEquals(422, as("editor").get(MEDIA + "?kind=text").statusCode());
         assertEquals(422, as("editor").get(MEDIA + "?size=101").statusCode());
         ExtractableResponse<Response> page = as("editor").get(MEDIA + "?size=1&page=1");
         assertEquals(1, page.jsonPath().getList("items").size());

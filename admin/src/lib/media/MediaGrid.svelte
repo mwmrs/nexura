@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t } from '../i18n';
-  import type { Media } from './media';
+  import { KIND_BADGES, kindOf, type Media } from './media';
 
   // Media as tiles. With `selected` the tiles are toggle buttons (picker), otherwise they open
   // the medium (library).
@@ -47,7 +47,9 @@
                 class="h-full w-full object-cover"
               />
             {:else}
-              <span class="text-lg font-semibold text-gray-600" aria-hidden="true">PDF</span>
+              <span class="text-lg font-semibold text-gray-600" aria-hidden="true"
+                >{KIND_BADGES[kindOf(item)]}</span
+              >
             {/if}
             {#if item.visibility === 'protected'}
               <span

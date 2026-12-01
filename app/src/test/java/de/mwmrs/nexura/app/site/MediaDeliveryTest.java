@@ -15,6 +15,7 @@ import de.mwmrs.nexura.core.content.ContentStatus;
 import de.mwmrs.nexura.core.content.ContentType;
 import de.mwmrs.nexura.core.content.Visibility;
 import de.mwmrs.nexura.core.media.FileSignature;
+import de.mwmrs.nexura.core.media.MediaDelivery;
 import de.mwmrs.nexura.core.media.MediaFormat;
 import de.mwmrs.nexura.core.testing.GarageTestResource;
 import de.mwmrs.nexura.core.testing.PostgresTestResource;
@@ -26,6 +27,8 @@ import io.restassured.response.Response;
 import jakarta.inject.Inject;
 import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -60,6 +63,9 @@ class MediaDeliveryTest {
 
     @Inject
     S3Client s3;
+
+    @Inject
+    MediaDelivery delivery;
 
     private static Map<String, Long> ids;
     private static Map<String, Browser> browsers;
@@ -166,6 +172,101 @@ class MediaDeliveryTest {
     }
 
     @Test
+    void audioIsDeliveredInParts() {
+        byte[] mp3 = de.mwmrs.nexura.core.media.Fixtures.uniqueMp3(6 << 20);
+        UUID id = upload("author", "folge.mp3", mp3, "public");
+        String url = original(id, "mp3");
+
+        ExtractableResponse<Response> whole = as("anonymous").get(url);
+        assertEquals(200, whole.statusCode());
+        assertEquals("audio/mpeg", whole.contentType());
+        assertEquals("bytes", whole.header("Accept-Ranges"));
+        assertEquals("sandbox", whole.header("Content-Security-Policy"));
+        assertEquals(IMMUTABLE, whole.header("Cache-Control"));
+        assertEquals(Integer.toString(mp3.length), whole.header("Content-Length"));
+        assertArrayEquals(mp3, whole.asByteArray());
+        String etag = whole.header("ETag");
+
+        ExtractableResponse<Response> part = as("anonymous").request("GET", url, "Range", "bytes=1000-1999");
+        assertEquals(206, part.statusCode());
+        assertEquals("bytes 1000-1999/" + mp3.length, part.header("Content-Range"));
+        assertEquals("1000", part.header("Content-Length"));
+        assertEquals("audio/mpeg", part.contentType());
+        assertEquals(etag, part.header("ETag"));
+        assertEquals("sandbox", part.header("Content-Security-Policy"));
+        assertArrayEquals(Arrays.copyOfRange(mp3, 1000, 2000), part.asByteArray());
+
+        // Open ranges end after 4 MiB, the client asks for the rest.
+        int limit = 4 << 20;
+        ExtractableResponse<Response> open = as("anonymous").request("GET", url, "Range", "bytes=0-");
+        assertEquals("bytes 0-" + (limit - 1) + "/" + mp3.length, open.header("Content-Range"));
+        assertEquals(limit, open.asByteArray().length);
+        ExtractableResponse<Response> rest = as("anonymous").request("GET", url, "Range", "bytes=" + limit + "-");
+        assertArrayEquals(Arrays.copyOfRange(mp3, limit, mp3.length), rest.asByteArray());
+
+        ExtractableResponse<Response> behind = as("anonymous").request("GET", url, "Range", "bytes=" + mp3.length + "-");
+        assertEquals(416, behind.statusCode());
+        assertEquals("bytes */" + mp3.length, behind.header("Content-Range"));
+
+        // If-Range: only with the current tag.
+        assertEquals(206, as("anonymous").request("GET", url, "Range", "bytes=0-9", "If-Range", etag).statusCode());
+        assertEquals(200, as("anonymous").request("GET", url, "Range", "bytes=0-9", "If-Range", "\"other\"")
+                .statusCode());
+        assertEquals(304, as("anonymous").request("GET", url, "Range", "bytes=0-9", "If-None-Match", etag)
+                .statusCode());
+
+        ExtractableResponse<Response> head = as("anonymous").request("HEAD", url);
+        assertEquals(200, head.statusCode());
+        assertEquals(Integer.toString(mp3.length), head.header("Content-Length"));
+        assertEquals("bytes", head.header("Accept-Ranges"));
+        assertEquals(404, as("anonymous").get("/media/" + id + "/w320.webp").statusCode());
+        assertEquals(404, as("anonymous").get(original(id, "mp4")).statusCode());
+    }
+
+    @Test
+    void protectedVideoIsCheckedForEveryPart() {
+        UUID id = upload("author", "film.mp4", de.mwmrs.nexura.core.media.Fixtures.mp4("isom"), "protected");
+        long members = post("film", Visibility.MEMBERS, ids.get("editor"), ContentStatus.PUBLISHED);
+        String url = original(id, "mp4");
+        assertEquals(404, as("member").request("GET", url, "Range", "bytes=0-3").statusCode());
+        fixtures.contentMedia(members, id);
+        for (String viewer : VIEWERS) {
+            for (String method : List.of("GET", "HEAD")) {
+                ExtractableResponse<Response> whole = as(viewer).request(method, url);
+                assertEquals(viewer.equals("anonymous") ? 404 : 200, whole.statusCode(), viewer);
+                assertEquals(NO_STORE, whole.header("Cache-Control"), viewer);
+            }
+            ExtractableResponse<Response> part = as(viewer).request("GET", url, "Range", "bytes=0-3");
+            assertEquals(viewer.equals("anonymous") ? 404 : 206, part.statusCode(), viewer);
+            assertEquals(NO_STORE, part.header("Cache-Control"), viewer);
+            // Not even the size leaks.
+            int behind = as(viewer).request("GET", url, "Range", "bytes=99999-").statusCode();
+            assertEquals(viewer.equals("anonymous") ? 404 : 416, behind, viewer);
+        }
+    }
+
+    @Test
+    void wholeFilesDoNotExhaustTheStreams() {
+        UUID id = upload("author", "film.webm", de.mwmrs.nexura.core.media.Fixtures.ebml("webm"), "public");
+        for (int i = 0; i < 30; i++) { // more than nexura.media.max-streams: permits are given back
+            assertEquals(200, as("anonymous").get(original(id, "webm")).statusCode());
+        }
+        List<Runnable> taken = new ArrayList<>();
+        try {
+            for (int i = 0; i < 8; i++) {
+                taken.add(delivery.acquireStream());
+            }
+            ExtractableResponse<Response> busy = as("anonymous").get(original(id, "webm"));
+            assertEquals(503, busy.statusCode());
+            assertEquals("5", busy.header("Retry-After"));
+            assertEquals(206, as("anonymous").request("GET", original(id, "webm"), "Range", "bytes=0-3").statusCode());
+        } finally {
+            taken.forEach(Runnable::run);
+        }
+        assertEquals(200, as("anonymous").get(original(id, "webm")).statusCode());
+    }
+
+    @Test
     void variantsAreWebpOfTheRequestedWidthAndKeptInTheBucket() {
         UUID id = upload("author", de.mwmrs.nexura.core.media.Fixtures.uniquePng(700, 350), "public");
         String key = "media/" + id + "/w640.webp";
@@ -224,7 +325,11 @@ class MediaDeliveryTest {
     }
 
     private UUID upload(String user, byte[] image, String visibility) {
-        ExtractableResponse<Response> created = as(user).upload("/api/v1/media", "bild.png", image,
+        return upload(user, "bild.png", image, visibility);
+    }
+
+    private UUID upload(String user, String filename, byte[] data, String visibility) {
+        ExtractableResponse<Response> created = as(user).upload("/api/v1/media", filename, data,
                 "visibility", visibility);
         assertEquals(201, created.statusCode(), created.asString());
         return UUID.fromString(created.jsonPath().getString("id"));

@@ -25,7 +25,7 @@
   type MediaList = components['schemas']['MediaList'];
 
   const SIZE = 30;
-  const KINDS = ['image', 'pdf'] as const;
+  const KINDS = ['image', 'audio', 'video', 'pdf'] as const;
   const VISIBILITIES = ['public', 'protected'] as const;
 
   let { router }: { router: Router } = $props();
@@ -100,6 +100,8 @@
     >
       <option value="">{t('common.all')}</option>
       <option value="image">{t('media.images')}</option>
+      <option value="audio">{t('media.audios')}</option>
+      <option value="video">{t('media.videos')}</option>
       <option value="pdf">{t('media.pdfs')}</option>
     </select>
   </label>

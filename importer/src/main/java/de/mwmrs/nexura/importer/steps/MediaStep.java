@@ -214,7 +214,7 @@ public class MediaStep implements ImportStep {
 
     private static String reason(UnusableFileException.Reason reason) {
         return switch (reason) {
-            case UNSUPPORTED_TYPE -> "kein JPEG, PNG, GIF, WebP oder PDF";
+            case UNSUPPORTED_TYPE -> "kein erlaubter Dateityp";
             case TOO_LARGE -> "größer als die erlaubte Upload-Größe";
             case TOO_MANY_PIXELS -> "zu viele Pixel";
             case DAMAGED -> "beschädigt oder passt nicht zum Dateityp";

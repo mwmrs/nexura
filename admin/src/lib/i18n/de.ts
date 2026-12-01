@@ -315,6 +315,8 @@ export const de = {
   'media.title': 'Medien',
   'media.kind': 'Art',
   'media.images': 'Bilder',
+  'media.audios': 'Audio',
+  'media.videos': 'Video',
   'media.pdfs': 'PDF-Dateien',
   'media.visibility': 'Sichtbarkeit',
   'media.public': 'Öffentlich',
@@ -324,7 +326,8 @@ export const de = {
   'media.upload': 'Hochladen',
   'media.drop': 'Dateien hierher ziehen oder',
   'media.chooseFiles': 'Dateien auswählen',
-  'media.dropHint': 'JPEG, PNG, GIF, WebP oder PDF, höchstens 10 MB je Datei.',
+  'media.dropHint': 
+    'JPEG, PNG, GIF, WebP, PDF, MP3, M4A, MP4 oder WebM, höchstens 10 MB je Datei. Audio und Video werden unverändert gespeichert: Angaben wie Aufnahmeort und Gerät bleiben in der Datei.',
   'media.dropImagesHint': 'JPEG, PNG, GIF oder WebP, höchstens 10 MB je Datei.',
   'media.uploadVisibility': 'Sichtbarkeit neuer Dateien',
   'media.waiting': 'wartet',
