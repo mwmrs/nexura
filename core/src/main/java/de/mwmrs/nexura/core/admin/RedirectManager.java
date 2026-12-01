@@ -3,11 +3,16 @@ package de.mwmrs.nexura.core.admin;
 import de.mwmrs.nexura.core.access.Role;
 import de.mwmrs.nexura.core.access.Viewer;
 import de.mwmrs.nexura.core.content.AccessControl.Condition;
+import de.mwmrs.nexura.core.content.Content;
+import de.mwmrs.nexura.core.content.ContentType;
+import de.mwmrs.nexura.core.editing.ContentEditor;
 import de.mwmrs.nexura.core.editing.StaleVersionException;
 import de.mwmrs.nexura.core.editing.Violation;
+import de.mwmrs.nexura.core.link.Permalinks;
 import de.mwmrs.nexura.core.link.SiteUrls;
 import de.mwmrs.nexura.core.redirect.Redirect;
 import de.mwmrs.nexura.core.redirect.RedirectPaths;
+import de.mwmrs.nexura.core.setting.SettingsService;
 import de.mwmrs.nexura.core.site.ReservedPaths;
 import de.mwmrs.nexura.core.site.SafeRedirect;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -27,7 +32,9 @@ import java.util.Set;
 /**
  * Redirects for the admin (SPEC §5.3, §14). Only editors and admins read and manage them. A source
  * is a path as {@code RedirectFilter} sees it; paths the filter skips and sign-in, account and
- * invitation paths cannot be claimed ({@link ReservedPaths#NOT_REDIRECTABLE}).
+ * invitation paths cannot be claimed ({@link ReservedPaths#NOT_REDIRECTABLE}). Redirects to content
+ * come from the importer; who does not see the content in the admin does not see the redirect
+ * either, because an old path usually contains the slug.
  */
 @ApplicationScoped
 public class RedirectManager {
@@ -38,13 +45,20 @@ public class RedirectManager {
 
     private final EntityManager entityManager;
     private final SiteUrls urls;
+    private final ContentEditor contentEditor;
+    private final Permalinks permalinks;
+    private final SettingsService settings;
 
-    RedirectManager(EntityManager entityManager, SiteUrls urls) {
+    RedirectManager(EntityManager entityManager, SiteUrls urls, ContentEditor contentEditor, Permalinks permalinks,
+            SettingsService settings) {
         this.entityManager = entityManager;
         this.urls = urls;
+        this.contentEditor = contentEditor;
+        this.permalinks = permalinks;
+        this.settings = settings;
     }
 
-    /** Redirects ordered by source path, optionally matching a search in source or target. */
+    /** Redirects ordered by source path, optionally matching a search in source, target or content title. */
     public RedirectList list(Viewer viewer, String search, int page, int size) {
         requireManage(viewer);
         Lists.checkPage(page, size);
@@ -52,25 +66,29 @@ public class RedirectManager {
         String where = "1 = 1";
         String like = Lists.likePattern(search);
         if (like != null) {
-            where = "(lower(r.sourcePath) like :search escape '\\' or lower(r.targetPath) like :search escape '\\')";
+            where = "(lower(r.sourcePath) like :search escape '\\' or lower(r.targetPath) like :search escape '\\'"
+                    + " or exists (select 1 from Content t where t.id = r.contentId"
+                    + " and lower(t.title) like :search escape '\\'))";
             parameters.put("search", like);
         }
-        Condition filter = new Condition(where, parameters);
+        Condition filter = visible(viewer).and(new Condition(where, parameters));
         long total = filter.bind(entityManager.createQuery("select count(r) from Redirect r where " + filter.hql(),
                 Long.class)).getSingleResult();
         List<RedirectDetail> items = filter.bind(entityManager.createQuery("from Redirect r where " + filter.hql()
                         + " order by r.sourcePath, r.id", Redirect.class))
                 .setFirstResult((page - 1) * size)
                 .setMaxResults(size)
-                .getResultStream()
-                .map(RedirectManager::detail)
+                // Not getResultStream: detail() queries while the result set would still be open.
+                .getResultList()
+                .stream()
+                .map(this::detail)
                 .toList();
         return new RedirectList(items, total, page, size);
     }
 
     public RedirectDetail get(Viewer viewer, long id) {
         requireManage(viewer);
-        return detail(load(id));
+        return detail(load(viewer, id));
     }
 
     @Transactional
@@ -89,7 +107,7 @@ public class RedirectManager {
     @Transactional
     public RedirectDetail update(Viewer viewer, long id, long expectedVersion, RedirectInput input) {
         requireManage(viewer);
-        Redirect redirect = load(id);
+        Redirect redirect = load(viewer, id);
         requireVersion(redirect.version, expectedVersion);
         apply(redirect, input);
         flush();
@@ -99,7 +117,7 @@ public class RedirectManager {
     @Transactional
     public void delete(Viewer viewer, long id, long expectedVersion) {
         requireManage(viewer);
-        Redirect redirect = load(id);
+        Redirect redirect = load(viewer, id);
         requireVersion(redirect.version, expectedVersion);
         entityManager.remove(redirect);
         flush();
@@ -107,12 +125,21 @@ public class RedirectManager {
 
     // Internals
 
-    private Redirect load(long id) {
-        Redirect redirect = entityManager.find(Redirect.class, id);
-        if (redirect == null) {
-            throw new UnknownRecordException("redirect");
-        }
-        return redirect;
+    private Redirect load(Viewer viewer, long id) {
+        Condition visible = visible(viewer);
+        return visible.bind(entityManager.createQuery("from Redirect r where r.id = :id and " + visible.hql(),
+                        Redirect.class))
+                .setParameter("id", id)
+                .getResultStream()
+                .findFirst()
+                .orElseThrow(() -> new UnknownRecordException("redirect"));
+    }
+
+    /** Fixed targets, and content the viewer sees in the admin. The alias is {@code r}. */
+    private Condition visible(Viewer viewer) {
+        Condition content = contentEditor.visible(viewer);
+        return new Condition("(r.contentId is null or exists (select 1 from Content c where c.id = r.contentId and "
+                + content.hql() + "))", content.parameters());
     }
 
     /** Validates the input before touching the entity (see {@code TermManager.apply}). */
@@ -129,7 +156,10 @@ public class RedirectManager {
         // Absolute addresses of the own site become paths (SPEC §7.2), before validation and loop check.
         String target = input.targetPath() == null || input.targetPath().isBlank() ? null
                 : urls.relativize(input.targetPath().strip());
-        if (status != null && status == 410) {
+        Long contentId = input.contentId();
+        if (contentId != null) {
+            contentTarget(redirect, source, status, target, contentId, violations);
+        } else if (status != null && status == 410) {
             if (target != null) {
                 violations.add(new Violation("targetPath", "must be empty for 410"));
             }
@@ -144,7 +174,22 @@ public class RedirectManager {
 
         redirect.sourcePath = source;
         redirect.targetPath = target;
+        redirect.contentId = contentId;
         redirect.statusCode = status;
+    }
+
+    /** Content targets can only be kept; they are visible to the viewer, who could load the redirect. */
+    private void contentTarget(Redirect redirect, String source, Integer status, String target, Long contentId,
+            List<Violation> violations) {
+        if (!contentId.equals(redirect.contentId)) {
+            violations.add(new Violation("contentId", "cannot be set"));
+        } else if (status != null && status == 410) {
+            violations.add(new Violation("statusCode", "must be 301 or 302 for a redirect to content"));
+        } else if (target != null) {
+            violations.add(new Violation("targetPath", "must be empty for a redirect to content"));
+        } else if (source != null && createsLoop(redirect, source, pathOf(contentId))) {
+            violations.add(new Violation("targetPath", "must not lead back to the source"));
+        }
     }
 
     /**
@@ -200,12 +245,12 @@ public class RedirectManager {
             if (!seen.add(path)) {
                 return false;
             }
-            List<String> next = entityManager.createQuery("select r.targetPath from Redirect r"
-                            + " where r.sourcePath = :path and r.id <> :id", String.class)
+            List<Redirect> next = entityManager.createQuery("from Redirect r"
+                            + " where r.sourcePath = :path and r.id <> :id", Redirect.class)
                     .setParameter("path", path)
                     .setParameter("id", redirect.id == null ? -1L : redirect.id)
                     .getResultList();
-            current = next.isEmpty() ? null : next.getFirst();
+            current = next.isEmpty() ? null : target(next.getFirst());
         }
         return false;
     }
@@ -231,9 +276,24 @@ public class RedirectManager {
                 .getSingleResult() > 0;
     }
 
-    private static RedirectDetail detail(Redirect redirect) {
-        return new RedirectDetail(redirect.id, redirect.sourcePath, redirect.targetPath, redirect.statusCode,
-                redirect.hits, redirect.createdAt, redirect.version);
+    private RedirectDetail detail(Redirect redirect) {
+        Content content = redirect.contentId == null ? null : entityManager.find(Content.class, redirect.contentId);
+        return new RedirectDetail(redirect.id, redirect.sourcePath, target(redirect), redirect.contentId,
+                content == null ? null : content.title, redirect.statusCode, redirect.hits, redirect.createdAt,
+                redirect.version);
+    }
+
+    private String target(Redirect redirect) {
+        return redirect.contentId == null ? redirect.targetPath : pathOf(redirect.contentId);
+    }
+
+    /** The current address of the content; null for a post that was never published. */
+    private String pathOf(Long contentId) {
+        Content content = entityManager.find(Content.class, contentId);
+        if (content == null || (content.type == ContentType.POST && content.publishedAt == null)) {
+            return null;
+        }
+        return permalinks.of(content, settings.site());
     }
 
     private static void requireManage(Viewer viewer) {

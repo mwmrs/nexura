@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -25,8 +26,9 @@ import java.util.Set;
 
 /**
  * Step 8: redirects from the old addresses (SPEC §16.2). For every imported post and page that
- * guests may see, and for every imported category and tag, the address WordPress gave it
- * ({@link WpPermalinks}) is redirected with 301 to its Nexura address if the two differ. Runs
+ * is live, whoever may read it, and for every imported category and tag, the address WordPress gave it
+ * ({@link WpPermalinks}) is redirected with 301 to its Nexura address if the two differ. Redirects to
+ * posts and pages name the content, so the app follows them only for its readers (#70). Runs
  * after the settings step, which may have taken over the permalink pattern. Plain permalinks
  * ({@code ?p=123}) cannot be redirected, because redirects match paths only.
  */
@@ -34,7 +36,7 @@ import java.util.Set;
 public class RedirectsStep implements ImportStep {
 
     static final String KEPT = "Vorhandene Weiterleitungen (beibehalten)";
-    static final String NOT_PUBLIC = "keine Weiterleitung (nicht öffentlich)";
+    static final String NOT_LIVE = "keine Weiterleitung (nicht veröffentlicht)";
 
     private final ImportedRedirects redirects;
     private final ImportMappings mappings;
@@ -76,8 +78,8 @@ public class RedirectsStep implements ImportStep {
         Map<Long, String> authors = structure.contains("%author%") ? context.source().userNicenames() : Map.of();
         WpTerm defaultCategory = defaultCategory(options.get("default_category"), terms);
 
-        // old path -> (label, new path); collected first, so that no old path hides a live page
-        Map<String, String[]> planned = new java.util.LinkedHashMap<>();
+        // old path -> where it leads; collected first, so that no old path hides a live page
+        Map<String, Plan> planned = new LinkedHashMap<>();
         Set<String> newPaths = new HashSet<>();
         for (WpContent content : contents) {
             boolean page = content.type().equals("page");
@@ -85,9 +87,9 @@ public class RedirectsStep implements ImportStep {
             if (target.isEmpty()) {
                 continue;
             }
-            Optional<String> newPath = redirects.publicPath(target.get());
+            Optional<String> newPath = redirects.livePath(target.get());
             if (newPath.isEmpty()) {
-                report.count(NOT_PUBLIC);
+                report.count(NOT_LIVE);
                 continue;
             }
             Optional<String> oldPath;
@@ -100,7 +102,7 @@ public class RedirectsStep implements ImportStep {
                         content.date(), category, authors.get(content.author())));
             }
             String label = (page ? "Seite " : "Beitrag ") + content.id();
-            plan(report, planned, newPaths, label, oldPath.map(p -> home + p), newPath.get());
+            plan(report, planned, newPaths, oldPath.map(p -> home + p), new Plan(label, newPath.get(), target.get()));
         }
 
         for (WpTerm term : terms) {
@@ -113,20 +115,20 @@ public class RedirectsStep implements ImportStep {
             List<String> slugs = category ? chain(term, termsById) : List.of(term.slug());
             String oldPath = WpPermalinks.term(structure, options.get(category ? "category_base" : "tag_base"),
                     category ? "category" : "tag", slugs);
-            plan(report, planned, newPaths, (category ? "Kategorie " : "Schlagwort ") + term.taxonomyId(),
-                    Optional.of(home + oldPath), newPath.get());
+            plan(report, planned, newPaths, Optional.of(home + oldPath),
+                    new Plan((category ? "Kategorie " : "Schlagwort ") + term.taxonomyId(), newPath.get(), null));
         }
 
         planned.forEach((oldPath, plan) -> {
-            String label = plan[0];
-            String newPath = plan[1];
+            String label = plan.label();
+            String newPath = plan.newPath();
             if (newPaths.contains(oldPath)) {
                 report.count(Outcome.SKIPPED);
                 report.remark("Hinweise", label + ": alte Adresse `" + oldPath + "` ist eine Adresse in Nexura,"
                         + " keine Weiterleitung");
                 return;
             }
-            Outcome outcome = redirects.put(SYSTEM, oldPath, newPath);
+            Outcome outcome = redirects.put(SYSTEM, oldPath, newPath, plan.contentId());
             report.count(outcome);
             if (outcome == Outcome.KEPT) {
                 report.remark(KEPT, "`" + oldPath + "` (" + label + ", neu `" + newPath + "`)");
@@ -137,21 +139,26 @@ public class RedirectsStep implements ImportStep {
         });
     }
 
-    private static void plan(ImportReport.Section report, Map<String, String[]> planned, Set<String> newPaths,
-            String label, Optional<String> oldPath, String newPath) {
-        newPaths.add(RedirectPaths.normalize(newPath));
+    /** @param contentId null for terms */
+    private record Plan(String label, String newPath, Long contentId) {
+    }
+
+    private static void plan(ImportReport.Section report, Map<String, Plan> planned, Set<String> newPaths,
+            Optional<String> oldPath, Plan plan) {
+        String newPath = RedirectPaths.normalize(plan.newPath());
+        newPaths.add(newPath);
         if (oldPath.isEmpty()) {
             report.count(Outcome.SKIPPED);
-            report.remark("Hinweise", label + ": alte Adresse nicht bestimmbar");
+            report.remark("Hinweise", plan.label() + ": alte Adresse nicht bestimmbar");
             return;
         }
         String path = RedirectPaths.normalize(oldPath.get().length() > 1 ? oldPath.get().replaceAll("/+$", "")
                 : oldPath.get());
-        if (path.equals(RedirectPaths.normalize(newPath))) {
+        if (path.equals(newPath)) {
             report.count("keine Weiterleitung nötig");
             return;
         }
-        planned.putIfAbsent(path, new String[] {label, newPath});
+        planned.putIfAbsent(path, plan);
     }
 
     private Optional<Long> target(String type, long sourceId) {

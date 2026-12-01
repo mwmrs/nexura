@@ -407,7 +407,7 @@ Anforderungstexte: [V8 im ASVS 5.0.0](https://github.com/OWASP/ASVS/blob/v5.0.0/
 | V8.1.3 | 3 | ✅ | L3: Einziges Umgebungsmerkmal ist die optionale Netzbeschränkung des Admins (SPEC §13.4, docs/operations.md); Zeitpunkt nur als Veröffentlichungsdatum. |
 | V8.1.4 | 3 | ✅ | L3: siehe V8.1.3; dazu Re-Auth-Fenster und 2FA-Pflicht nach Rolle (SPEC §13). |
 | V8.2.1 | 1 | ✅ | `@RolesAllowed` je Endpunkt, Deny by default, ArchUnit (`ArchitectureTest`, `ErrorResponseTest.endpointWithoutAccessAnnotationIsDenied`). |
-| V8.2.2 | 1 | ✅ | Objektrechte als Abfragebedingung in `AccessControl` (`AccessControlMatrixTest`). |
+| V8.2.2 | 1 | ✅ | Objektrechte als Abfragebedingung in `AccessControl` (`AccessControlMatrixTest`), auch für Weiterleitungen zu Inhalten (`ContentRedirectTest`). |
 | V8.2.3 | 2 | ✅ | Feldrechte in `ContentEditor`/`UserManager`; DTOs statt Entities (ArchUnit `TEMPLATE_DATA_HAS_NO_ENTITIES`), `ContentApiTest`. |
 | V8.2.4 | 3 | 🟡 | L3: optionale Netzbeschränkung für Admin und Redaktions-API (`AdminNetworksTest`); keine weiteren adaptiven Merkmale (Gerät, Ort). |
 | V8.3.1 | 1 | ✅ | Alle Prüfungen serverseitig in `core`. |

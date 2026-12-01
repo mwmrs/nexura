@@ -46,6 +46,8 @@
     return other ? errors[other.field]! : problemMessage(problem);
   });
   const gone = $derived(form.statusCode === '410');
+  // Redirects to content (from the import) keep it; only source and status can be changed.
+  const contentId = $derived(gone ? undefined : (editing?.contentId ?? undefined));
 
   $effect(() => {
     const search = q;
@@ -72,7 +74,9 @@
   async function save(): Promise<boolean> {
     const body = {
       sourcePath: form.sourcePath.trim(),
-      targetPath: gone ? undefined : form.targetPath.trim() || undefined,
+      targetPath:
+        gone || contentId !== undefined ? undefined : form.targetPath.trim() || undefined,
+      contentId,
       statusCode: Number(form.statusCode),
     };
     const outcome = editing
@@ -145,7 +149,16 @@
         {#each list.value.items as redirect (redirect.id)}
           <tr class="border-b border-gray-100 last:border-0">
             <td class="px-3 py-2 font-medium break-all">{redirect.sourcePath}</td>
-            <td class="px-3 py-2 break-all">{redirect.targetPath ?? t('redirect.gone')}</td>
+            <td class="px-3 py-2 break-all">
+              {#if redirect.contentId}
+                {t('redirect.content', { title: redirect.contentTitle ?? '' })}
+                {#if redirect.targetPath}
+                  <span class="block text-sm text-gray-600">{redirect.targetPath}</span>
+                {/if}
+              {:else}
+                {redirect.targetPath ?? t('redirect.gone')}
+              {/if}
+            </td>
             <td class="px-3 py-2">{redirect.statusCode}</td>
             <td class="px-3 py-2">{redirect.hits}</td>
             <td class="px-3 py-2 whitespace-nowrap">
@@ -211,7 +224,22 @@
       {/each}
     </select>
   </Field>
-  {#if !gone}
+  {#if contentId !== undefined}
+    <Field
+      id="redirect-content"
+      label={t('redirect.target')}
+      error={errors.targetPath}
+      hint={t('redirect.contentHint')}
+    >
+      <input
+        id="redirect-content"
+        class="w-full rounded border border-gray-300 bg-gray-50 px-3 py-1.5"
+        aria-describedby="redirect-content-hint"
+        readonly
+        value={editing?.contentTitle ?? ''}
+      />
+    </Field>
+  {:else if !gone}
     <Field
       id="redirect-target"
       label={t('redirect.target')}

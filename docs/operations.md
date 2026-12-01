@@ -464,9 +464,11 @@ sich später mit `--only=comments` nachholen. IP-Adressen der Kommentare werden 
 Menüorte setzt er nur, wenn er das aktive Theme laden kann: Eingebaut ist nur `default`, für andere
 Themes muss das Theme-Verzeichnis wie bei der App unter `/data/themes` (bzw.
 `NEXURA_THEMES_DIR`) eingebunden sein; sonst den Ort im Admin zuweisen. Ein Nexura-Menü mit
-gleichem Namen wird nur verknüpft. Weiterleitungen (301) entstehen für öffentliche Beiträge und
-Seiten sowie für Kategorien und Schlagwörter, deren alte Adresse von der neuen abweicht, z. B. bei
+gleichem Namen wird nur verknüpft. Weiterleitungen (301) entstehen für veröffentlichte Beiträge und
+Seiten jeder Sichtbarkeit sowie für Kategorien und Schlagwörter, deren alte Adresse von der neuen abweicht, z. B. bei
 `/index.php/%year%/%monthnum%/%day%/%postname%/`; vorhandene Weiterleitungen bleiben unverändert.
+Den Weiterleitungen zu Beiträgen und Seiten folgt nur, wer den Inhalt lesen darf: Bei `members`
+kommen Gäste zur Anmeldung und danach ans Ziel, sonst erscheint die 404-Seite.
 
 Ein zweiter Lauf legt nichts doppelt an (`import_mapping`). Konten, die seit dem Import benutzt
 wurden, bleiben, wie sie in Nexura gepflegt sind; vorhandene Nexura-Konten mit gleichem
