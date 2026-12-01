@@ -309,7 +309,7 @@ Anforderungstexte: [V5 im ASVS 5.0.0](https://github.com/OWASP/ASVS/blob/v5.0.0/
 | ID | L | Status | Umsetzung, Nachweis oder Begründung |
 |---|---|---|---|
 | V5.1.1 | 2 | ✅ | Erlaubte Typen, Größen und Pixelgrenzen unter „Uploads“ und in SPEC §11; keine Archive. |
-| V5.2.1 | 1 | ✅ | Größe höchstens 10 MiB, Audio und Video in Teilen bis 1 GiB ohne Zwischenspeichern der Datei (`MediaUploadApiTest`), Pixelgrenzen vor dem Dekodieren, ein Worker mit Zeit- und Speichergrenze (`MediaApiTest`). |
+| V5.2.1 | 1 | ✅ | Größe höchstens 10 MiB, Audio und Video in Teilen bis 1 GiB (`MediaUploadApiTest.sizesAndNumbersAreEnforced`), Pixelgrenzen vor dem Dekodieren, ein Worker mit Zeit- und Speichergrenze (`MediaApiTest`). |
 | V5.2.2 | 1 | ✅ | Typ allein aus der Dateisignatur (`FileSignature`), Endung wird daraus abgeleitet; Bilder neu kodiert (`MediaApiTest`). |
 | V5.2.3 | 2 | ➖ | Archive werden nicht angenommen; Dekompressionsbomben in Bildern begrenzen die Pixelgrenzen vor dem Dekodieren. |
 | V5.3.1 | 1 | ✅ | Dateien liegen im privaten Bucket und werden nur über `MediaResource` als Daten ausgeliefert, nie ausgeführt. |
