@@ -51,20 +51,24 @@ kind() {
 find "$source" -type f -print > "$work/files"
 while IFS= read -r file; do
     rel=${file#"$source"/}
-    case $(kind "$file") in
-        avif | heic) set -- ;;
-        jpeg | png)
-            size=$($id -format '%w %h\n' "$file[0]" 2>/dev/null | head -n 1) || continue
-            [ -n "$size" ] && [ $((${size% *} * ${size#* })) -gt "$max" ] || continue
-            set -- -resize "$max@"
-            ;;
-        *) continue ;;
-    esac
+    type=$(kind "$file")
+    case $type in avif | heic | jpeg | png) ;; *) continue ;; esac
+    size=$($id -format '%w %h\n' "$file[0]" 2>/dev/null | head -n 1) || size=
+    [ -n "$size" ] || { echo "unreadable: $rel" >&2; failed=1; continue; }
+    if [ $((${size% *} * ${size#* })) -gt "$max" ]; then
+        # The largest box with the same aspect ratio and at most max pixels; "<max>@" rounds up.
+        set -- -resize "$(echo "$size" | awk -v max="$max" '{ s = sqrt(max / ($1 * $2)); printf "%dx%d", $1 * s, $2 * s }')"
+    elif [ "$type" = avif ] || [ "$type" = heic ]; then
+        set --
+    else
+        continue
+    fi
     out="$target/$prefix/$rel.jpg"
     [ ! -e "$out" ] || continue
     mkdir -p "$(dirname "$out")"
     if $im "$file[0]" -auto-orient "$@" -quality 90 -define jpeg:dct-method=integer "jpeg:$work/out.jpg" \
-            && [ "$(kind "$work/out.jpg")" = jpeg ]; then
+            && [ "$(kind "$work/out.jpg")" = jpeg ] \
+            && [ "$($id -format '%w %h' "$work/out.jpg" | awk '{ printf "%d", $1 * $2 }')" -le "$max" ]; then
         mv "$work/out.jpg" "$out"
         echo "$out"
     else
