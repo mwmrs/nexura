@@ -29,7 +29,9 @@ import org.jboss.logging.Logger;
  *
  * <p>A file with the same bytes as an existing medium is linked to it, but only to a public one
  * or one from this import: an import must never expose someone else's protected medium. A second
- * run updates alt text and caption of media that are untouched since the import (same version).
+ * run updates alt text and caption of media that are untouched since the import (same version as
+ * the last one the importer wrote). If several attachments have the same file, the one with the
+ * lowest source ID keeps the texts up to date; the others count as linked.
  * New media are protected until {@link #adjustVisibility} finds public content that uses them.
  */
 @ApplicationScoped
@@ -81,7 +83,7 @@ public class ImportedMedia {
                 return Optional.of(Result.of(Outcome.LINKED, mapped.id, notes));
             }
             if (mapped != null && mapped.sha256.equals(file.sha256())) {
-                return Optional.of(update(system, file, mapped, mapping.get(), notes));
+                return Optional.of(update(system, file, mapped, notes));
             }
             if (mapped == null) {
                 Optional<Media> same = linkable(system, file.sha256());
@@ -165,7 +167,7 @@ public class ImportedMedia {
     public VisibilityReport adjustVisibility(String system) {
         @SuppressWarnings("unchecked")
         List<Object[]> rows = entityManager.createNativeQuery("""
-                SELECT DISTINCT m.id,
+                SELECT m.id,
                        EXISTS (SELECT 1 FROM content_media cm
                                JOIN content c ON c.id = cm.content_id
                                JOIN content_access_source s ON s.content_id = c.id
@@ -173,10 +175,14 @@ public class ImportedMedia {
                                WHERE cm.media_id = m.id AND src.visibility = 'public'
                                  AND c.status = 'published' AND c.published_at <= now()),
                        EXISTS (SELECT 1 FROM content_media cm WHERE cm.media_id = m.id),
-                       m.version = im.target_version
-                FROM import_mapping im
-                JOIN media m ON m.id = im.target_id
-                WHERE im.source_system = ?1 AND im.source_type = ?2 AND NOT im.linked AND m.deleted_at IS NULL
+                       m.version = (SELECT max(im.target_version) FROM import_mapping im
+                                    WHERE im.source_system = ?1 AND im.source_type = ?2 AND im.target_id = m.id
+                                      AND NOT im.linked)
+                FROM media m
+                WHERE m.deleted_at IS NULL
+                  AND EXISTS (SELECT 1 FROM import_mapping im
+                              WHERE im.source_system = ?1 AND im.source_type = ?2 AND im.target_id = m.id
+                                AND NOT im.linked)
                 ORDER BY m.id""")
                 .setParameter(1, system).setParameter(2, TYPE)
                 .getResultList();
@@ -229,9 +235,12 @@ public class ImportedMedia {
                 .map(m -> new Ref(m.publicId, MediaImages.originalUrl(m), m.format.kind()));
     }
 
-    private Result update(String system, ImportedFile file, Media media, Mapping mapping, List<String> notes) {
-        if (!Objects.equals(mapping.targetVersion(), media.version)) {
+    private Result update(String system, ImportedFile file, Media media, List<String> notes) {
+        if (!Objects.equals(importedVersion(system, media.id), media.version)) {
             return Result.of(Outcome.KEPT, media.id, notes);
+        }
+        if (!file.sourceId().equals(primarySource(system, media.id))) {
+            return Result.of(Outcome.LINKED, media.id, notes);
         }
         String alt = text(file.alt(), MAX_ALT, "Alt-Text", notes);
         String caption = text(file.caption(), MAX_CAPTION, "Beschriftung", notes);
@@ -241,12 +250,33 @@ public class ImportedMedia {
         media.altText = alt;
         media.caption = caption;
         entityManager.flush();
-        mappings.put(system, TYPE, file.sourceId(), media.id, false, media.version);
+        updateVersions(system, media);
         siteChanged.fire(new SiteChanged("medium import updated"));
         return Result.of(Outcome.UPDATED, media.id, notes);
     }
 
-    /** Keeps "untouched" true for every mapping of this medium after the importer changed it. */
+    /**
+     * The version of the medium after the importer last wrote it: the highest of its own mappings,
+     * because importers before #96 recorded it only in the mapping that wrote.
+     */
+    private Long importedVersion(String system, long mediaId) {
+        return ((Number) Objects.requireNonNullElse(entityManager.createNativeQuery("SELECT max(target_version)"
+                        + " FROM import_mapping WHERE source_system = ?1 AND source_type = ?2 AND target_id = ?3"
+                        + " AND NOT linked")
+                .setParameter(1, system).setParameter(2, TYPE).setParameter(3, mediaId)
+                .getSingleResult(), -1L)).longValue();
+    }
+
+    /** The attachment whose texts a medium shows: the lowest of its own source IDs (numerically for WordPress IDs). */
+    private String primarySource(String system, long mediaId) {
+        return (String) entityManager.createNativeQuery("SELECT source_id FROM import_mapping"
+                        + " WHERE source_system = ?1 AND source_type = ?2 AND target_id = ?3 AND NOT linked"
+                        + " ORDER BY length(source_id), source_id LIMIT 1")
+                .setParameter(1, system).setParameter(2, TYPE).setParameter(3, mediaId)
+                .getSingleResult();
+    }
+
+    /** Keeps "untouched" true for every own mapping of this medium after the importer changed it. */
     private void updateVersions(String system, Media media) {
         entityManager.createNativeQuery("UPDATE import_mapping SET target_version = ?1"
                         + " WHERE source_system = ?2 AND source_type = ?3 AND target_id = ?4 AND NOT linked")
