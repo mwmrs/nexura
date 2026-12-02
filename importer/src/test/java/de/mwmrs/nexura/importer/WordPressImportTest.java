@@ -686,6 +686,28 @@ class WordPressImportTest {
     }
 
     @Test
+    @Order(15)
+    void duplicateFileKeepsOneSetOfTexts() {
+        // kopie (15) has the bytes of foto (10) but no alt text; neither was touched in Nexura
+        for (int run = 0; run < 2; run++) {
+            ImportReport report = importer.run(options(false, EnumSet.of(Step.MEDIA), "wp_"));
+            Map<String, Integer> media = report.section(Step.MEDIA).counts();
+            String text = report.markdown();
+            assertNull(media.get("in Nexura geändert, beibehalten"), text);
+            assertNull(media.get("aktualisiert"), text);
+            assertEquals(1, media.get("mit Vorhandenem verknüpft"), text);
+            assertEquals("Basteln mit Kindern", medium("foto.jpg").altText);
+        }
+
+        // edited in Nexura: kept for both attachments
+        inTx(() -> entityManager.createNativeQuery("UPDATE media SET version = version + 1, alt_text = 'Aus Nexura'"
+                + " WHERE original_filename = 'foto.jpg'").executeUpdate());
+        ImportReport report = importer.run(options(false, EnumSet.of(Step.MEDIA), "wp_"));
+        assertEquals(2, report.section(Step.MEDIA).counts().get("in Nexura geändert, beibehalten"), report.markdown());
+        assertEquals("Aus Nexura", medium("foto.jpg").altText);
+    }
+
+    @Test
     void masksAddressesInErrorMessages() {
         String message = Importer.safeMessage(new RuntimeException(new IllegalStateException(
                 "Key (lower(email))=(jemand@famz.test) already exists.")));
