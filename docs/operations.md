@@ -453,7 +453,10 @@ Embeds), nennt der Bericht.
 **Audio und Video** (MP3, M4A, MP4, WebM bis `NEXURA_MEDIA_MAX_AV_SIZE`) werden unverändert
 übernommen. QuickTime (`.mov`) und DASH-`.m4a` vorher mit `importer/dev/remux-av.sh` umpacken und das
 Ergebnis mit `--wp-replacements-dir=<verzeichnis>` angeben; es enthält die Dateien unter ihrem Pfad auf
-der alten Website mit angehängter Endung (`wp-content/uploads/2024/05/film.mov.mp4`). Dateien außerhalb
+der alten Website mit angehängter Endung (`wp-content/uploads/2024/05/film.mov.mp4`). **Bilder** im
+Format AVIF oder HEIC und JPEG/PNG mit mehr als `NEXURA_MEDIA_MAX_PIXELS` Pixeln wandelt
+`importer/dev/convert-images.sh` (ImageMagick mit libheif) in JPEG um, z. B.
+`wp-content/uploads/2025/01/foto.heic.jpg`; dafür ins selbe Verzeichnis schreiben. Dateien außerhalb
 der Mediathek, auf die Inhalte verweisen, kommen mit
 `--wp-extra-dir=/wp-content/pcloud=/srv/pcloud` hinzu (mehrfach möglich); nicht verwiesene nennt nur
 der Bericht. Beide Optionen bei jedem Lauf gleich angeben. Metadaten wie der Aufnahmeort bleiben in

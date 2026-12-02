@@ -51,7 +51,8 @@ public class MediaStep implements ImportStep {
     static final String NOT_IMPORTED = "Nicht importiert";
     static final String NOT_REFERENCED = "Nicht importiert, kein Inhalt verweist darauf";
     private static final String UPLOADS = "/wp-content/uploads/";
-    private static final List<String> REPLACEMENTS = List.of(".mp4", ".m4a");
+    /** Remuxed audio and video ({@code remux-av.sh}), converted or scaled-down images ({@code convert-images.sh}). */
+    private static final List<String> REPLACEMENTS = List.of(".mp4", ".m4a", ".jpg");
 
     private final ImportedMedia media;
     private final MediaIngest ingest;
@@ -205,9 +206,7 @@ public class MediaStep implements ImportStep {
                     }
                 });
             } catch (UnusableFileException e) {
-                skip(report, label, reason(e.reason()) + (e.reason() == UnusableFileException.Reason.UNSUPPORTED_TYPE
-                        && MediaFiles.isAudioOrVideo(path.toString())
-                        ? " (Audio und Video: vorher umpacken, siehe --wp-replacements-dir)" : ""));
+                skip(report, label, reason(e.reason()) + hint(e.reason(), path));
                 return;
             }
             result = media.store(SYSTEM, imported, prepared, context.options().dryRun());
@@ -217,11 +216,24 @@ public class MediaStep implements ImportStep {
                 result.outcome() == Outcome.LINKED ? "Verknüpft" : "Hinweise", label + ": " + note));
     }
 
+    /** How a skipped file can still be imported, if a replacement helps. */
+    static String hint(UnusableFileException.Reason reason, Path path) {
+        String name = path.getFileName().toString().toLowerCase(Locale.ROOT);
+        if (reason == UnusableFileException.Reason.UNSUPPORTED_TYPE && MediaFiles.isAudioOrVideo(name)) {
+            return " (Audio und Video: vorher umpacken, siehe --wp-replacements-dir)";
+        }
+        if (reason == UnusableFileException.Reason.TOO_MANY_PIXELS || reason == UnusableFileException.Reason.UNSUPPORTED_TYPE
+                && (name.endsWith(".avif") || name.endsWith(".heic") || name.endsWith(".heif"))) {
+            return " (Bilder: vorher umwandeln, siehe --wp-replacements-dir)";
+        }
+        return "";
+    }
+
     /**
      * A converted file that replaces the one at the given path of the old site: the same path below
      * {@code --wp-replacements-dir} with the new extension appended.
      */
-    private static Optional<Path> replacement(Optional<Path> dir, String path) throws IOException {
+    static Optional<Path> replacement(Optional<Path> dir, String path) throws IOException {
         if (dir.isPresent()) {
             for (String extension : REPLACEMENTS) {
                 Optional<Path> file = file(dir.get(), path.substring(1) + extension);
@@ -234,7 +246,7 @@ public class MediaStep implements ImportStep {
     }
 
     /** {@code film.mov.mp4} is shown as {@code film.mp4}. */
-    private static String displayName(Path path, boolean replacement) {
+    static String displayName(Path path, boolean replacement) {
         String name = path.getFileName().toString();
         return replacement ? name.replaceFirst("\\.[^.]+(\\.[^.]+)$", "$1") : name;
     }
