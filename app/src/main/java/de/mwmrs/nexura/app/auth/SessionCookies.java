@@ -20,6 +20,13 @@ public final class SessionCookies {
     /** The session token. */
     public static final String SESSION = "__Host-nexura-session";
 
+    /**
+     * A trusted device (SPEC §13.2): skips the second factor at login. Unlike the session it
+     * survives the end of the browser session ({@code Max-Age} as long as the trust); logging out
+     * keeps it.
+     */
+    public static final String DEVICE = "__Host-nexura-device";
+
     /** Random value that binds CSRF tokens of forms before login (double submit). */
     public static final String PRE_SESSION = "__Host-nexura-pre";
 
@@ -41,6 +48,18 @@ public final class SessionCookies {
                 .secure(true)
                 .httpOnly(true)
                 .sameSite(NewCookie.SameSite.STRICT)
+                .build();
+    }
+
+    /** The trusted device cookie ({@link #DEVICE}): {@code SameSite=Strict}, lives as long as the trust. */
+    public static NewCookie device(String value, Duration validity) {
+        return new NewCookie.Builder(DEVICE)
+                .value(value)
+                .path("/")
+                .secure(true)
+                .httpOnly(true)
+                .sameSite(NewCookie.SameSite.STRICT)
+                .maxAge((int) Math.min(Integer.MAX_VALUE, validity.toSeconds()))
                 .build();
     }
 

@@ -98,13 +98,40 @@
       </li>
       {/for}
     </ul>
-    {#if auth.sessions.size > 1}
+    {#if auth.sessions.size > 1 || auth.devices.size > 0}
     <form method="post" action="/account/sessions/revoke-others">
       <input type="hidden" name="csrf" value="{auth.csrf}">
       <button class="nx-button nx-button-secondary" type="submit">Überall sonst abmelden</button>
     </form>
+    <p class="nx-hint">Beendet alle anderen Sitzungen. Andere vertrauenswürdige Geräte fragen danach wieder nach dem Code.</p>
     {/if}
   </section>
+
+  {#if auth.devices.size > 0}
+  <section class="nx-account-section" aria-labelledby="account-devices">
+    <h2 id="account-devices">Vertrauenswürdige Geräte</h2>
+    <p>Auf diesen Geräten fragen wir bei der Anmeldung nur nach dem Passwort, nicht nach dem Code.</p>
+    <ul class="nx-sessions">
+      {#for d in auth.devices}
+      <li class="nx-session{#if d.current} is-current{/if}">
+        <span class="nx-session-device">{d.device}{#if d.current} (dieses Gerät){/if}</span>
+        <span class="nx-session-times">Vertraut seit {d.createdAt}, bis {d.expiresAt}{#if d.lastUsedAt??}, zuletzt verwendet {d.lastUsedAt}{/if}</span>
+        <form method="post" action="/account/devices/revoke">
+          <input type="hidden" name="csrf" value="{auth.csrf}">
+          <input type="hidden" name="id" value="{d.id}">
+          <button class="nx-link-button" type="submit">Nicht mehr vertrauen</button>
+        </form>
+      </li>
+      {/for}
+    </ul>
+    {#if auth.devices.size > 1}
+    <form method="post" action="/account/devices/revoke-all">
+      <input type="hidden" name="csrf" value="{auth.csrf}">
+      <button class="nx-button nx-button-secondary" type="submit">Keinem Gerät mehr vertrauen</button>
+    </form>
+    {/if}
+  </section>
+  {/if}
 
   <form class="nx-form" method="post" action="/logout">
     <input type="hidden" name="csrf" value="{auth.csrf}">

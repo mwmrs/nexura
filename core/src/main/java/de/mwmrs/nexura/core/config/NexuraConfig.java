@@ -153,6 +153,13 @@ public interface NexuraConfig {
         @WithDefault("PT10M")
         Duration reauthWindow();
 
+        /**
+         * How long a browser skips the second factor at login after "trust this device" (SPEC §13.2);
+         * zero switches the option off.
+         */
+        @WithDefault("P30D")
+        Duration trustedDevice();
+
         Argon2 argon2();
 
         Throttle throttle();

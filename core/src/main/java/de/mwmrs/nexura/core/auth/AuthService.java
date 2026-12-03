@@ -43,20 +43,22 @@ public class AuthService {
     private final LoginThrottle throttle;
     private final IpHasher ipHasher;
     private final SessionService sessions;
+    private final TrustedDevices devices;
     private final TotpService totp;
     private final SecurityEvents events;
     private final SettingsService settings;
     private final Clock clock;
 
     AuthService(EntityManager entityManager, UserRepository users, PasswordHasher hasher, LoginThrottle throttle,
-            IpHasher ipHasher, SessionService sessions, TotpService totp, SecurityEvents events,
-            SettingsService settings, Clock clock) {
+            IpHasher ipHasher, SessionService sessions, TrustedDevices devices, TotpService totp,
+            SecurityEvents events, SettingsService settings, Clock clock) {
         this.entityManager = entityManager;
         this.users = users;
         this.hasher = hasher;
         this.throttle = throttle;
         this.ipHasher = ipHasher;
         this.sessions = sessions;
+        this.devices = devices;
         this.totp = totp;
         this.events = events;
         this.settings = settings;
@@ -69,8 +71,12 @@ public class AuthService {
 
     // --- Password ----------------------------------------------------------------------------
 
-    /** Step 1: username (or e-mail) and password. Creates a session in the state that follows. */
-    public AuthResult login(String login, String password, Client client) {
+    /**
+     * Step 1: username (or e-mail) and password. Creates a session in the state that follows. A
+     * trusted device of the account ({@code deviceToken}, SPEC §13.2) skips the second factor, but
+     * the session still needs a full re-authentication before sensitive actions.
+     */
+    public AuthResult login(String login, String password, String deviceToken, Client client) {
         String ipHash = ipHasher.hash(client.ip());
         if (login == null || password == null || login.isBlank() || login.length() > 254
                 || password.length() > MAX_INPUT) {
@@ -108,11 +114,15 @@ public class AuthService {
                 user.passwordHash = rehash;
                 user.passwordScheme = SCHEME;
             }
-            SessionService.Issued issued = sessions.create(user, !user.totpEnabled, ipHash, client.userAgent());
+            boolean trusted = user.totpEnabled && devices.use(user.id, deviceToken);
+            SessionService.Issued issued = sessions.create(user, !user.totpEnabled || trusted, !trusted, ipHash,
+                    client.userAgent());
             SessionState state = SessionState.of(issued.session(), user);
             if (state != SessionState.PENDING_MFA) {
                 user.lastLoginAt = now();
-                events.record(Type.LOGIN_SUCCESS, user.id, ipHash, Map.of("second_factor", false));
+                events.record(Type.LOGIN_SUCCESS, user.id, ipHash,
+                        trusted ? Map.of("second_factor", false, "trusted_device", true)
+                                : Map.of("second_factor", false));
             }
             return new AuthResult.Ok(issued, state);
         });
@@ -120,8 +130,13 @@ public class AuthService {
 
     // --- Second factor -----------------------------------------------------------------------
 
-    /** Step 2: TOTP code or recovery code. The session gets a new ID (SPEC §13.3). */
-    public AuthResult secondFactor(CurrentSession session, String code, Client client) {
+    /**
+     * Step 2: TOTP code or recovery code. The session gets a new ID (SPEC §13.3). With
+     * {@code trustDevice} (and the option switched on) the browser also gets a trusted device token
+     * ({@link AuthResult.Ok#device()}), replacing {@code previousDeviceToken}.
+     */
+    public AuthResult secondFactor(CurrentSession session, String code, boolean trustDevice,
+            String previousDeviceToken, Client client) {
         String ipHash = ipHasher.hash(client.ip());
         if (session.state() != SessionState.PENDING_MFA) {
             return new AuthResult.Failed(CODE_FAILED);
@@ -149,7 +164,13 @@ public class AuthService {
             user.lastLoginAt = now();
             SessionService.Issued issued = sessions.rotate(session.idHash(), true);
             events.record(Type.LOGIN_SUCCESS, user.id, ipHash, Map.of("second_factor", true));
-            return new AuthResult.Ok(issued, SessionState.of(issued.session(), user));
+            TrustedDevices.Issued device = null;
+            if (trustDevice && devices.enabled()) {
+                device = devices.trust(user.id, previousDeviceToken, client.userAgent());
+                events.record(Type.DEVICE_TRUSTED, user.id, ipHash,
+                        Map.of("days", devices.days()));
+            }
+            return new AuthResult.Ok(issued, SessionState.of(issued.session(), user), List.of(), device);
         });
     }
 
@@ -228,6 +249,10 @@ public class AuthService {
             user.totpKeyVersion = KeyRing.TOTP_KEY_VERSION;
             user.totpEnabled = true;
             user.totpLastStep = step.getAsLong();
+            if (replace) {
+                // Trust was given with the old second factor (SPEC §13.2).
+                devices.revokeAll(user.id, null);
+            }
             List<String> codes = replaceRecoveryCodes(user.id);
             sessions.setPendingTotpSecret(session.idHash(), null);
             SessionService.Issued issued = sessions.rotate(session.idHash(), true);
@@ -259,6 +284,7 @@ public class AuthService {
             entityManager.createNativeQuery("DELETE FROM recovery_code WHERE user_id = ?1")
                     .setParameter(1, user.id)
                     .executeUpdate();
+            devices.revokeAll(user.id, null);
         });
         events.record(Type.MFA_DISABLED, session.userId(), ipHasher.hash(client.ip()));
         return true;
@@ -308,6 +334,7 @@ public class AuthService {
             user.passwordScheme = SCHEME;
             user.mustChangePassword = false;
             sessions.revokeAll(user.id, session.idHash());
+            devices.revokeAll(user.id, null);
         });
         events.record(Type.PASSWORD_CHANGED, session.userId(), ipHasher.hash(client.ip()));
         return Optional.empty();

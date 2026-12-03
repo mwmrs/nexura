@@ -737,6 +737,21 @@ a {
   color: inherit;
 }
 
+/* Checkbox with label and hint ("trust this device") */
+.nx-check {
+  @apply grid items-center gap-x-2 gap-y-1;
+  grid-template-columns: auto 1fr;
+}
+
+.nx-check input {
+  @apply m-0 h-4 w-4;
+  accent-color: var(--color-primary);
+}
+
+.nx-check .nx-hint {
+  grid-column: 2;
+}
+
 .nx-hint,
 .nx-session-times {
   @apply text-sm;

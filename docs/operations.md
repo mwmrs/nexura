@@ -90,6 +90,7 @@ mit älteren vergleichbar).
 | `NEXURA_AUTH_IDLE_TIMEOUT` | `PT60M` | Sitzung endet nach dieser Zeit ohne Anfrage |
 | `NEXURA_AUTH_ABSOLUTE_TIMEOUT` | `PT12H` | Sitzung endet spätestens so lange nach der Anmeldung |
 | `NEXURA_AUTH_REAUTH_WINDOW` | `PT10M` | so lange gilt eine Passwortbestätigung für sensible Änderungen |
+| `NEXURA_AUTH_TRUSTED_DEVICE` | `P30D` | so lange überspringt ein Browser nach „Diesem Gerät vertrauen“ den zweiten Faktor beim Login; `PT0S` schaltet die Funktion ab |
 | `NEXURA_AUTH_ARGON2_MEMORY_KIB`, `…_ITERATIONS`, `…_PARALLELISM` | `19456`, `2`, `1` | Argon2id-Parameter (Minimum nach OWASP, niedrigere Werte startet die App nicht) |
 | `NEXURA_AUTH_ARGON2_MAX_CONCURRENT` | `2` | gleichzeitige Passwort-Hashes (Schutz vor Überlast) |
 | `NEXURA_AUTH_THROTTLE_FREE_ATTEMPTS`, `…_MAX_LOCK` | `3`, `PT15M` | Fehlversuche je Konto bis zur Wartezeit; die Sperre verdoppelt sich ab 1 s bis zum Maximum |
@@ -180,11 +181,12 @@ Den Docker-Daemon so konfigurieren, dass lokale Logs rotieren (`max-size`, `max-
 Platte nicht vollläuft. Die Zeit des Hosts per NTP synchronisieren (Zeitstempel in Log und Auditlog).
 
 **Alle Sitzungen beenden** (z. B. nach einem Verdacht auf Kompromittierung): Admins beenden die
-Sitzungen einzelner Benutzer in der Benutzerverwaltung. Für alle Benutzer zugleich:
+Sitzungen einzelner Benutzer in der Benutzerverwaltung (das entzieht auch ihren vertrauenswürdigen
+Geräten das Vertrauen). Für alle Benutzer zugleich:
 
 ```sh
 docker compose exec -T postgres sh -c 'PGPASSWORD=$(cat /run/secrets/postgres_password) \
-  psql -h 127.0.0.1 -U postgres -d nexura -c "DELETE FROM nexura.session"'
+  psql -h 127.0.0.1 -U postgres -d nexura -c "DELETE FROM nexura.session; DELETE FROM nexura.trusted_device"'
 ```
 
 ## Ressourcen

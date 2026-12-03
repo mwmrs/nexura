@@ -875,6 +875,9 @@ button:hover, .nx-button:hover { background: var(--heading); border-color: var(-
 .nx-field { display: grid; gap: 0.3rem; }
 .nx-field label, form label { font-size: 0.875rem; font-weight: 700; color: var(--heading); }
 .nx-hint, .nx-session-times { font-size: 0.8125rem; color: var(--meta); }
+.nx-check { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0.25rem 0.5rem; }
+.nx-check input { margin: 0; width: 1rem; height: 1rem; accent-color: var(--accent); }
+.nx-check .nx-hint { grid-column: 2; margin: 0; }
 .nx-link-button { background: none; border: 0; padding: 0; color: var(--link); text-decoration: underline; font-family: var(--font-body); font-weight: 400; }
 .nx-link-button:hover { background: none; color: var(--accent); }
 .nx-alert { padding: 0.75rem 1rem; border-left: 4px solid var(--line); background: var(--surface); border-radius: 0 var(--radius-box) var(--radius-box) 0; }

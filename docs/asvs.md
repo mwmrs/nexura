@@ -86,6 +86,7 @@ bereinigt, die Ablage nutzt interne Schlüssel. Einzelheiten in SPEC §11 und
 |---|---|---|
 | Benutzername oder E-Mail und Passwort | 1 (Mitglieder), mit TOTP 2 (Redaktion: Pflicht) | Drosselung, gleiche Antwort für unbekannte Konten, Argon2id |
 | Zweiter Faktor: TOTP oder Recovery-Code | zweiter Faktor | Drosselung (eigene Aktion), Code je Zeitschritt bzw. Code einmal |
+| Vertrauenswürdiges Gerät (seit 02.12.2026) | ersetzt den zweiten Faktor beim Login, nicht bei der Re-Auth | nur nach bestätigtem zweitem Faktor und auf Wunsch; Cookie mit 256 Bit (`__Host-`, `HttpOnly`, `Secure`, `SameSite=Strict`), nur der Hash gespeichert, an ein Konto gebunden, feste Frist 30 Tage; Passwort bleibt Pflicht; auf der Konto-Seite widerrufbar, Passwort- und 2FA-Änderungen und Admins entziehen das Vertrauen |
 | Importierte WordPress-Hashes (M7) | wie Passwort | werden bei der ersten Anmeldung durch Argon2id ersetzt; Redaktion muss Passwort wechseln und 2FA einrichten |
 | Einladungs-Link | setzt nur das Passwort | 256 Bit, 48 h, einmal; danach normale Anmeldung |
 | Reset-Link | setzt nur das Passwort | 256 Bit, 30 min, einmal, höchstens eine Mail je 2 min und Konto; danach normale Anmeldung mit 2FA |
@@ -125,7 +126,7 @@ Keine föderierte Anmeldung (SSO). Abgelaufene Sitzungen werden regelmäßig gel
 | TOTP-Codes | HMAC-SHA-1 nach RFC 6238, 6 Ziffern, 30 s | Secret 160 Bit | verschlüsselt in der Datenbank |
 | IP-Hashes | HMAC-SHA-256 über UTC-Datum und IP, 128 Bit | `ip_hash_key` | Docker Secret |
 | CSRF-Tokens, Formular-Stempel | HMAC-SHA-256 | `csrf_key` | Docker Secret |
-| Sitzungen, Reset-, Einladungs-, Änderungs- und Vorschau-Tokens | 256 Bit aus `SecureRandom`, gespeichert als SHA-256 | – | Datenbank (nur Hash) |
+| Sitzungen, vertrauenswürdige Geräte, Reset-, Einladungs-, Änderungs- und Vorschau-Tokens | 256 Bit aus `SecureRandom`, gespeichert als SHA-256 | – | Datenbank (nur Hash) |
 | Recovery-Codes | 120 Bit aus `SecureRandom`, gespeichert als SHA-256 | – | Datenbank (nur Hash) |
 | Backup | restic (AES-256 im CTR-Modus mit Poly1305-AES, scrypt) | `restic_password` | Docker Secret, offline gesichert |
 | Datenbank-Anmeldung | SCRAM-SHA-256 | Rollenpasswörter | Docker Secrets |
@@ -140,7 +141,7 @@ vergleichbar); Datenbankpasswörter per `ALTER ROLE` und Austausch der Datei; `t
 trägt eine Versionsnummer im Chiffrat, ein Wechsel bedeutet heute die Neueinrichtung der 2FA (eine
 Umschlüsselung über eine zweite Version ist vorbereitet, aber nicht umgesetzt); `restic_password`
 über `restic key add/remove`. Bei Verdacht auf Kompromittierung alle Schlüssel neu erzeugen, alle
-Sitzungen beenden (Tabelle `session` leeren) und die Datenbankpasswörter ändern. Vernichtung: Datei
+Sitzungen beenden (Tabellen `session` und `trusted_device` leeren) und die Datenbankpasswörter ändern. Vernichtung: Datei
 löschen; Backups mit altem `restic_password` bleiben damit lesbar, bis sie aus der Aufbewahrung
 fallen. Das Inventar wird bei jeder Änderung an Kryptografie oder Secrets mit aktualisiert
 (Review-Checkliste).
@@ -168,11 +169,11 @@ keine Webhooks). PostgreSQL und Garage haben keinen Zugang zum Internet.
 | Klasse | Daten | Schutz |
 |---|---|---|
 | Geheim | Passwörter, TOTP-Secrets, Recovery-Codes, Tokens, Schlüssel, Backup-Passwort | nie im Klartext gespeichert (Hash oder AES-GCM) bzw. nur als Docker Secret; nie in Logs, URLs (außer kurz im Mail-Link) oder API-Antworten; Re-Auth vor Änderung |
-| Personenbezogen | E-Mail-Adressen, Namen, Sitzungen (Gerät, Zeit), IP-Adressen, Kommentare | E-Mail nur für Admins und die Person selbst; IP-Adressen nur als täglich wechselnder HMAC; in Logs personenbezogen nur die IP bei Fehlanmeldungen (Fail2ban) und die Benutzer-ID bei Abweisungen; Auditlog append-only; Backup verschlüsselt |
+| Personenbezogen | E-Mail-Adressen, Namen, Sitzungen und vertrauenswürdige Geräte (Gerät, Zeit), IP-Adressen, Kommentare | E-Mail nur für Admins und die Person selbst; IP-Adressen nur als täglich wechselnder HMAC; in Logs personenbezogen nur die IP bei Fehlanmeldungen (Fail2ban) und die Benutzer-ID bei Abweisungen; Auditlog append-only; Backup verschlüsselt |
 | Eingeschränkte Inhalte | Inhalte und Medien mit Sichtbarkeit `members`/`restricted` | `AccessControl` in jeder Abfrage, 404 wie fehlend, `private, no-store`, nie im Render-Cache, Feeds oder Sitemap; geschützte Medien nur über die App |
 | Öffentlich | veröffentlichte öffentliche Inhalte, öffentliche Medien | Integrität über Rechte und optimistisches Locking; Caching erlaubt |
 
-Aufbewahrung: Sitzungen bis zum Ablauf, Einmal-Tokens bis zum Ablauf, Auditlog unbegrenzt (append-only),
+Aufbewahrung: Sitzungen und vertrauenswürdige Geräte bis zum Ablauf, Einmal-Tokens bis zum Ablauf, Auditlog unbegrenzt (append-only),
 Backups nach der eingestellten Aufbewahrung.
 
 ### Abhängigkeiten
@@ -341,7 +342,7 @@ Anforderungstexte: [V6 im ASVS 5.0.0](https://github.com/OWASP/ASVS/blob/v5.0.0/
 | V6.2.12 | 2 | ✅ | Sperrliste aus geleakten Passwörtern (SecLists, aus Leaks abgeleitet), offline ohne Anfrage an Dritte (`PasswordPolicy`). |
 | V6.3.1 | 1 | ✅ | Drosselung je Konto und IP-Hash wie dokumentiert (`LoginThrottleTest`, `LoginFlowTest.accountIsLockedAfterRepeatedFailures`, `LoginFlowTest.ipIsThrottledAcrossAccounts`). |
 | V6.3.2 | 1 | ✅ | Keine Standardkonten; der erste Admin entsteht über eine Einladung an eine konfigurierte Adresse (`InvitationTest`). Seed-Konten nur in `%dev`/`%test`. |
-| V6.3.3 | 2 | ⚠️ | Redaktion (alle Rollen außer `member`) hat 2FA-Pflicht (`LoginFlowTest.staffMustSetUpTwoFactorBeforeAnythingElse`). Mitglieder melden sich mit Passwort an, 2FA freiwillig (Entscheidung M8.4): sie lesen nur freigegebene Inhalte und kommentieren; Passwortrichtlinie, Sperrliste und Drosselung gelten. |
+| V6.3.3 | 2 | ⚠️ | Redaktion (alle Rollen außer `member`) hat 2FA-Pflicht (`LoginFlowTest.staffMustSetUpTwoFactorBeforeAnythingElse`). Ein vertrauenswürdiges Gerät ersetzt den Code beim Login höchstens 30 Tage lang, nur zusammen mit dem Passwort und nie bei der Re-Auth (`TrustedDeviceTest.aTrustedDeviceSkipsOnlyTheSecondFactor`); es ist ein Besitzfaktor, der beim Bestätigen des zweiten Faktors entsteht (Entscheidung 02.12.2026, gegen zu häufige Anmeldungen mit 2FA). Mitglieder melden sich mit Passwort an, 2FA freiwillig (Entscheidung M8.4): sie lesen nur freigegebene Inhalte und kommentieren; Passwortrichtlinie, Sperrliste und Drosselung gelten. |
 | V6.3.4 | 2 | ✅ | Keine undokumentierten Wege; alle Wege enden in derselben Sitzungsprüfung (`SessionAuthenticationMechanism`). |
 | V6.3.5 | 3 | ⚠️ | L3: keine Benachrichtigung bei verdächtigen Anmeldeversuchen. Ausgleich: Kontosperre, Auditlog, Fail2ban-taugliches Log. |
 | V6.3.6 | 3 | ✅ | E-Mail ist kein Faktor; Mail-Links setzen nur Passwörter (Reset, Einladung) und verlangen danach die normale Anmeldung mit 2FA. |
@@ -389,11 +390,11 @@ Anforderungstexte: [V7 im ASVS 5.0.0](https://github.com/OWASP/ASVS/blob/v5.0.0/
 | V7.3.2 | 2 | ✅ | Absolut 12 h (`AccountTest.sessionsEndAfterIdleAndAbsoluteTimeout`). |
 | V7.4.1 | 1 | ✅ | Abmelden und Ablauf löschen die Sitzung serverseitig (`LoginFlowTest.logoutEndsTheSession`). |
 | V7.4.2 | 1 | ✅ | Sperren oder Löschen eines Benutzers beendet alle Sitzungen (`UserManager`, `UserApiTest`). |
-| V7.4.3 | 2 | ✅ | Passwortänderung beendet alle anderen, Reset alle Sitzungen; „überall sonst abmelden“ steht immer zur Verfügung (`AccountTest`, `PasswordResetTest`). |
+| V7.4.3 | 2 | ✅ | Passwortänderung beendet alle anderen, Reset alle Sitzungen; „überall sonst abmelden“ steht immer zur Verfügung (`AccountTest`, `PasswordResetTest`). Beide entziehen auch vertrauenswürdigen Geräten das Vertrauen (Passwort: allen, „überall sonst“: allen anderen; `TrustedDeviceTest`). |
 | V7.4.4 | 2 | ✅ | Abmelden auf der Konto-Seite, die jede Theme-Seite im Kopf verlinkt, und im Benutzermenü des Admins. |
-| V7.4.5 | 2 | 🟡 | Admins beenden alle Sitzungen eines Benutzers (`UserApiTest.sessionsUnlockAndTwoFactorReset`); für alle Benutzer zugleich gibt es keine Funktion (Betrieb: Tabelle `session` leeren, docs/operations.md). |
+| V7.4.5 | 2 | 🟡 | Admins beenden alle Sitzungen eines Benutzers (`UserApiTest.sessionsUnlockAndTwoFactorReset`); für alle Benutzer zugleich gibt es keine Funktion (Betrieb: Tabellen `session` und `trusted_device` leeren, docs/operations.md). |
 | V7.5.1 | 2 | ✅ | Frische Re-Auth für Passwort, E-Mail-Adresse und 2FA (`AccountTest.sensitiveActionsNeedAFreshConfirmation`, `EmailChangeTest`). |
-| V7.5.2 | 2 | ✅ | Sitzungen sichtbar; andere beenden nur mit frischer Re-Auth (`AccountTest.endingSessionsNeedsAFreshConfirmation`). |
+| V7.5.2 | 2 | ✅ | Sitzungen sichtbar; andere beenden nur mit frischer Re-Auth (`AccountTest.endingSessionsNeedsAFreshConfirmation`). Vertrauenswürdige Geräte stehen ebenfalls auf der Konto-Seite; ihnen das Vertrauen zu entziehen geht ohne Re-Auth, weil es nur den Abkürzungsweg wegnimmt und keine Sitzung beendet (`TrustedDeviceTest.theAccountPageWithdrawsTheTrustOfOneOrAllDevices`). |
 | V7.5.3 | 3 | ✅ | L3: Rollen-, Benutzer- und Gruppenänderungen sowie Plugin-Schalter verlangen frische Re-Auth (`ReauthRequiredMapper`, `UserApiTest`). |
 | V7.6.1 | 2 | ➖ | Keine Identity Provider. |
 | V7.6.2 | 2 | ✅ | Sitzungen entstehen nur durch aktive Anmeldung; Einladung und Reset melden nicht automatisch an. |

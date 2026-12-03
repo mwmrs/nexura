@@ -36,8 +36,16 @@ public class SessionService {
         this.clock = clock;
     }
 
+    /**
+     * A new session after the password step.
+     *
+     * @param mfaVerified     the account has no second factor, or a trusted device skipped it
+     * @param reauthConfirmed counts as a fresh confirmation for sensitive actions; false for a
+     *                        trusted device, where only the password was confirmed
+     */
     @Transactional
-    public Issued create(AppUser user, boolean mfaVerified, String ipHash, String userAgent) {
+    public Issued create(AppUser user, boolean mfaVerified, boolean reauthConfirmed, String ipHash,
+            String userAgent) {
         String token = Tokens.random();
         OffsetDateTime now = now();
         UserSession session = new UserSession();
@@ -51,7 +59,7 @@ public class SessionService {
                 : userAgent.substring(0, Math.min(userAgent.length(), USER_AGENT_LENGTH));
         session.mfaVerified = mfaVerified;
         // The password was just confirmed; with 2FA pending the session is not usable anyway.
-        session.reauthAt = now;
+        session.reauthAt = reauthConfirmed ? now : null;
         entityManager.persist(session);
         return new Issued(token, session);
     }

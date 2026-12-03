@@ -181,6 +181,9 @@ Alle Tabellen werden per Flyway angelegt (`core/src/main/resources/db/migration`
 **`session`**
 `id_hash` (PK, SHA-256 des Session-Tokens), `user_id`, `created_at`, `last_seen_at`, `expires_at`, `ip_hash`, `user_agent`, `mfa_verified`, `reauth_at`, `pending_totp_secret` (verschlüsselt, nur während der 2FA-Einrichtung).
 
+**`trusted_device`** *(ergänzt am 02.12.2026, §13.2)*
+`id_hash` (PK, SHA-256 des Geräte-Tokens), `user_id`, `created_at`, `expires_at` (fest ab dem Ankreuzen), `last_used_at`, `user_agent`.
+
 *Ergänzt in M2:* `app_user.totp_key_version` (Version des Schlüssels, mit dem `totp_secret` verschlüsselt ist) und `app_user.totp_last_step` (zuletzt verwendeter TOTP-Zeitschritt; ein Code gilt nur einmal). Token- und Code-Hashes (`id_hash`, `code_hash`, `token_hash`) werden als SHA-256 in Hex gespeichert.
 
 *Ergänzt in M3:* `app_user.version`, `user_group.version` und `term.version` für das optimistische Locking im Admin (§14). Bei `app_user` zählen nur Änderungen über die Benutzerverwaltung, nicht Logins oder Aktionen auf der Konto-Seite; einzige Ausnahme ist die bestätigte Änderung der eigenen E-Mail-Adresse (§13.3), damit ein offenes Admin-Formular die alte Adresse nicht zurückschreibt. `one_time_token.new_email` hält bei `email_change` die neue Adresse bis zur Bestätigung (nur bei diesem Zweck gesetzt).
@@ -640,6 +643,7 @@ Beispiel-Plugin `reading-time`: berechnet die Lesezeit beim Speichern und stellt
 - Für `member` optional.
 - Zehn Recovery-Codes bei der Einrichtung, nur gehasht gespeichert, je einmal verwendbar. *Präzisiert in M8.4:* je 120 Bit (ASVS V6.5.2); ältere Codes mit 80 Bit bleiben gültig.
 - Passkeys (WebAuthn) sind für eine spätere Ausbaustufe vorgesehen.
+- *Ergänzt am 02.12.2026:* Im Schritt „Bestätigungscode“ kann man „Diesem Gerät 30 Tage vertrauen“ ankreuzen (`nexura.auth.trusted-device`, 0 schaltet die Funktion ab). Der Browser bekommt dann ein eigenes Cookie (`__Host-nexura-device`, 256 Bit, in der Datenbank nur der Hash, Tabelle `trusted_device`), das bei späteren Anmeldungen **desselben Kontos** nur den zweiten Faktor ersetzt; das Passwort bleibt Pflicht, und sensible Aktionen verlangen weiterhin die Re-Authentifizierung mit Passwort und Code. Die Frist läuft ab dem Ankreuzen und verlängert sich nicht durch Benutzung. Unter `/account` stehen die vertrauenswürdigen Geräte; man kann einzelnen oder allen das Vertrauen entziehen (ohne Re-Authentifizierung, weil das nur einen Abkürzungsweg wegnimmt). Passwortänderung und -Reset, neue oder ausgeschaltete 2FA, das Zurücksetzen der 2FA und das Beenden der Sitzungen durch einen Admin sowie Deaktivieren entziehen allen Geräten das Vertrauen, „überall sonst abmelden“ allen außer dem aktuellen. Abmelden lässt das Gerät vertrauenswürdig.
 
 ### 13.3 Sitzungen
 

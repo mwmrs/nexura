@@ -6,6 +6,7 @@ import de.mwmrs.nexura.core.auth.AuthResult;
 import de.mwmrs.nexura.core.auth.AuthService;
 import de.mwmrs.nexura.core.auth.CurrentSession;
 import de.mwmrs.nexura.core.auth.EmailChangeService;
+import de.mwmrs.nexura.core.auth.TrustedDevices;
 import de.mwmrs.nexura.core.render.QrSvg;
 import de.mwmrs.nexura.core.site.SafeRedirect;
 import de.mwmrs.nexura.core.view.AuthView;
@@ -28,8 +29,8 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * {@code /account} (SPEC §8.1, §13.3): own account, e-mail address, password, 2FA, recovery codes
- * and active sessions. Signed-in users only (anonymous visitors are sent to the login page),
+ * {@code /account} (SPEC §8.1, §13.3): own account, e-mail address, password, 2FA, recovery codes,
+ * active sessions and trusted devices. Signed-in users only (anonymous visitors are sent to the login page),
  * except for the confirmation link of a new e-mail address; sensitive actions need a fresh
  * re-authentication ({@code ReauthRequiredException} → {@code /account/reauth}).
  */
@@ -45,6 +46,10 @@ public class AccountResource {
 
     @Context
     Request request;
+
+    /** The browser's trusted device token, to mark (and keep) the current device. */
+    @CookieParam(SessionCookies.DEVICE)
+    String device;
 
     AccountResource(AuthService auth, AccountService accounts, EmailChangeService emailChanges, AuthPages pages) {
         this.auth = auth;
@@ -253,25 +258,61 @@ public class AccountResource {
         if (!pages.validSessionToken(session, csrf)) {
             return overview(AuthPages.FORM_EXPIRED, null, 400);
         }
-        int count = accounts.revokeOtherSessions(session, pages.client());
-        return overview(null, count == 1 ? "Eine andere Sitzung wurde beendet."
-                : count + " andere Sitzungen wurden beendet.", 200);
+        int count = accounts.revokeOtherSessions(session, device, pages.client());
+        return overview(null, (count == 1 ? "Eine andere Sitzung wurde beendet."
+                : count + " andere Sitzungen wurden beendet.")
+                + " Andere Geräte fragen bei der nächsten Anmeldung wieder nach dem Code.", 200);
+    }
+
+    // --- Trusted devices ---------------------------------------------------------------------
+
+    @POST
+    @Path("devices/revoke")
+    @Consumes(MediaType.APPLICATION_FORM_URLENCODED)
+    public Response revokeDevice(@FormParam("id") String id, @FormParam("csrf") String csrf) {
+        CurrentSession session = session();
+        if (!pages.validSessionToken(session, csrf)) {
+            return overview(AuthPages.FORM_EXPIRED, null, 400);
+        }
+        if (!accounts.revokeDevice(session, id, pages.client())) {
+            return overview(null, null, 200);
+        }
+        Response response = overview(null, "Das Gerät fragt bei der nächsten Anmeldung wieder nach dem Code.", 200);
+        return id.equals(TrustedDevices.idHash(device)) ? withClearedDevice(response) : response;
+    }
+
+    @POST
+    @Path("devices/revoke-all")
+    @Consumes(MediaType.APPLICATION_FORM_URLENCODED)
+    public Response revokeAllDevices(@FormParam("csrf") String csrf) {
+        CurrentSession session = session();
+        if (!pages.validSessionToken(session, csrf)) {
+            return overview(AuthPages.FORM_EXPIRED, null, 400);
+        }
+        accounts.revokeAllDevices(session, pages.client());
+        return withClearedDevice(overview(null,
+                "Alle Geräte fragen bei der nächsten Anmeldung wieder nach dem Code.", 200));
+    }
+
+    private static Response withClearedDevice(Response response) {
+        return Response.fromResponse(response).cookie(SessionCookies.clear(SessionCookies.DEVICE)).build();
     }
 
     // -----------------------------------------------------------------------------------------
 
     private Response overview(String error, String notice, int status) {
         CurrentSession session = session();
-        AccountService.Overview overview = accounts.overview(session);
+        AccountService.Overview overview = accounts.overview(session, device);
         AuthView view = AuthView.of("overview", pages.sessionToken(session))
                 .withAccount(overview.account(), overview.sessions())
+                .withDevices(overview.devices())
                 .withError(error)
                 .withNotice(notice);
         return pages.render("account", view, status, request);
     }
 
     private AuthView reauthView(CurrentSession session, String next) {
-        AccountService.Overview overview = accounts.overview(session);
+        AccountService.Overview overview = accounts.overview(session, device);
         return AuthView.of("reauth", pages.sessionToken(session)).withNext(next)
                 .withAccount(overview.account(), List.of());
     }

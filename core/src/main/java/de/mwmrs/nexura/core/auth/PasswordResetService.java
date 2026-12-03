@@ -30,13 +30,14 @@ public class PasswordResetService {
     private final AuthService auth;
     private final PasswordHasher hasher;
     private final SessionService sessions;
+    private final TrustedDevices devices;
     private final LoginThrottle throttle;
     private final IpHasher ipHasher;
     private final SecurityEvents events;
 
     PasswordResetService(EntityManager entityManager, UserRepository users, OneTimeTokens tokens, AuthMails mails,
-            AuthService auth, PasswordHasher hasher, SessionService sessions, LoginThrottle throttle,
-            IpHasher ipHasher, SecurityEvents events) {
+            AuthService auth, PasswordHasher hasher, SessionService sessions, TrustedDevices devices,
+            LoginThrottle throttle, IpHasher ipHasher, SecurityEvents events) {
         this.entityManager = entityManager;
         this.users = users;
         this.tokens = tokens;
@@ -44,6 +45,7 @@ public class PasswordResetService {
         this.auth = auth;
         this.hasher = hasher;
         this.sessions = sessions;
+        this.devices = devices;
         this.throttle = throttle;
         this.ipHasher = ipHasher;
         this.events = events;
@@ -110,6 +112,7 @@ public class PasswordResetService {
             user.failedLogins = 0;
             user.lockedUntil = null;
             sessions.revokeAll(user.id, null);
+            devices.revokeAll(user.id, null);
             return true;
         });
         if (!done) {
