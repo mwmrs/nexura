@@ -7,12 +7,18 @@ public sealed interface AuthResult {
 
     /**
      * The step succeeded; {@code session} is the new session (its token goes into the cookie) and
-     * {@code state} says what comes next. {@code recoveryCodes} are set once, after the 2FA setup.
+     * {@code state} says what comes next. {@code recoveryCodes} are set once, after the 2FA setup;
+     * {@code device} after the second factor if the user chose to trust the device (else null).
      */
-    record Ok(SessionService.Issued session, SessionState state, List<String> recoveryCodes) implements AuthResult {
+    record Ok(SessionService.Issued session, SessionState state, List<String> recoveryCodes,
+            TrustedDevices.Issued device) implements AuthResult {
 
         public Ok(SessionService.Issued session, SessionState state) {
-            this(session, state, List.of());
+            this(session, state, List.of(), null);
+        }
+
+        public Ok(SessionService.Issued session, SessionState state, List<String> recoveryCodes) {
+            this(session, state, recoveryCodes, null);
         }
     }
 

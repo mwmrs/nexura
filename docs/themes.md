@@ -353,9 +353,11 @@ Passwort mit Wiederholung), `auth-totp-setup` (QR-Code und Schlüssel), `auth-re
 | `recoveryCodes` | Liste der Recovery-Codes, nur unmittelbar nach dem Erzeugen |
 | `account` | auf der Konto-Seite: `displayName`, `username`, `email`, `role`, `totpEnabled`, `totpRequired`, `recoveryCodesLeft`, `reauthFresh` |
 | `sessions` | auf der Konto-Seite: aktive Sitzungen mit `id`, `current`, `device`, `createdAt`, `lastSeenAt` |
+| `devices` | auf der Konto-Seite: vertrauenswürdige Geräte mit `id`, `current`, `device`, `createdAt`, `expiresAt`, `lastUsedAt` (leer, wenn noch nie verwendet) |
+| `trustDays` | im Schritt `2fa`: so viele Tage darf man dem Gerät vertrauen (Checkbox `trust`); 0, wenn die Funktion abgeschaltet ist |
 
 Wer die Partials überschreibt, muss die Formularziele, Feldnamen (`login`, `password`, `repeat`,
-`code`, `email`, `id`, `next`, `csrf`) und die `autocomplete`-Angaben beibehalten. Konto-Seiten
+`code`, `trust`, `email`, `id`, `next`, `csrf`) und die `autocomplete`-Angaben beibehalten. Konto-Seiten
 werden nie zwischengespeichert. Die Kopfzeile kann mit `viewer.authenticated` zwischen
 „Anmelden“ (`/login`) und „Mein Konto“ (`/account`) umschalten; Abmelden ist ein Formular mit
 `POST /logout` und dem `csrf`-Feld.

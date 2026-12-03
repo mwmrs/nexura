@@ -12,6 +12,7 @@ import de.mwmrs.nexura.core.auth.OneTimeTokens.Purpose;
 import de.mwmrs.nexura.core.auth.SecurityEvents;
 import de.mwmrs.nexura.core.auth.SecurityEvents.Type;
 import de.mwmrs.nexura.core.auth.SessionService;
+import de.mwmrs.nexura.core.auth.TrustedDevices;
 import de.mwmrs.nexura.core.cache.SiteChanged;
 import de.mwmrs.nexura.core.content.AccessControl.Condition;
 import de.mwmrs.nexura.core.content.ContentAcl.PrincipalType;
@@ -61,6 +62,7 @@ public class UserManager {
     private final AuthService auth;
     private final InvitationService invitations;
     private final SessionService sessions;
+    private final TrustedDevices devices;
     private final OneTimeTokens tokens;
     private final SecurityEvents events;
     private final IpHasher ipHasher;
@@ -69,14 +71,15 @@ public class UserManager {
     private final MediaRules mediaRules;
 
     UserManager(EntityManager entityManager, AuthService auth, InvitationService invitations,
-            SessionService sessions, OneTimeTokens tokens, SecurityEvents events, IpHasher ipHasher, Clock clock,
-            Event<SiteChanged> siteChanged, MediaRules mediaRules) {
+            SessionService sessions, TrustedDevices devices, OneTimeTokens tokens, SecurityEvents events,
+            IpHasher ipHasher, Clock clock, Event<SiteChanged> siteChanged, MediaRules mediaRules) {
         this.mediaRules = mediaRules;
         this.siteChanged = siteChanged;
         this.entityManager = entityManager;
         this.auth = auth;
         this.invitations = invitations;
         this.sessions = sessions;
+        this.devices = devices;
         this.tokens = tokens;
         this.events = events;
         this.ipHasher = ipHasher;
@@ -234,6 +237,7 @@ public class UserManager {
         }
         if (wasActive && !user.active) {
             sessions.revokeAll(user.id, null);
+            devices.revokeAll(user.id, null);
         }
         String ipHash = ipHasher.hash(client.ip());
         if (!fields.isEmpty()) {
@@ -288,15 +292,20 @@ public class UserManager {
         return detail(user);
     }
 
-    /** Ends all sessions of the user; for the admin's own account all but the current one. */
+    /**
+     * Ends all sessions of the user and withdraws the trust of their devices (SPEC §13.2), so that
+     * the next login needs the second factor; for the admin's own account all but the current
+     * session, and all devices.
+     */
     @Transactional
     public UserDetail revokeSessions(CurrentSession actor, long id, Client client) {
         requireAdmin(actor);
         auth.requireFreshReauth(actor);
         AppUser user = lock(actor, id);
         int count = sessions.revokeAll(user.id, user.id == actor.userId() ? actor.idHash() : null);
+        int trusted = devices.revokeAll(user.id, null);
         events.record(Type.SESSIONS_REVOKED, user.id, ipHasher.hash(client.ip()),
-                Map.of("by", actor.userId(), "count", count));
+                Map.of("by", actor.userId(), "count", count, "trusted_devices", trusted));
         return detail(user);
     }
 
@@ -322,6 +331,7 @@ public class UserManager {
                 .setParameter(1, user.id)
                 .executeUpdate();
         sessions.revokeAll(user.id, null);
+        devices.revokeAll(user.id, null);
         events.record(Type.MFA_RESET, user.id, ipHasher.hash(client.ip()), Map.of("by", actor.userId()));
         return detail(user);
     }

@@ -4,6 +4,7 @@ import com.eatthepath.otp.TimeBasedOneTimePasswordGenerator;
 import de.mwmrs.nexura.core.access.Role;
 import de.mwmrs.nexura.core.auth.KeyRing;
 import de.mwmrs.nexura.core.auth.PasswordHasher;
+import de.mwmrs.nexura.core.auth.Tokens;
 import de.mwmrs.nexura.core.auth.TotpService;
 import de.mwmrs.nexura.core.auth.UserSession;
 import de.mwmrs.nexura.core.user.AppUser;
@@ -125,6 +126,35 @@ public class Accounts {
         return entityManager.createQuery("from UserSession where userId = ?1", UserSession.class)
                 .setParameter(1, userId)
                 .getResultList();
+    }
+
+    /** Hashes of the user's trusted devices (SPEC §13.2). */
+    @Transactional
+    public List<String> trustedDevices(long userId) {
+        return entityManager.createQuery("select idHash from TrustedDevice where userId = ?1", String.class)
+                .setParameter(1, userId)
+                .getResultList();
+    }
+
+    /** A trusted device of the user, stored directly (without using a TOTP code); returns its token. */
+    @Transactional
+    public String trustDevice(long userId) {
+        String token = Tokens.random();
+        entityManager.createNativeQuery("INSERT INTO trusted_device (id_hash, user_id, created_at, expires_at) "
+                        + "VALUES (?1, ?2, now(), now() + interval '30 days')")
+                .setParameter(1, Tokens.hash(token))
+                .setParameter(2, userId)
+                .executeUpdate();
+        return token;
+    }
+
+    /** Lets the trust of the user's devices end. */
+    @Transactional
+    public void expireTrustedDevices(long userId) {
+        entityManager.createNativeQuery("UPDATE trusted_device SET expires_at = now() - interval '1 minute' "
+                        + "WHERE user_id = ?1")
+                .setParameter(1, userId)
+                .executeUpdate();
     }
 
     /** Moves the session's timestamps into the past, to test timeouts. */

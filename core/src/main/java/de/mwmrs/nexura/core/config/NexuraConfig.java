@@ -142,7 +142,7 @@ public interface NexuraConfig {
     interface Auth {
 
         /** A session ends after this long without a request. */
-        @WithDefault("PT30M")
+        @WithDefault("PT60M")
         Duration idleTimeout();
 
         /** A session ends this long after login at the latest. */
@@ -152,6 +152,13 @@ public interface NexuraConfig {
         /** Sensitive actions need a fresh confirmation if the last one is older than this. */
         @WithDefault("PT10M")
         Duration reauthWindow();
+
+        /**
+         * How long a browser skips the second factor at login after "trust this device" (SPEC §13.2);
+         * zero switches the option off.
+         */
+        @WithDefault("P30D")
+        Duration trustedDevice();
 
         Argon2 argon2();
 

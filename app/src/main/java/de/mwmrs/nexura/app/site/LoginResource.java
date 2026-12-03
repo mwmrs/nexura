@@ -5,6 +5,7 @@ import de.mwmrs.nexura.core.auth.AuthResult;
 import de.mwmrs.nexura.core.auth.AuthService;
 import de.mwmrs.nexura.core.auth.CurrentSession;
 import de.mwmrs.nexura.core.auth.SessionState;
+import de.mwmrs.nexura.core.auth.TrustedDevices;
 import de.mwmrs.nexura.core.render.QrSvg;
 import de.mwmrs.nexura.core.site.SafeRedirect;
 import de.mwmrs.nexura.core.view.AuthView;
@@ -22,11 +23,14 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.NewCookie;
 import jakarta.ws.rs.core.Request;
 import jakarta.ws.rs.core.Response;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 /**
  * {@code /login} and its steps (SPEC §8.1, §13): password, second factor, mandatory 2FA setup,
- * mandatory password change. Open to everyone; which step a session may use is decided by its
+ * mandatory password change. A trusted device ({@link SessionCookies#DEVICE}) skips the second
+ * factor. Open to everyone; which step a session may use is decided by its
  * {@link SessionState} ({@code PendingStepFilter}) and by {@link AuthService}.
  */
 @Path("login")
@@ -35,13 +39,15 @@ import java.util.Optional;
 public class LoginResource {
 
     private final AuthService auth;
+    private final TrustedDevices devices;
     private final AuthPages pages;
 
     @Context
     Request request;
 
-    LoginResource(AuthService auth, AuthPages pages) {
+    LoginResource(AuthService auth, TrustedDevices devices, AuthPages pages) {
         this.auth = auth;
+        this.devices = devices;
         this.pages = pages;
     }
 
@@ -62,7 +68,7 @@ public class LoginResource {
     @Consumes(MediaType.APPLICATION_FORM_URLENCODED)
     public Response login(@FormParam("login") String login, @FormParam("password") String password,
             @FormParam("next") String next, @FormParam("csrf") String csrf,
-            @CookieParam(SessionCookies.PRE_SESSION) String pre) {
+            @CookieParam(SessionCookies.PRE_SESSION) String pre, @CookieParam(SessionCookies.DEVICE) String device) {
         String target = SafeRedirect.of(next);
         if (!pages.validPreSessionToken(pre, csrf)) {
             String preSession = pages.preSession(null);
@@ -72,7 +78,7 @@ public class LoginResource {
         }
         // A new login always starts a new session; an old one of this browser ends.
         pages.session().ifPresent(old -> auth.logout(old, pages.client()));
-        AuthResult result = auth.login(login, password, pages.client());
+        AuthResult result = auth.login(login, password, device, pages.client());
         if (result instanceof AuthResult.Ok ok) {
             return continueWith(ok.state(), target, SessionCookies.set(SessionCookies.SESSION, ok.session().token()),
                     SessionCookies.clear(SessionCookies.PRE_SESSION));
@@ -91,27 +97,35 @@ public class LoginResource {
         if (session.isEmpty()) {
             return AuthPages.redirect("/login");
         }
-        AuthView view = AuthView.of("2fa", pages.sessionToken(session.get())).withNext(SafeRedirect.of(next));
+        AuthView view = AuthView.of("2fa", pages.sessionToken(session.get())).withNext(SafeRedirect.of(next))
+                .withTrustDays(devices.days());
         return pages.render("login", view, 200, request);
     }
 
     @POST
     @Path("2fa")
     @Consumes(MediaType.APPLICATION_FORM_URLENCODED)
-    public Response secondFactor(@FormParam("code") String code, @FormParam("next") String next,
-            @FormParam("csrf") String csrf) {
+    public Response secondFactor(@FormParam("code") String code, @FormParam("trust") String trust,
+            @FormParam("next") String next, @FormParam("csrf") String csrf,
+            @CookieParam(SessionCookies.DEVICE) String device) {
         Optional<CurrentSession> session = pages.session().filter(s -> s.state() == SessionState.PENDING_MFA);
         if (session.isEmpty()) {
             return AuthPages.redirect("/login");
         }
         String target = SafeRedirect.of(next);
-        AuthView form = AuthView.of("2fa", pages.sessionToken(session.get())).withNext(target);
+        AuthView form = AuthView.of("2fa", pages.sessionToken(session.get())).withNext(target)
+                .withTrustDays(devices.days());
         if (!pages.validSessionToken(session.get(), csrf)) {
             return pages.render("login", form.withError(AuthPages.FORM_EXPIRED), 400, request);
         }
-        AuthResult result = auth.secondFactor(session.get(), code, pages.client());
+        AuthResult result = auth.secondFactor(session.get(), code, trust != null, device, pages.client());
         if (result instanceof AuthResult.Ok ok) {
-            return continueWith(ok.state(), target, SessionCookies.set(SessionCookies.SESSION, ok.session().token()));
+            List<NewCookie> cookies = new ArrayList<>();
+            cookies.add(SessionCookies.set(SessionCookies.SESSION, ok.session().token()));
+            if (ok.device() != null) {
+                cookies.add(SessionCookies.device(ok.device().token(), ok.device().validity()));
+            }
+            return continueWith(ok.state(), target, cookies.toArray(NewCookie[]::new));
         }
         return pages.render("login", form.withError(((AuthResult.Failed) result).message()), 200, request);
     }

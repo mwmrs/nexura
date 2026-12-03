@@ -153,7 +153,7 @@ class AccountTest {
     void sessionsEndAfterIdleAndAbsoluteTimeout() {
         accounts.create("account-timeout", Role.MEMBER, false);
         Browser idle = signedIn("account-timeout");
-        accounts.age(Tokens.hash(idle.cookie(Browser.SESSION)), Duration.ofMinutes(31), Duration.ZERO);
+        accounts.age(Tokens.hash(idle.cookie(Browser.SESSION)), Duration.ofMinutes(61), Duration.ZERO);
         assertEquals(302, idle.get("/account").statusCode());
 
         Browser old = signedIn("account-timeout");
@@ -161,7 +161,7 @@ class AccountTest {
         assertEquals(302, old.get("/account").statusCode());
 
         Browser active = signedIn("account-timeout");
-        accounts.age(Tokens.hash(active.cookie(Browser.SESSION)), Duration.ofMinutes(29), Duration.ZERO);
+        accounts.age(Tokens.hash(active.cookie(Browser.SESSION)), Duration.ofMinutes(59), Duration.ZERO);
         assertEquals(200, active.get("/account").statusCode());
     }
 

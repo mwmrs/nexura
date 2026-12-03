@@ -414,7 +414,8 @@ export const de = {
   'user.endSessions': 'Alle Sitzungen beenden',
   'user.resetTotp': '2FA zurücksetzen',
   'user.done': 'Erledigt.',
-  'user.endSessionsConfirm': 'Alle Sitzungen von „{name}“ beenden?',
+  'user.endSessionsConfirm':
+    'Alle Sitzungen von „{name}“ beenden? Vertrauenswürdige Geräte fragen danach wieder nach dem Code.',
   'user.resetTotpConfirm':
     '2FA von „{name}“ zurücksetzen? Bei der nächsten Anmeldung muss sie neu eingerichtet werden.',
   'user.deleteConfirm': 'Das Konto „{name}“ endgültig löschen?',
