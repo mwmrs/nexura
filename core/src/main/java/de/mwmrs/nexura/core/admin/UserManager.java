@@ -2,6 +2,8 @@ package de.mwmrs.nexura.core.admin;
 
 import de.mwmrs.nexura.core.access.Role;
 import de.mwmrs.nexura.core.access.Viewer;
+import de.mwmrs.nexura.core.auth.ApiToken;
+import de.mwmrs.nexura.core.auth.ApiTokens;
 import de.mwmrs.nexura.core.auth.AuthService;
 import de.mwmrs.nexura.core.auth.Client;
 import de.mwmrs.nexura.core.auth.CurrentSession;
@@ -69,10 +71,13 @@ public class UserManager {
     private final Clock clock;
     private final Event<SiteChanged> siteChanged;
     private final MediaRules mediaRules;
+    private final ApiTokens apiTokens;
 
     UserManager(EntityManager entityManager, AuthService auth, InvitationService invitations,
             SessionService sessions, TrustedDevices devices, OneTimeTokens tokens, SecurityEvents events,
-            IpHasher ipHasher, Clock clock, Event<SiteChanged> siteChanged, MediaRules mediaRules) {
+            IpHasher ipHasher, Clock clock, Event<SiteChanged> siteChanged, MediaRules mediaRules,
+            ApiTokens apiTokens) {
+        this.apiTokens = apiTokens;
         this.mediaRules = mediaRules;
         this.siteChanged = siteChanged;
         this.entityManager = entityManager;
@@ -240,6 +245,9 @@ public class UserManager {
             devices.revokeAll(user.id, null);
         }
         String ipHash = ipHasher.hash(client.ip());
+        if ((wasActive && !user.active) || previousRole != user.role) {
+            revokeApiTokens(user.id, actor, ipHash);
+        }
         if (!fields.isEmpty()) {
             events.record(Type.USER_UPDATED, user.id, ipHash, Map.of("by", actor.userId(), "fields", fields));
         }
@@ -304,9 +312,73 @@ public class UserManager {
         AppUser user = lock(actor, id);
         int count = sessions.revokeAll(user.id, user.id == actor.userId() ? actor.idHash() : null);
         int trusted = devices.revokeAll(user.id, null);
-        events.record(Type.SESSIONS_REVOKED, user.id, ipHasher.hash(client.ip()),
+        String ipHash = ipHasher.hash(client.ip());
+        events.record(Type.SESSIONS_REVOKED, user.id, ipHash,
                 Map.of("by", actor.userId(), "count", count, "trusted_devices", trusted));
+        revokeApiTokens(user.id, actor, ipHash);
         return detail(user);
+    }
+
+    // API tokens (SPEC §13.6)
+
+    /** The user's API tokens that have not expired. */
+    public ApiTokenList apiTokens(CurrentSession actor, long id) {
+        requireAdmin(actor);
+        AppUser user = find(id);
+        return new ApiTokenList(apiTokens.list(user.id).stream().map(UserManager::tokenSummary).toList(),
+                ApiTokens.allowed(user.role) && user.active);
+    }
+
+    /**
+     * Issues an API token for an active author or contributor. The secret is in the answer only;
+     * the audit log records name and validity.
+     */
+    @Transactional
+    public ApiTokenCreated issueApiToken(CurrentSession actor, long id, ApiTokenInput input, Client client) {
+        requireAdmin(actor);
+        auth.requireFreshReauth(actor);
+        AppUser user = lock(actor, id);
+        List<Violation> violations = new ArrayList<>();
+        String name = input.name() == null ? "" : input.name().strip();
+        if (name.isEmpty() || name.length() > 100 || name.chars().anyMatch(Character::isISOControl)) {
+            violations.add(new Violation("name", "must have 1 to 100 characters"));
+        }
+        if (input.days() == null || input.days() < 1 || input.days() > ApiTokens.MAX_DAYS) {
+            violations.add(new Violation("days", "must be between 1 and " + ApiTokens.MAX_DAYS));
+        }
+        if (!user.active || !ApiTokens.allowed(user.role)) {
+            violations.add(new Violation("id", "only active authors and contributors can have API tokens"));
+        }
+        Lists.throwIfAny(violations);
+        ApiTokens.Issued issued = apiTokens.issue(user.id, name, input.days(), actor.userId());
+        entityManager.flush();
+        events.record(Type.API_TOKEN_CREATED, user.id, ipHasher.hash(client.ip()),
+                Map.of("by", actor.userId(), "token", issued.record().id, "name", name, "days", input.days()));
+        return new ApiTokenCreated(issued.token(), tokenSummary(issued.record()));
+    }
+
+    /** Revokes one API token of the user. */
+    @Transactional
+    public void revokeApiToken(CurrentSession actor, long id, long tokenId, Client client) {
+        requireAdmin(actor);
+        auth.requireFreshReauth(actor);
+        AppUser user = lock(actor, id);
+        if (!apiTokens.revoke(user.id, tokenId)) {
+            throw new UnknownRecordException("api token");
+        }
+        events.record(Type.API_TOKEN_REVOKED, user.id, ipHasher.hash(client.ip()),
+                Map.of("by", actor.userId(), "token", tokenId));
+    }
+
+    private void revokeApiTokens(long userId, CurrentSession actor, String ipHash) {
+        int count = apiTokens.revokeAll(userId);
+        if (count > 0) {
+            events.record(Type.API_TOKENS_REVOKED, userId, ipHash, Map.of("by", actor.userId(), "count", count));
+        }
+    }
+
+    private static ApiTokenSummary tokenSummary(ApiToken token) {
+        return new ApiTokenSummary(token.id, token.name, token.createdAt, token.expiresAt, token.lastUsedAt);
     }
 
     /**

@@ -1,5 +1,6 @@
 package de.mwmrs.nexura.app.auth;
 
+import de.mwmrs.nexura.core.auth.ApiTokens;
 import de.mwmrs.nexura.core.auth.LoginThrottle;
 import de.mwmrs.nexura.core.auth.OneTimeTokens;
 import de.mwmrs.nexura.core.auth.SessionService;
@@ -9,7 +10,7 @@ import de.mwmrs.nexura.core.plugin.PluginRateLimiter;
 import io.quarkus.scheduler.Scheduled;
 import jakarta.enterprise.context.ApplicationScoped;
 
-/** Deletes expired sessions, trusted devices and one-time tokens and old throttling windows (login, uploads, plugins). */
+/** Deletes expired sessions, trusted devices, API tokens and one-time tokens and old throttling windows (login, uploads, plugins). */
 @ApplicationScoped
 public class AuthCleanup {
 
@@ -19,9 +20,11 @@ public class AuthCleanup {
     private final LoginThrottle throttle;
     private final UploadThrottle uploads;
     private final PluginRateLimiter pluginLimits;
+    private final ApiTokens apiTokens;
 
     AuthCleanup(SessionService sessions, TrustedDevices devices, OneTimeTokens tokens, LoginThrottle throttle,
-            UploadThrottle uploads, PluginRateLimiter pluginLimits) {
+            UploadThrottle uploads, PluginRateLimiter pluginLimits, ApiTokens apiTokens) {
+        this.apiTokens = apiTokens;
         this.sessions = sessions;
         this.devices = devices;
         this.tokens = tokens;
@@ -34,6 +37,7 @@ public class AuthCleanup {
     void purge() {
         sessions.purgeExpired();
         devices.purgeExpired();
+        apiTokens.purgeExpired();
         tokens.purge();
         throttle.purge();
         uploads.purge();

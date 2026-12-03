@@ -182,11 +182,11 @@ Platte nicht vollläuft. Die Zeit des Hosts per NTP synchronisieren (Zeitstempel
 
 **Alle Sitzungen beenden** (z. B. nach einem Verdacht auf Kompromittierung): Admins beenden die
 Sitzungen einzelner Benutzer in der Benutzerverwaltung (das entzieht auch ihren vertrauenswürdigen
-Geräten das Vertrauen). Für alle Benutzer zugleich:
+Geräten das Vertrauen und widerruft ihre API-Tokens). Für alle Benutzer zugleich:
 
 ```sh
 docker compose exec -T postgres sh -c 'PGPASSWORD=$(cat /run/secrets/postgres_password) \
-  psql -h 127.0.0.1 -U postgres -d nexura -c "DELETE FROM nexura.session; DELETE FROM nexura.trusted_device"'
+  psql -h 127.0.0.1 -U postgres -d nexura -c "DELETE FROM nexura.session; DELETE FROM nexura.trusted_device; DELETE FROM nexura.api_token"'
 ```
 
 ## Ressourcen

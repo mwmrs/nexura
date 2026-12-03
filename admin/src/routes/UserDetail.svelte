@@ -23,6 +23,7 @@
   import Field from '../lib/ui/Field.svelte';
   import PhotoField from '../lib/media/PhotoField.svelte';
   import FormDialog from '../lib/ui/FormDialog.svelte';
+  import UserApiTokens from './UserApiTokens.svelte';
   import UserBadges from './UserBadges.svelte';
 
   type UserDetail = components['schemas']['UserDetail'];
@@ -334,6 +335,8 @@
           </ul>
         {/if}
       </section>
+
+      <UserApiTokens userId={user.id} user={detail.value} />
 
       <section class="rounded border border-gray-200 bg-white p-4">
         <h2 class="mb-2 font-semibold">{t('user.actions')}</h2>
