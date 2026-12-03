@@ -87,7 +87,7 @@ mit älteren vergleichbar).
 | `NEXURA_SITE_BASE_URL` | – (Pflicht) | Öffentliche Adresse; daraus entstehen die Links in E-Mails |
 | `NEXURA_MAIL_HOST`, `NEXURA_MAIL_FROM` | – (Pflicht) | SMTP-Server und Absender |
 | `NEXURA_MAIL_PORT`, `NEXURA_MAIL_START_TLS`, `NEXURA_MAIL_TLS`, `NEXURA_MAIL_USERNAME` | `587`, `REQUIRED`, `false`, – | SMTP-Verbindung; für implizites TLS `465`, `DISABLED`, `true` |
-| `NEXURA_AUTH_IDLE_TIMEOUT` | `PT30M` | Sitzung endet nach dieser Zeit ohne Anfrage |
+| `NEXURA_AUTH_IDLE_TIMEOUT` | `PT60M` | Sitzung endet nach dieser Zeit ohne Anfrage |
 | `NEXURA_AUTH_ABSOLUTE_TIMEOUT` | `PT12H` | Sitzung endet spätestens so lange nach der Anmeldung |
 | `NEXURA_AUTH_REAUTH_WINDOW` | `PT10M` | so lange gilt eine Passwortbestätigung für sensible Änderungen |
 | `NEXURA_AUTH_ARGON2_MEMORY_KIB`, `…_ITERATIONS`, `…_PARALLELISM` | `19456`, `2`, `1` | Argon2id-Parameter (Minimum nach OWASP, niedrigere Werte startet die App nicht) |

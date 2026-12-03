@@ -142,7 +142,7 @@ public interface NexuraConfig {
     interface Auth {
 
         /** A session ends after this long without a request. */
-        @WithDefault("PT30M")
+        @WithDefault("PT60M")
         Duration idleTimeout();
 
         /** A session ends this long after login at the latest. */

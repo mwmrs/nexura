@@ -106,7 +106,7 @@ richtet sie bei der nächsten Anmeldung neu ein.
 
 | Wert | Standard | Begründung |
 |---|---|---|
-| Leerlauf | 30 min | Redaktionsarbeit mit Autosave (Anfragen halten die Sitzung aktiv); kurz genug für geteilte Rechner |
+| Leerlauf | 60 min | Redaktionsarbeit mit Autosave (Anfragen halten die Sitzung aktiv); Lesen langer Beiträge und Pausen ohne erneute Anmeldung mit 2FA (bis 02.12.2026: 30 min); geteilte Rechner melden sich ab |
 | Absolut | 12 h | ein Arbeitstag; danach neue Anmeldung mit 2FA |
 | Re-Auth | 10 min | für Passwort, E-Mail, 2FA, Sitzungen beenden, Benutzer, Gruppen, Rollen, Plugins |
 | Parallele Sitzungen | unbegrenzt | Redaktion arbeitet auf mehreren Geräten; jede Person sieht ihre Sitzungen auf der Konto-Seite mit Gerät und Zeit und kann einzelne oder alle anderen beenden, Admins alle eines Benutzers |
@@ -378,14 +378,14 @@ Anforderungstexte: [V7 im ASVS 5.0.0](https://github.com/OWASP/ASVS/blob/v5.0.0/
 
 | ID | L | Status | Umsetzung, Nachweis oder Begründung |
 |---|---|---|---|
-| V7.1.1 | 2 | ✅ | 30 min Leerlauf, 12 h absolut, 10 min für Re-Auth, mit Begründung unter „Sitzungen“. |
+| V7.1.1 | 2 | ✅ | 60 min Leerlauf, 12 h absolut, 10 min für Re-Auth, mit Begründung unter „Sitzungen“. |
 | V7.1.2 | 2 | ✅ | Parallele Sitzungen unbegrenzt, sichtbar und einzeln beendbar (siehe „Sitzungen“). |
 | V7.1.3 | 2 | ➖ | Keine föderierte Anmeldung. |
 | V7.2.1 | 1 | ✅ | Sitzungsprüfung nur serverseitig gegen die Tabelle `session` (`SessionService`). |
 | V7.2.2 | 1 | ✅ | Referenz-Tokens, je Anmeldung neu erzeugt; keine statischen API-Schlüssel. |
 | V7.2.3 | 1 | ✅ | 256 Bit aus `SecureRandom`, gespeichert nur als SHA-256 (`SessionService`). |
 | V7.2.4 | 1 | ✅ | Neue Sitzungs-ID nach Passwort, zweitem Faktor und 2FA-Einrichtung (`LoginFlowTest.secondFactorRotatesTheSessionAndCodesCannotBeReused`). Re-Auth innerhalb einer Sitzung erneuert nur den Zeitstempel. |
-| V7.3.1 | 2 | ✅ | Leerlauf 30 min (`AccountTest.sessionsEndAfterIdleAndAbsoluteTimeout`). |
+| V7.3.1 | 2 | ✅ | Leerlauf 60 min (`AccountTest.sessionsEndAfterIdleAndAbsoluteTimeout`). |
 | V7.3.2 | 2 | ✅ | Absolut 12 h (`AccountTest.sessionsEndAfterIdleAndAbsoluteTimeout`). |
 | V7.4.1 | 1 | ✅ | Abmelden und Ablauf löschen die Sitzung serverseitig (`LoginFlowTest.logoutEndsTheSession`). |
 | V7.4.2 | 1 | ✅ | Sperren oder Löschen eines Benutzers beendet alle Sitzungen (`UserManager`, `UserApiTest`). |
