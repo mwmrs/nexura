@@ -9,15 +9,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.mwmrs.nexura.app.testing.Accounts;
 import de.mwmrs.nexura.app.testing.Browser;
+import de.mwmrs.nexura.app.testing.Mails;
 import de.mwmrs.nexura.core.access.Role;
 import de.mwmrs.nexura.core.auth.Tokens;
 import de.mwmrs.nexura.core.testing.PostgresTestResource;
 import io.quarkus.test.common.WithTestResource;
+import io.quarkus.mailer.MockMailbox;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.response.ExtractableResponse;
 import io.restassured.response.Response;
 import jakarta.inject.Inject;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /** "Trust this device": skips the second factor at login, never the password or the re-auth (SPEC §13.2). */
@@ -30,6 +33,9 @@ class TrustedDeviceTest {
 
     @Inject
     Accounts accounts;
+
+    @Inject
+    MockMailbox mailbox;
 
     @Test
     void aTrustedDeviceSkipsOnlyTheSecondFactor() {
@@ -175,6 +181,52 @@ class TrustedDeviceTest {
 
         trust("trust-target", id);
         assertEquals(200, admin.api("DELETE", "/api/v1/users/" + id + "/totp", null, null).statusCode());
+        assertEquals(List.of(), accounts.trustedDevices(id));
+
+        long deactivated = accounts.create("trust-deactivated", Role.AUTHOR, true);
+        accounts.trustDevice(deactivated);
+        Map<String, Object> input = Map.of("username", "trust-deactivated", "email",
+                "trust-deactivated@example.test", "displayName", "trust-deactivated", "slug", "trust-deactivated",
+                "role", "author", "active", false);
+        assertEquals(200, admin.api("PUT", "/api/v1/users/" + deactivated, input, "\"0\"").statusCode());
+        assertEquals(List.of(), accounts.trustedDevices(deactivated));
+    }
+
+    @Test
+    void aPasswordResetWithdrawsTheTrust() {
+        long id = accounts.create("trust-reset", Role.MEMBER, false);
+        accounts.trustDevice(id);
+        Browser browser = new Browser();
+        browser.get("/password-reset");
+        browser.post("/password-reset", "email", "trust-reset@example.test");
+        browser.get(Mails.link(Mails.await(mailbox, "trust-reset@example.test")));
+        browser.get("/password-reset/new");
+        assertThat(browser.post("/password-reset/new", "password", NEW_PASSWORD, "repeat", NEW_PASSWORD)
+                .body().asString(), containsString("Passwort gespeichert"));
+        assertEquals(List.of(), accounts.trustedDevices(id));
+    }
+
+    @Test
+    void switchingTwoFactorOffWithdrawsTheTrust() {
+        long id = accounts.create("trust-disable", Role.MEMBER, true);
+        String token = trust("trust-disable", id);
+        Browser browser = onDevice(token);
+        browser.login("trust-disable", Accounts.PASSWORD, "/");
+        browser.get("/account/reauth?next=%2Faccount");
+        browser.post("/account/reauth", "password", Accounts.PASSWORD, "code", accounts.code(id), "next", "/account");
+        browser.get("/account");
+        assertThat(browser.post("/account/2fa/disable").body().asString(), containsString("ausgeschaltet"));
+        assertEquals(List.of(), accounts.trustedDevices(id));
+    }
+
+    @Test
+    void aNewAuthenticatorWithdrawsTheTrust() {
+        long id = accounts.create("trust-new-phone", Role.AUTHOR, true);
+        accounts.trustDevice(id);
+        Browser browser = accounts.signedIn("trust-new-phone", id);
+        assertEquals(200, browser.get("/account/2fa").statusCode());
+        String code = accounts.pendingSetupCode(Tokens.hash(browser.cookie(Browser.SESSION)), id);
+        assertThat(browser.post("/account/2fa", "code", code).body().asString(), containsString("Recovery-Codes"));
         assertEquals(List.of(), accounts.trustedDevices(id));
     }
 

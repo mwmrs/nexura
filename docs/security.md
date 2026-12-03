@@ -223,7 +223,7 @@ Die Prüfung Anforderung für Anforderung (ASVS 5.0.0, L2 und L3 für V6–V8) s
 
 | Maßnahme | Umsetzung | Test |
 |---|---|---|
-| Auditlog für Anmeldung, Abmeldung, Sperre, zweiten Faktor, 2FA-Änderungen, Recovery-Codes, Re-Authentifizierung, Passwortänderung und -Reset, Sitzungen, Einladungen, Bootstrap; eigene Transaktion, auch bei Fehlern; ohne Passwörter, Codes, Tokens, E-Mail-Adressen | [SecurityEvents](../core/src/main/java/de/mwmrs/nexura/core/auth/SecurityEvents.java) | `LoginFlowTest`, `AccountTest`, `PasswordResetTest`, `InvitationTest` (Ereignisse je Ablauf) |
+| Auditlog für Anmeldung, Abmeldung, Sperre, zweiten Faktor, 2FA-Änderungen, Recovery-Codes, Re-Authentifizierung, Passwortänderung und -Reset, Sitzungen, vertrauenswürdige Geräte, Einladungen, Bootstrap; eigene Transaktion, auch bei Fehlern; ohne Passwörter, Codes, Tokens, E-Mail-Adressen | [SecurityEvents](../core/src/main/java/de/mwmrs/nexura/core/auth/SecurityEvents.java) | `LoginFlowTest`, `AccountTest`, `PasswordResetTest`, `InvitationTest` (Ereignisse je Ablauf) |
 | Fehlgeschlagene Anmeldungen im festen Format mit Client-IP (Fail2ban), ohne Benutzername | Logger `nexura.auth.failure` | Review, Beispiel in [Betrieb](operations.md#fail2ban) |
 
 ## Umgesetzte Maßnahmen (M3)

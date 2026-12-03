@@ -86,13 +86,17 @@ public class AccountService {
      *
      * @param deviceToken the browser's trusted device cookie; this device stays trusted
      */
-    public int revokeOtherSessions(CurrentSession session, String deviceToken, Client client) {
+    public Revoked revokeOtherSessions(CurrentSession session, String deviceToken, Client client) {
         auth.requireFreshReauth(session);
         int count = sessions.revokeAll(session.userId(), session.idHash());
         int trusted = devices.revokeAll(session.userId(), TrustedDevices.idHash(deviceToken));
         events.record(SecurityEvents.Type.SESSIONS_REVOKED, session.userId(), ipHasher.hash(client.ip()),
                 Map.of("count", count, "trusted_devices", trusted));
-        return count;
+        return new Revoked(count, trusted);
+    }
+
+    /** What "sign out everywhere else" ended: sessions and trusted devices. */
+    public record Revoked(int sessions, int devices) {
     }
 
     /**

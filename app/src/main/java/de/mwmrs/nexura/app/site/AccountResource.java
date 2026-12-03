@@ -258,10 +258,13 @@ public class AccountResource {
         if (!pages.validSessionToken(session, csrf)) {
             return overview(AuthPages.FORM_EXPIRED, null, 400);
         }
-        int count = accounts.revokeOtherSessions(session, device, pages.client());
-        return overview(null, (count == 1 ? "Eine andere Sitzung wurde beendet."
-                : count + " andere Sitzungen wurden beendet.")
-                + " Andere Geräte fragen bei der nächsten Anmeldung wieder nach dem Code.", 200);
+        AccountService.Revoked revoked = accounts.revokeOtherSessions(session, device, pages.client());
+        String notice = revoked.sessions() == 1 ? "Eine andere Sitzung wurde beendet."
+                : revoked.sessions() + " andere Sitzungen wurden beendet.";
+        if (revoked.devices() > 0) {
+            notice += " Andere Geräte fragen bei der nächsten Anmeldung wieder nach dem Code.";
+        }
+        return overview(null, notice, 200);
     }
 
     // --- Trusted devices ---------------------------------------------------------------------

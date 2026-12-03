@@ -103,7 +103,9 @@
       <input type="hidden" name="csrf" value="{auth.csrf}">
       <button class="nx-button nx-button-secondary" type="submit">Überall sonst abmelden</button>
     </form>
+    {#if auth.devices.size > 0}
     <p class="nx-hint">Beendet alle anderen Sitzungen. Andere vertrauenswürdige Geräte fragen danach wieder nach dem Code.</p>
+    {/if}
     {/if}
   </section>
 

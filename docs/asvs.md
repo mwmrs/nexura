@@ -194,7 +194,7 @@ Render-Cache), Seitenaufbau (Render-Cache für Gäste), Sitemap (höchstens 50 0
 
 | Ort | Inhalt | Format | Speicherung |
 |---|---|---|---|
-| Auditlog `security_event` | Anmeldung, Abmeldung, Sperren, zweiter Faktor, Re-Auth, Passwort, E-Mail, Sitzungen, Einladungen, Benutzer, Gruppen, Rechte an Inhalten, Medien, Plugins, Themes, Kommentar-Abwehr | Zeile mit Zeit (`timestamptz`), Typ, Benutzer-ID, IP-Hash, Details (JSON) | PostgreSQL, für die App-Rolle append-only; im Backup |
+| Auditlog `security_event` | Anmeldung, Abmeldung, Sperren, zweiter Faktor, Re-Auth, Passwort, E-Mail, Sitzungen, vertrauenswürdige Geräte, Einladungen, Benutzer, Gruppen, Rechte an Inhalten, Medien, Plugins, Themes, Kommentar-Abwehr | Zeile mit Zeit (`timestamptz`), Typ, Benutzer-ID, IP-Hash, Details (JSON) | PostgreSQL, für die App-Rolle append-only; im Backup |
 | Log `nexura.auth.failure` | fehlgeschlagene Anmeldungen | `login failed ip=… reason=…` | stdout des Containers (Fail2ban) |
 | Log `nexura.authz.refused` | Abweisungen mit 403 (Rollen, Rechte, CSRF der API, Origin) | `refused status=403 method=… path=… user=…` | stdout |
 | Anwendungslog | Start, Warnungen, Fehler mit Korrelations-ID | Quarkus-Text mit Zeitzonen-Offset | stdout |
@@ -269,8 +269,8 @@ Anforderungstexte: [V3 im ASVS 5.0.0](https://github.com/OWASP/ASVS/blob/v5.0.0/
 | V3.2.1 | 1 | ✅ | Korrekte `Content-Type`-Header, `nosniff` überall, API nur JSON, Medien mit `Content-Disposition` und PDFs, Audio und Video mit `CSP: sandbox` (`MediaDeliveryTest`). |
 | V3.2.2 | 1 | ✅ | Admin (Svelte) ohne `{@html}` (`csp.test.ts`); Theme-Skripte setzen nur Text und Attribute. |
 | V3.3.1 | 1 | ✅ | Alle Cookies `Secure` mit `__Host-`-Präfix (`SessionCookies`; `LoginFlowTest.memberSignsInWithPassword`). |
-| V3.3.2 | 2 | ✅ | Sitzung und Pre-Session `SameSite=Strict`; Token-Cookie für Mail-Links bewusst `Lax` (begründet in „Offene Punkte aus M2“). |
-| V3.3.3 | 2 | ✅ | `__Host-nexura-session`, `__Host-nexura-pre`, `__Host-nexura-token`; keine weiteren Cookies (Hell/Dunkel in `localStorage`). |
+| V3.3.2 | 2 | ✅ | Sitzung, Pre-Session und vertrauenswürdiges Gerät `SameSite=Strict`; Token-Cookie für Mail-Links bewusst `Lax` (begründet in „Offene Punkte aus M2“). |
+| V3.3.3 | 2 | ✅ | `__Host-nexura-session`, `__Host-nexura-pre`, `__Host-nexura-token`, `__Host-nexura-device` (`TrustedDeviceTest`); keine weiteren Cookies (Hell/Dunkel in `localStorage`). |
 | V3.3.4 | 2 | ✅ | Alle Cookies `HttpOnly`; das Sitzungstoken steht nie im Body oder in der URL. |
 | V3.4.1 | 1 | ✅ | HSTS ein Jahr mit `includeSubDomains` auf allen Antworten (`SecurityHeadersTest`); abschaltbar nur, wenn der Proxy es setzt. |
 | V3.4.2 | 1 | ✅ | Kein CORS: keine `Access-Control-Allow-Origin`-Header. |
