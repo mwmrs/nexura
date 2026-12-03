@@ -415,13 +415,30 @@ export const de = {
   'user.resetTotp': '2FA zurücksetzen',
   'user.done': 'Erledigt.',
   'user.endSessionsConfirm':
-    'Alle Sitzungen von „{name}“ beenden? Vertrauenswürdige Geräte fragen danach wieder nach dem Code.',
+    'Alle Sitzungen von „{name}“ beenden? Vertrauenswürdige Geräte fragen danach wieder nach dem Code, und alle API-Tokens werden widerrufen.',
   'user.resetTotpConfirm':
     '2FA von „{name}“ zurücksetzen? Bei der nächsten Anmeldung muss sie neu eingerichtet werden.',
   'user.deleteConfirm': 'Das Konto „{name}“ endgültig löschen?',
   'user.reassign': 'Inhalte übertragen an',
   'user.reassignHint':
     'Das Konto besitzt noch Inhalte. Bitte eine Person auswählen, die sie übernimmt.',
+
+  'apiToken.title': 'API-Tokens',
+  'apiToken.none': 'Keine API-Tokens.',
+  'apiToken.create': 'API-Token erstellen',
+  'apiToken.createSubmit': 'Erstellen',
+  'apiToken.hint':
+    'Mit einem API-Token handelt ein Programm (z. B. n8n) als dieses Konto über die API, ohne Anmeldung und ohne 2FA. Das Token wird nur einmal angezeigt.',
+  'apiToken.name': 'Wofür?',
+  'apiToken.days': 'Gültigkeit',
+  'apiToken.daysOption': '{days} Tage',
+  'apiToken.issued':
+    'Das neue Token. Jetzt kopieren und sicher hinterlegen, es wird nicht noch einmal angezeigt:',
+  'apiToken.hide': 'Ausblenden',
+  'apiToken.expires': 'gültig bis {date}',
+  'apiToken.lastUsed': 'zuletzt benutzt: {date}',
+  'apiToken.revoke': 'Widerrufen',
+  'apiToken.revokeConfirm': 'Das API-Token „{name}“ widerrufen? Programme, die es benutzen, werden abgewiesen.',
 
   'group.title': 'Gruppen',
   'group.new': 'Neu',

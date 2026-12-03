@@ -120,6 +120,12 @@ const RULES: [RegExp, (match: RegExpMatchArray) => string][] = [
     () => 'muss ein anderes aktives Konto ab der Rolle Mitwirkender sein.',
   ],
   [/^the account is deactivated$/, () => 'Das Konto ist deaktiviert.'],
+  [
+    /^only active authors and contributors can have API tokens$/,
+    () => 'API-Tokens gibt es nur für aktive Konten mit der Rolle Autor oder Mitwirkender.',
+  ],
+  [/^must have 1 to 100 characters$/, () => 'muss 1 bis 100 Zeichen lang sein.'],
+  [/^must be between 1 and (\d+)$/, (m) => `muss zwischen 1 und ${m[1]} liegen.`],
   [/^the account already has a password$/, () => 'Das Konto hat bereits ein Passwort.'],
   [
     /^must have 1 to 64 letters, digits, dots, hyphens or underscores and start with a letter or digit$/,

@@ -1,6 +1,9 @@
 package de.mwmrs.nexura.app.api;
 
 import de.mwmrs.nexura.core.access.Role;
+import de.mwmrs.nexura.core.admin.ApiTokenCreated;
+import de.mwmrs.nexura.core.admin.ApiTokenInput;
+import de.mwmrs.nexura.core.admin.ApiTokenList;
 import de.mwmrs.nexura.core.admin.InviteInput;
 import de.mwmrs.nexura.core.admin.UserDetail;
 import de.mwmrs.nexura.core.admin.UserInput;
@@ -117,6 +120,29 @@ public class UserApi {
     @Path("{id}/totp")
     public RestResponse<UserDetail> resetTotp(@PathParam("id") long id) {
         return withTag(users.resetTotp(caller.session(), id, caller.client()));
+    }
+
+    /** The user's API tokens that have not expired (SPEC §13.6), without their secrets. */
+    @GET
+    @Path("{id}/api-tokens")
+    public ApiTokenList apiTokens(@PathParam("id") long id) {
+        return users.apiTokens(caller.session(), id);
+    }
+
+    /** Issues an API token for an active author or contributor; the secret is in this answer only. */
+    @POST
+    @Path("{id}/api-tokens")
+    @Consumes(MediaType.APPLICATION_JSON)
+    public RestResponse<ApiTokenCreated> issueApiToken(@PathParam("id") long id, ApiTokenInput input) {
+        return RestResponse.status(RestResponse.Status.CREATED,
+                users.issueApiToken(caller.session(), id, ApiParams.required(input), caller.client()));
+    }
+
+    /** Revokes one API token of the user. */
+    @DELETE
+    @Path("{id}/api-tokens/{tokenId}")
+    public void revokeApiToken(@PathParam("id") long id, @PathParam("tokenId") long tokenId) {
+        users.revokeApiToken(caller.session(), id, tokenId, caller.client());
     }
 
     private static RestResponse<UserDetail> withTag(UserDetail detail) {
