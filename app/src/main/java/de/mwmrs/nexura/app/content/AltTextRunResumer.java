@@ -7,8 +7,9 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
 
 /**
- * Takes up running alt text runs (#101) whose worker is gone: at startup, and regularly for a
- * claim of a crashed instance that only expires later.
+ * Takes up running alt text runs (#101) whose worker is gone: at startup all of them (the worker
+ * of the previous process may not have released its claim), and regularly those whose claim
+ * was not renewed.
  */
 @ApplicationScoped
 public class AltTextRunResumer {
@@ -20,7 +21,7 @@ public class AltTextRunResumer {
     }
 
     void onStart(@Observes StartupEvent event) {
-        runs.resumeStale();
+        runs.resumeAfterStart();
     }
 
     @Scheduled(every = "5m", delayed = "5m", concurrentExecution = Scheduled.ConcurrentExecution.SKIP)

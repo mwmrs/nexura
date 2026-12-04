@@ -70,6 +70,17 @@ class OpenRouterProtocolTest {
     }
 
     @Test
+    void errorsKeepOpenRoutersReasonForTheLog() {
+        Failure policy = failure(new Reply(404, Optional.empty(),
+                "{\"error\":{\"code\":404,\"message\":\"No endpoints found matching your data policy\\n(Zero data retention)\"}}"));
+        assertEquals("404: No endpoints found matching your data policy (Zero data retention)", policy.detail());
+        assertEquals("503", failure(new Reply(503, Optional.empty(), "<html>")).detail());
+        assertEquals("400: ".length() + OpenRouterProtocol.MAX_REASON,
+                failure(new Reply(400, Optional.empty(), "{\"error\":{\"message\":\"" + "y".repeat(400) + "\"}}"))
+                        .detail().length());
+    }
+
+    @Test
     void cleaningKeepsOneShortLine() {
         assertEquals("Foto-Ausstellung im Rathaus", OpenRouterProtocol.clean("\"Foto-Ausstellung im Rathaus\""));
         assertEquals("Hund im Schnee", OpenRouterProtocol.clean("Das Bild zeigt\nhund im Schnee"));

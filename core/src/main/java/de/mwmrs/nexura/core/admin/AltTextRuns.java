@@ -49,7 +49,8 @@ import org.jboss.logging.Logger;
  * <p>The cost limit is checked before each request, so the last request can exceed it by its own
  * cost. Provider errors pause the run (401, 402, an answer without cost, several failures in a
  * row); 429 waits for {@code Retry-After}. A claim with a heartbeat marks the worker; one that is not
- * renewed for {@link #STALE} is taken over ({@link #resumeStale}).
+ * renewed for {@link #STALE} is taken over ({@link #resumeStale}), and at startup every one
+ * ({@link #resumeAfterStart}).
  */
 @ApplicationScoped
 public class AltTextRuns {
@@ -138,7 +139,7 @@ public class AltTextRuns {
                 Map.of("run", id, "model", model, "costLimit", limit.toPlainString()));
         LOG.infof("Alt text run %d started by user %d with %s, cost limit %s", id, viewer.userId(), model,
                 limit.toPlainString());
-        worker.submit(() -> work(id));
+        worker.submit(() -> work(id, false));
         return state(viewer);
     }
 
@@ -168,7 +169,7 @@ public class AltTextRuns {
         }
         long id = ((Number) rows.getFirst()).longValue();
         LOG.infof("Alt text run %d resumed by user %d", id, viewer.userId());
-        worker.submit(() -> work(id));
+        worker.submit(() -> work(id, false));
         return state(viewer);
     }
 
@@ -186,26 +187,38 @@ public class AltTextRuns {
     }
 
     /**
-     * Takes over running runs whose worker is gone: after a restart, or a claim not renewed for
-     * {@link #STALE}. Called at startup and regularly.
+     * At startup: takes over every running run, whatever its claim. Nexura runs as one instance,
+     * so the worker that holds it belonged to the process before; its claim may not have been
+     * released (hot restart, crash). A worker of the old process that is still alive finds its
+     * claim gone at its next step and stops; it never writes over a text.
      */
+    public void resumeAfterStart() {
+        resume(true);
+    }
+
+    /** Regularly: takes over running runs without a claim or with one not renewed for {@link #STALE}. */
     public void resumeStale() {
+        resume(false);
+    }
+
+    private void resume(boolean takeOver) {
         List<?> ids = inTransaction(() -> entityManager.createNativeQuery("SELECT id FROM ai_run"
-                        + " WHERE status = 'running' AND (claim IS NULL OR claimed_at < ?1)")
-                .setParameter(1, OffsetDateTime.now().minus(STALE))
+                        + " WHERE status = 'running' AND (?1 OR claim IS NULL OR claimed_at < ?2)")
+                .setParameter(1, takeOver)
+                .setParameter(2, OffsetDateTime.now().minus(STALE))
                 .getResultList());
         for (Object id : ids) {
             long runId = ((Number) id).longValue();
             LOG.infof("Alt text run %d taken up again", runId);
-            worker.submit(() -> work(runId));
+            worker.submit(() -> work(runId, takeOver));
         }
     }
 
     // --- worker ---------------------------------------------------------------------------------
 
-    private void work(long id) {
+    private void work(long id, boolean takeOver) {
         UUID claim = UUID.randomUUID();
-        if (!claim(id, claim)) {
+        if (!claim(id, claim, takeOver)) {
             return;
         }
         int unannounced = 0;
@@ -274,12 +287,14 @@ public class AltTextRuns {
         }
     }
 
-    private boolean claim(long id, UUID claim) {
+    /** Claims a running run that has no live worker, or any running run with {@code takeOver}. */
+    private boolean claim(long id, UUID claim, boolean takeOver) {
         return inTransaction(() -> entityManager.createNativeQuery("UPDATE ai_run SET claim = ?1, claimed_at = now()"
-                        + " WHERE id = ?2 AND status = 'running' AND (claim IS NULL OR claimed_at < ?3)")
+                        + " WHERE id = ?2 AND status = 'running' AND (?4 OR claim IS NULL OR claimed_at < ?3)")
                 .setParameter(1, claim)
                 .setParameter(2, id)
                 .setParameter(3, OffsetDateTime.now().minus(STALE))
+                .setParameter(4, takeOver)
                 .executeUpdate()) == 1;
     }
 

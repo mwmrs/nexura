@@ -311,15 +311,23 @@ Anbieter ohne Datenspeicherung und ohne Training erlauben; die App verlangt das 
 ohnehin (`provider.zdr`), das Konto ist die zweite Sicherung. Einen eigenen Key nur für Nexura
 anlegen und dort ein Ausgabenlimit setzen.
 
+**Model wählen:** Es muss Bilder annehmen und bei OpenRouter mindestens einen Anbieter ohne
+Datenspeicherung haben. Welche das sind, zeigt die öffentliche Liste
+`https://openrouter.ai/api/v1/endpoints/zdr` (Feld `model_id`), ob ein Model Bilder annimmt,
+`https://openrouter.ai/api/v1/models` (`architecture.input_modalities`). Fehlt ein ZDR-Anbieter,
+antwortet OpenRouter mit 404 („No endpoints found …“), im Admin „Die KI konnte keinen
+Alternativtext liefern“. Reasoning-Modelle eignen sich schlecht: Ihr Nachdenken kann die
+300 Ausgabe-Tokens aufbrauchen. Erprobt (Stand 04.12.2026): `google/gemini-3.1-flash-lite` (Google als ZDR-Anbieter), etwa
+0,00034 USD je Bild, 1000 Bilder also rund 0,35 USD.
+
 Jede Anfrage steht im Log `nexura.ai` (Medium, Model, Kosten, Tokens, wer sie ausgelöst hat; nie
-der Text oder der Kontext). Ein ungültiger Key (401) oder leeres Guthaben (402) erscheint im Admin
-als Fehler.
+der Text oder der Kontext; bei Fehlern Status und Begründung von OpenRouter). Ein ungültiger Key
+(401) oder leeres Guthaben (402) erscheint im Admin als Fehler.
 
 **Lauf im Hintergrund.** Admins starten unter *Medien → KI-Alternativtexte* einen Lauf, der alle
 Bilder mit „KI-Verarbeitung erlaubt“ und ohne Alternativtext beschreibt, eine Anfrage nach der
 anderen (`NEXURA_AI_MIN_INTERVAL`). Er läuft im Server weiter, auch ohne geöffnete Seite, und nach
-einem Neustart automatisch an derselben Stelle (spätestens nach 15 Minuten, wenn der alte Prozess
-nicht sauber beendet wurde). Vorhandene Texte ersetzt er nie.
+einem Neustart sofort an derselben Stelle. Vorhandene Texte ersetzt er nie.
 
 - **Kosten:** `NEXURA_AI_COST_LIMIT` gilt je Lauf. Geprüft wird vor jeder Anfrage; die letzte
   Anfrage kann das Limit also um ihre eigenen Kosten (bei üblichen Modellen Bruchteile eines Cents)

@@ -224,6 +224,18 @@ class AltTextRunTest {
     }
 
     @Test
+    void atStartupARunIsTakenOverEvenWithAFreshClaim() throws InterruptedException {
+        // A hot restart can leave the claim of the previous process behind, renewed a moment ago.
+        UUID image = upload("public", null);
+        fixtures.sql("INSERT INTO ai_run (status, model, cost_limit, total, claim, claimed_at)"
+                + " VALUES ('running', 'google/gemini-2.5-flash', 1, 1, ?1, now())", UUID.randomUUID());
+        runs.resumeAfterStart();
+        JsonPath run = awaitEnd();
+        assertEquals("done", run.getString("status"));
+        assertEquals(FakeOpenRouter.DEFAULT_TEXT, medium(image).getString("alt"));
+    }
+
+    @Test
     void onlyAdminsControlRuns() {
         assertEquals(403, as("editor").get(RUN).statusCode());
         assertEquals(403, as("editor").api("POST", RUN, null, null).statusCode());

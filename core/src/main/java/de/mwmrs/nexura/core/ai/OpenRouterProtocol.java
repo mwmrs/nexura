@@ -26,6 +26,9 @@ public final class OpenRouterProtocol {
 
     static final int MAX_TOKENS = 300;
 
+    /** Longest error explanation kept for the log. */
+    static final int MAX_REASON = 200;
+
     static final String PROMPT = """
             Du schreibst Alternativtexte für Bilder einer deutschsprachigen Website. Beschreibe sachlich \
             und knapp, was auf dem Bild zu sehen ist: ein kurzer Satz oder Satzteil mit höchstens 150 \
@@ -101,13 +104,32 @@ public final class OpenRouterProtocol {
 
     /** Reads an answer of the endpoint. */
     public static Outcome read(OpenRouterTransport.Reply reply) {
+        if (reply.status() == 200) {
+            return text(reply.body());
+        }
+        String detail = reason(reply.body()).map(text -> reply.status() + ": " + text)
+                .orElse(Integer.toString(reply.status()));
         return switch (reply.status()) {
-            case 200 -> text(reply.body());
-            case 401 -> new Failure(Kind.KEY_INVALID, Optional.empty(), "401");
-            case 402 -> new Failure(Kind.NO_CREDITS, Optional.empty(), "402");
-            case 429 -> new Failure(Kind.RATE_LIMITED, reply.retryAfter().flatMap(OpenRouterProtocol::seconds), "429");
-            default -> new Failure(Kind.FAILED, Optional.empty(), Integer.toString(reply.status()));
+            case 401 -> new Failure(Kind.KEY_INVALID, Optional.empty(), detail);
+            case 402 -> new Failure(Kind.NO_CREDITS, Optional.empty(), detail);
+            case 429 -> new Failure(Kind.RATE_LIMITED, reply.retryAfter().flatMap(OpenRouterProtocol::seconds), detail);
+            default -> new Failure(Kind.FAILED, Optional.empty(), detail);
         };
+    }
+
+    /**
+     * OpenRouter's explanation of an error ({@code error.message}, e.g. that no endpoint matches the
+     * data policy), for the log: one line of at most {@link #MAX_REASON} characters.
+     */
+    static Optional<String> reason(String body) {
+        try {
+            String message = JSON.readTree(body).path("error").path("message").asText("");
+            String line = clean(message);
+            return line.isEmpty() ? Optional.empty()
+                    : Optional.of(line.length() > MAX_REASON ? line.substring(0, MAX_REASON) : line);
+        } catch (JsonProcessingException e) {
+            return Optional.empty();
+        }
     }
 
     private static Outcome text(String body) {
@@ -120,7 +142,7 @@ public final class OpenRouterProtocol {
         // OpenRouter reports some provider errors with status 200 and an error object.
         if (root.hasNonNull("error")) {
             int code = root.path("error").path("code").asInt(0);
-            return read(new OpenRouterTransport.Reply(code == 200 || code == 0 ? 502 : code, Optional.empty(), ""));
+            return read(new OpenRouterTransport.Reply(code == 200 || code == 0 ? 502 : code, Optional.empty(), body));
         }
         String alt = clean(root.path("choices").path(0).path("message").path("content").asText(""));
         if (alt.isEmpty()) {
