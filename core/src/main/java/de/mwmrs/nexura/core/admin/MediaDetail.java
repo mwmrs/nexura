@@ -10,6 +10,8 @@ import java.util.UUID;
  * A medium for the admin. {@code id} is the public ID that blocks refer to; {@code version}
  * is also sent as {@code ETag}. Width and height are those after rotation; other media have none.
  * {@code url} delivers the file, {@code thumbnailUrl} a small preview (images only).
+ * {@code aiAllowed}: the image may be sent to the AI provider; {@code altAi}: the alt text is an
+ * unchanged AI suggestion (#101).
  */
 public record MediaDetail(
         @NotNull UUID id,
@@ -22,6 +24,8 @@ public record MediaDetail(
         Integer height,
         String alt,
         String caption,
+        @NotNull Boolean aiAllowed,
+        @NotNull Boolean altAi,
         @NotNull MediaVisibility visibility,
         Long uploadedBy,
         String uploaderName,

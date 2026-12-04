@@ -51,6 +51,12 @@
                 >{KIND_BADGES[kindOf(item)]}</span
               >
             {/if}
+            {#if item.altAi}
+              <span
+                class="absolute top-1 right-1 rounded bg-gray-900/80 px-1.5 py-0.5 text-xs text-white"
+                title={t('media.altAi')}>{t('media.aiBadge')}</span
+              >
+            {/if}
             {#if item.visibility === 'protected'}
               <span
                 class="absolute top-1 left-1 rounded bg-gray-900/80 px-1.5 py-0.5 text-xs text-white"

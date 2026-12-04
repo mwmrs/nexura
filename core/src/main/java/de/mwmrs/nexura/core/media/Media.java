@@ -54,6 +54,14 @@ public class Media extends PanacheEntityBase {
 
     public String caption;
 
+    /** An admin or editor allowed sending this image to the AI provider (#101). */
+    @Column(name = "ai_allowed")
+    public boolean aiAllowed;
+
+    /** {@link #altText} is an AI suggestion that nobody has changed since (#101). */
+    @Column(name = "alt_ai")
+    public boolean altAi;
+
     @Convert(converter = MediaVisibility.Converter.class)
     public MediaVisibility visibility = MediaVisibility.PROTECTED;
 

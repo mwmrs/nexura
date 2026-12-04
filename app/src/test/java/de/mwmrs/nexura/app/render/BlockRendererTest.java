@@ -33,7 +33,7 @@ class BlockRendererTest {
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final Path GOLDEN = Path.of("src/test/resources/render/all-blocks.html");
 
-    /** The media of all-blocks.json: a wide JPEG with alt text and a small PNG without. */
+    /** The media of all-blocks.json: a wide JPEG with an AI-written alt text and a small PNG without. */
     static final String PHOTO = "0f8fad5b-d9cb-469f-a165-70867728950e";
     static final String SMALL = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
     static final String DELETED = "5b1c7ad0-1f49-4c7e-9a43-2f0d6c3a1e11";
@@ -51,6 +51,9 @@ class BlockRendererTest {
     void media() {
         QuarkusTransaction.requiringNew().run(() -> {
             insert(PHOTO, "image/jpeg", 2400, 1600, "Alt aus der Mediathek", false);
+            entityManager.createNativeQuery("UPDATE media SET alt_ai = true WHERE public_id = CAST(?1 AS uuid)")
+                    .setParameter(1, PHOTO)
+                    .executeUpdate();
             insert(SMALL, "image/png", 500, 400, null, false);
             insert(DELETED, "image/png", 500, 400, null, true);
             insert(AUDIO, "audio/mpeg", null, null, null, false);
@@ -132,6 +135,24 @@ class BlockRendererTest {
                 + "/original.png 500w\""), html);
         assertTrue(html.contains("alt=\"Eigener Text\""), html);
         assertTrue(html.contains("loading=\"lazy\""), html);
+    }
+
+    /** #101: the library's AI text is marked; a text given in the block is a person's and is not. */
+    @Test
+    void aiWrittenAltTextIsMarkedUnlessTheBlockHasItsOwn() throws IOException {
+        JsonNode doc = JSON.readTree("""
+                {"type":"doc","content":[
+                  {"type":"image","attrs":{"mediaId":"%1$s"}},
+                  {"type":"image","attrs":{"mediaId":"%1$s","alt":"Eigener Text"}},
+                  {"type":"gallery","attrs":{"mediaIds":["%1$s","%2$s"]}}
+                ]}""".formatted(PHOTO, SMALL));
+        String html = renderer.render(doc).getValue();
+        String[] figures = html.split("</figure>");
+        assertTrue(figures[0].contains("class=\"nx-alt-ai\""), figures[0]);
+        assertTrue(figures[0].contains("Bildbeschreibung von KI erstellt"), figures[0]);
+        assertFalse(figures[1].contains("nx-alt-ai"), figures[1]);
+        assertTrue(figures[2].contains("nx-alt-ai"), figures[2]);
+        assertFalse(figures[3].contains("nx-alt-ai"), figures[3]);
     }
 
     @Test

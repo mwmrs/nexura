@@ -397,6 +397,100 @@ class MediaApiTest {
         assertTrue(page.jsonPath().getLong("total") >= 1);
     }
 
+    @Test
+    void publicImagesMayGoToTheAiByDefault() throws IOException {
+        ExtractableResponse<Response> open = as("admin").get(MEDIA + "/" + upload("admin", P + "ki-offen",
+                "plain.webp", "public"));
+        assertTrue(open.jsonPath().getBoolean("aiAllowed"));
+        assertFalse(open.jsonPath().getBoolean("altAi"));
+        assertTrue(open.jsonPath().getBoolean("permissions.aiAllowed"));
+        assertFalse(as("author").get(MEDIA + "/" + open.jsonPath().getString("id")).jsonPath()
+                .getBoolean("permissions.aiAllowed"));
+        assertFalse(as("admin").get(MEDIA + "/" + upload("admin", P + "ki-geschuetzt", "plain.webp", "protected"))
+                .jsonPath().getBoolean("aiAllowed"));
+        ExtractableResponse<Response> pdf = as("admin").upload(MEDIA, "ki.pdf",
+                unique(de.mwmrs.nexura.core.media.Fixtures.pdf()), "visibility", "public");
+        assertFalse(pdf.jsonPath().getBoolean("aiAllowed"));
+        assertFalse(pdf.jsonPath().getBoolean("permissions.aiAllowed"));
+    }
+
+    @Test
+    void onlyAdminsAndEditorsAllowAiProcessingAndTheVersionStays() throws IOException {
+        String prefix = P + "freigabe-" + UUID.randomUUID();
+        UUID first = upload("admin", prefix, "plain.webp", "protected");
+        UUID second = upload("admin", prefix, "alpha.png", "protected");
+        UUID pdf = UUID.fromString(as("admin").upload(MEDIA, "freigabe.pdf",
+                unique(de.mwmrs.nexura.core.media.Fixtures.pdf()), "alt", prefix).jsonPath().getString("id"));
+        String path = MEDIA + "/ai-allowed";
+        Map<String, Object> allowFirst = Map.of("allowed", true, "ids", List.of(first.toString()));
+        assertEquals(403, as("author").api("PUT", path, allowFirst, null).statusCode());
+        assertEquals(403, as("contributor").api("PUT", path, allowFirst, null).statusCode());
+
+        assertEquals(1, as("editor").api("PUT", path, allowFirst, null).jsonPath().getInt("changed"));
+        assertEquals(0, as("editor").api("PUT", path, allowFirst, null).jsonPath().getInt("changed"));
+        ExtractableResponse<Response> changed = as("editor").get(MEDIA + "/" + first);
+        assertTrue(changed.jsonPath().getBoolean("aiAllowed"));
+        assertEquals("\"0\"", changed.header("ETag"), "the flag leaves the version alone");
+
+        // Not for other kinds of media.
+        assertEquals(0, as("admin").api("PUT", path, Map.of("allowed", true, "ids", List.of(pdf.toString())),
+                null).jsonPath().getInt("changed"));
+
+        // All images that match the filter: here the second one.
+        ExtractableResponse<Response> all = as("admin").api("PUT", path + "?q=" + prefix + "&aiAllowed=false",
+                Map.of("allowed", true, "all", true), null);
+        assertEquals(1, all.jsonPath().getInt("changed"), all.asString());
+        assertTrue(as("admin").get(MEDIA + "/" + second).jsonPath().getBoolean("aiAllowed"));
+        assertEquals(List.of(), as("admin").get(MEDIA + "?q=" + prefix + "&kind=image&aiAllowed=false")
+                .jsonPath().getList("items"));
+
+        assertEquals(422, as("admin").api("PUT", path, Map.of("allowed", true), null).statusCode());
+        assertEquals(422, as("admin").api("PUT", path, Map.of("allowed", true, "all", true, "ids", List.of()), null)
+                .statusCode());
+        assertEquals(422, as("admin").api("PUT", path, Map.of("ids", List.of()), null).statusCode());
+        List<String> many = java.util.stream.Stream.generate(() -> UUID.randomUUID().toString()).limit(501).toList();
+        assertEquals(422, as("admin").api("PUT", path, Map.of("allowed", true, "ids", many), null).statusCode());
+    }
+
+    @Test
+    void aPersonChangingTheTextDropsTheAiMark() throws IOException {
+        String alt = P + "ki-text-" + UUID.randomUUID();
+        UUID id = upload("admin", alt, "plain.webp", "public");
+        fixtures.altAi(id);
+        String path = MEDIA + "/" + id;
+        assertTrue(as("admin").get(path).jsonPath().getBoolean("altAi"));
+        assertEquals(List.of(id.toString()), as("admin").get(MEDIA + "?altAi=true&q=" + alt).jsonPath()
+                .getList("items.id"));
+
+        // Caption and visibility are not the text.
+        ExtractableResponse<Response> caption = as("admin").api("PUT", path,
+                Map.of("alt", alt, "caption", "Neu", "visibility", "protected"), "\"0\"");
+        assertTrue(caption.jsonPath().getBoolean("altAi"), caption.asString());
+        ExtractableResponse<Response> text = as("admin").api("PUT", path,
+                Map.of("alt", alt + " bearbeitet", "visibility", "protected"), "\"1\"");
+        assertFalse(text.jsonPath().getBoolean("altAi"));
+    }
+
+    @Test
+    void stockAndMissingAltFilters() {
+        String marker = UUID.randomUUID().toString();
+        ExtractableResponse<Response> stock = as("admin").upload(MEDIA, "frau-am-meer-" + marker + "-unsplash.png",
+                de.mwmrs.nexura.core.media.Fixtures.uniquePng(16, 16));
+        ExtractableResponse<Response> camera = as("admin").upload(MEDIA, "IMG_" + marker + ".png",
+                de.mwmrs.nexura.core.media.Fixtures.uniquePng(16, 16), "alt", "Kamera");
+        String stockId = stock.jsonPath().getString("id");
+        String cameraId = camera.jsonPath().getString("id");
+        assertEquals(List.of(stockId), as("admin").get(MEDIA + "?stock=true&q=" + marker).jsonPath()
+                .getList("items.id"));
+        assertEquals(List.of(cameraId), as("admin").get(MEDIA + "?stock=false&q=" + marker).jsonPath()
+                .getList("items.id"));
+        assertEquals(List.of(stockId), as("admin").get(MEDIA + "?altMissing=true&q=" + marker).jsonPath()
+                .getList("items.id"));
+        assertEquals(List.of(cameraId), as("admin").get(MEDIA + "?altMissing=false&q=" + marker).jsonPath()
+                .getList("items.id"));
+        assertEquals(422, as("admin").get(MEDIA + "?stock=vielleicht").statusCode());
+    }
+
     // Helpers
 
     private Browser as(String name) {

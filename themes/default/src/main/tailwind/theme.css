@@ -971,6 +971,21 @@ a {
   object-fit: cover;
 }
 
+/* AI-written alternative text (#101): a small icon in the top corner of the image; the tooltip and
+   the screen reader text say what it means. */
+.entry-image,
+.nx-block-image,
+.nx-gallery-item {
+  position: relative;
+}
+
+.nx-alt-ai {
+  @apply absolute top-2 right-2 inline-flex items-center justify-center rounded-full p-1;
+  color: var(--color-muted);
+  background: var(--color-background);
+  opacity: 0.85;
+}
+
 @media (min-width: 48rem) {
   .nx-gallery-columns-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .nx-gallery-columns-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }

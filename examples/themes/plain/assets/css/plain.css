@@ -233,6 +233,9 @@ button, .nx-button {
 }
 .nx-block-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: 0.5rem; padding: 0; list-style: none; }
 .nx-gallery-item { margin: 0; }
+/* AI-written alternative text (#101): a small icon in the top corner of the image. */
+.entry-image, .nx-block-image, .nx-gallery-item { position: relative; }
+.nx-alt-ai { position: absolute; top: 0.5rem; right: 0.5rem; display: inline-flex; padding: 0.25rem; border-radius: 999px; color: var(--muted); background: var(--bg); opacity: 0.85; }
 .nx-block-audio audio { display: block; width: 100%; }
 /* The real ratio replaces 16:9 once the metadata is there. */
 .nx-block-video video { display: block; width: 100%; max-height: 80vh; aspect-ratio: auto 16 / 9; background: #000; }

@@ -5,7 +5,13 @@
   import type { components } from '../../lib/api/schema';
   import { dateTime } from '../../lib/format';
   import { t } from '../../lib/i18n';
-  import { KIND_BADGES, kindOf, type Media, type MediaVisibility } from '../../lib/media/media';
+  import {
+    KIND_BADGES,
+    kindOf,
+    setAiAllowed,
+    type Media,
+    type MediaVisibility,
+  } from '../../lib/media/media';
   import { Resource } from '../../lib/resource.svelte';
   import { BASE } from '../../lib/router.svelte';
   import Alert from '../../lib/ui/Alert.svelte';
@@ -32,6 +38,9 @@
   let form = $state({ alt: '', caption: '', visibility: 'protected' as MediaVisibility });
   let problem = $state<Problem | null>(null);
   let busy = $state(false);
+  // Saved at once and apart from the form: the flag does not change the version (#101).
+  let aiAllowed = $state(false);
+  let aiBusy = $state(false);
   let confirmOpen = $state(false);
   const errors = $derived(fieldErrors(problem));
   const general = $derived(
@@ -44,6 +53,7 @@
   $effect.pre(() => {
     if (open && media) {
       form = { alt: media.alt ?? '', caption: media.caption ?? '', visibility: media.visibility };
+      aiAllowed = media.aiAllowed;
       problem = null;
     }
   });
@@ -99,6 +109,27 @@
       onchanged(t('common.saved'));
     } finally {
       busy = false;
+    }
+  }
+
+  async function toggleAi(event: Event) {
+    if (!media) {
+      return;
+    }
+    const input = event.currentTarget as HTMLInputElement;
+    const wanted = input.checked;
+    aiBusy = true;
+    try {
+      const outcome = await setAiAllowed(wanted, [media.id]);
+      if (!outcome.ok) {
+        problem = outcome.problem;
+        input.checked = aiAllowed;
+        return;
+      }
+      aiAllowed = wanted;
+      onchanged(t('common.saved'));
+    } finally {
+      aiBusy = false;
     }
   }
 
@@ -193,6 +224,14 @@
                       bind:value={form.alt}
                     />
                   </Field>
+                  {#if media.altAi && form.alt.trim() === (media.alt ?? '')}
+                    <p class="-mt-2 mb-3 text-sm text-gray-600">
+                      <span class="rounded bg-gray-200 px-1.5 py-0.5 text-xs font-medium"
+                        >{t('media.altAi')}</span
+                      >
+                      {t('media.altAiHint')}
+                    </p>
+                  {/if}
                 {/if}
                 <Field id="{id}-caption" label={t('media.caption')} error={errors.caption}>
                   <textarea
@@ -239,6 +278,22 @@
                 {/if}
               </div>
             </form>
+
+            {#if media.thumbnailUrl}
+              <div class="mt-4 text-sm">
+                <label class="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={aiAllowed}
+                    disabled={!media.permissions.aiAllowed || aiBusy}
+                    aria-describedby="{id}-ai-hint"
+                    onchange={toggleAi}
+                  />
+                  {t('media.aiAllowed')}
+                </label>
+                <p id="{id}-ai-hint" class="mt-1 text-gray-600">{t('media.aiAllowedHint')}</p>
+              </div>
+            {/if}
 
             <section class="mt-6" aria-labelledby="{id}-usage">
               <h3 id="{id}-usage" class="mb-2 font-semibold">{t('media.usage')}</h3>

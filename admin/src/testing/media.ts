@@ -16,13 +16,15 @@ export function medium(overrides: Partial<Media> = {}): Media {
     width: 1600,
     height: 1200,
     alt: 'Ein Strand',
+    aiAllowed: false,
+    altAi: false,
     visibility: 'public',
     uploadedBy: 1,
     uploaderName: 'Anna',
     createdAt: '2026-11-01T10:00:00Z',
     updatedAt: '2026-11-01T10:00:00Z',
     version: 2,
-    permissions: { write: true, delete: true },
+    permissions: { write: true, delete: true, aiAllowed: true },
     ...overrides,
   };
 }

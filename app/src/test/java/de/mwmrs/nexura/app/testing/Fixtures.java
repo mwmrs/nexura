@@ -134,6 +134,14 @@ public class Fixtures {
                 .executeUpdate();
     }
 
+    /** Marks the medium's alt text as an unchanged AI suggestion (#101). */
+    @Transactional
+    public void altAi(UUID mediaId) {
+        entityManager.createNativeQuery("UPDATE media SET alt_ai = true WHERE public_id = ?1")
+                .setParameter(1, mediaId)
+                .executeUpdate();
+    }
+
     /** Storage key of a medium, also of a deleted one. */
     @Transactional
     public String storageKey(UUID mediaId) {

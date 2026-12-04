@@ -52,6 +52,36 @@ export function mayUpload(role: string | undefined): boolean {
   return role === 'admin' || role === 'editor' || role === 'author';
 }
 
+/** The filter of the media library as query parameters. */
+export type MediaQuery = {
+  kind?: MediaKind;
+  visibility?: MediaVisibility;
+  q?: string;
+  aiAllowed?: boolean;
+  altAi?: boolean;
+  altMissing?: boolean;
+  stock?: boolean;
+};
+
+/** Who may allow or forbid AI processing (#101): admins and editors; the server checks again. */
+export function mayManage(role: string | undefined): boolean {
+  return role === 'admin' || role === 'editor';
+}
+
+/** Allows or forbids AI processing for the given media; answers how many images changed. */
+export async function setAiAllowed(
+  allowed: boolean,
+  ids: string[] | 'all',
+  filter: MediaQuery = {},
+): Promise<Outcome<{ changed: number }>> {
+  return send(
+    api.PUT('/api/v1/media/ai-allowed', {
+      params: { query: ids === 'all' ? filter : {} },
+      body: ids === 'all' ? { allowed, all: true } : { allowed, ids },
+    }),
+  );
+}
+
 /** The message for a failed upload: the rule for `file` if there is one. */
 export function uploadMessage(problem: Problem): string {
   const file = problem.errors.find((error) => error.field === 'file');

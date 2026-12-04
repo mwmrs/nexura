@@ -365,4 +365,80 @@ describe('MediaLibrary', () => {
     expect(within(dialog).queryByRole('button', { name: 'Speichern' })).toBeNull();
     expect(within(dialog).queryByRole('button', { name: 'Löschen' })).toBeNull();
   });
+  it('filters by AI processing, alt text and stock names', async () => {
+    signIn('contributor');
+    const requests = stubApi(() => page([medium({ altAi: true })]));
+    show('/admin/media?ai=denied&alt=missing&stock=1');
+
+    const tile = await screen.findByRole('button', { name: /strand\.jpg/ });
+    expect(within(tile).getByText('KI-Text')).toBeInTheDocument();
+    const query = new URL(requests[0]!.url).searchParams;
+    expect(query.get('aiAllowed')).toBe('false');
+    expect(query.get('altMissing')).toBe('true');
+    expect(query.get('stock')).toBe('true');
+    expect(query.has('altAi')).toBe(false);
+    // Only admins and editors change the flag.
+    expect(screen.queryByRole('button', { name: 'Auswählen' })).toBeNull();
+  });
+
+  it('allows AI processing for chosen media and for all matches', async () => {
+    signIn('editor');
+    const second = '0b6f5c2e-1a3d-4c8e-9f00-000000000002';
+    const requests = stubApi((request) =>
+      request.method === 'PUT'
+        ? Response.json({ changed: 1 })
+        : page([medium(), medium({ id: second, filename: 'wald.jpg' })], 7),
+    );
+    show('/admin/media?alt=missing');
+
+    await fireEvent.click(await screen.findByRole('button', { name: 'Auswählen' }));
+    await fireEvent.click(screen.getByRole('button', { name: /wald\.jpg/ }));
+    await fireEvent.click(screen.getByRole('button', { name: 'KI erlauben' }));
+    expect(await screen.findByText('Bei einem Bild geändert.')).toBeInTheDocument();
+    const chosen = requests.find((r) => r.method === 'PUT')!;
+    expect(new URL(chosen.url).pathname).toBe('/api/v1/media/ai-allowed');
+    expect(chosen.headers.get('X-CSRF-Token')).toBe('token');
+    expect(await chosen.json()).toEqual({ allowed: true, ids: [second] });
+
+    await fireEvent.click(screen.getByRole('button', { name: 'KI für alle Treffer verbieten' }));
+    expect(
+      await screen.findByText('KI-Verarbeitung für alle 7 Treffer verbieten?'),
+    ).toBeInTheDocument();
+    const confirm = screen.getByRole('alertdialog');
+    await fireEvent.click(within(confirm).getByRole('button', { name: 'KI verbieten' }));
+    await vi.waitFor(() => expect(requests.filter((r) => r.method === 'PUT')).toHaveLength(2));
+    const all = requests.filter((r) => r.method === 'PUT')[1]!;
+    expect(new URL(all.url).searchParams.get('altMissing')).toBe('true');
+    expect(await all.json()).toEqual({ allowed: false, all: true });
+  });
+
+  it('switches AI processing in the dialog and marks AI text', async () => {
+    signIn('admin');
+    const requests = stubApi((request, path) => {
+      if (path.pathname.endsWith('/usage')) {
+        return Response.json({ items: [], total: 0, hidden: 0, photoUsers: 0 });
+      }
+      return request.method === 'PUT'
+        ? Response.json({ changed: 1 })
+        : page([medium({ altAi: true })]);
+    });
+    show();
+
+    await fireEvent.click(await screen.findByRole('button', { name: /strand\.jpg/ }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Alternativtext von KI')).toBeInTheDocument();
+    const box = within(dialog).getByLabelText('KI-Verarbeitung erlaubt');
+    expect(box).not.toBeChecked();
+    await fireEvent.click(box);
+    await vi.waitFor(() => expect(requests.some((r) => r.method === 'PUT')).toBe(true));
+    const put = requests.find((r) => r.method === 'PUT')!;
+    expect(await put.json()).toEqual({ allowed: true, ids: [ID] });
+    expect(box).toBeChecked();
+
+    // Once the text is changed, it is no longer marked.
+    await fireEvent.input(within(dialog).getByLabelText('Alternativtext'), {
+      target: { value: 'Ein Strand am Abend' },
+    });
+    expect(within(dialog).queryByText('Alternativtext von KI')).toBeNull();
+  });
 });

@@ -13,7 +13,7 @@
     {/if}
   </header>
   {#if content.featuredImage}
-  <figure class="entry-image">{#include partials/image image=content.featuredImage sizes='(min-width: 80rem) 58rem, (min-width: 64rem) 66vw, 100vw' eager=true /}</figure>
+  <figure class="entry-image">{#include partials/image image=content.featuredImage sizes='(min-width: 80rem) 58rem, (min-width: 64rem) 66vw, 100vw' eager=true /}{#if content.featuredImage.altAi}{#include partials/alt-ai /}{/if}</figure>
   {/if}
   <div class="entry-content nx-content">{content.body}</div>
   {#if footer??}

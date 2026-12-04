@@ -12,6 +12,7 @@ import de.mwmrs.nexura.core.testing.GarageTestResource;
 import de.mwmrs.nexura.core.testing.PostgresTestResource;
 import de.mwmrs.nexura.core.testing.VipsTestResource;
 import io.quarkus.test.common.WithTestResource;
+import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.response.ExtractableResponse;
 import io.restassured.response.Response;
@@ -203,6 +204,26 @@ class ContentMediaTest {
         assertTrue(html.contains("fetchpriority=\"high\""), html);
         assertTrue(html.contains("srcset=\"/media/" + image + "/original.png 64w\""), html);
         assertTrue(html.contains("alt=\"Ein Bild\""), html);
+    }
+
+    /** #101: the default theme marks a featured image whose alt text an AI wrote. */
+    @Test
+    void anAiWrittenFeaturedImageIsMarked() {
+        UUID featured = upload("author", "public");
+        ExtractableResponse<Response> created = as("author").api("POST", CONTENTS, Map.of("type", "page",
+                "title", P + "KI-Bild", "slug", P + "ki-bild", "status", "published", "visibility", "public",
+                "featuredMediaId", featured), null);
+        assertEquals(201, created.statusCode(), created.asString());
+        assertFalse(new Browser().get("/" + P + "ki-bild").asString().contains("nx-alt-ai"));
+        QuarkusTransaction.requiringNew().run(() -> entityManager.createNativeQuery(
+                        "UPDATE media SET alt_text = 'Ein Bild', alt_ai = true WHERE public_id = ?1")
+                .setParameter(1, featured)
+                .executeUpdate());
+        String html = new Browser().get("/" + P + "ki-bild").asString();
+        String figure = html.substring(html.indexOf("<figure class=\"entry-image\">"));
+        figure = figure.substring(0, figure.indexOf("</figure>"));
+        assertTrue(figure.contains("<span class=\"nx-alt-ai\" title=\"Beschreibung von KI erstellt\">"), figure);
+        assertTrue(figure.contains("<span class=\"nx-sr-only\">Bildbeschreibung von KI erstellt</span>"), figure);
     }
 
     /** SPEC §8.3: a public featured image becomes the link preview, a protected one never does. */

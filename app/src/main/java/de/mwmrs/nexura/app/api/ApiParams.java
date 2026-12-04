@@ -46,6 +46,18 @@ final class ApiParams {
     }
 
     /** A lower-case enum code; null for an empty value. */
+    /** {@code true}, {@code false} or nothing; anything else is a 422 for the field. */
+    static Boolean bool(String value, String field) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return switch (value) {
+            case "true" -> Boolean.TRUE;
+            case "false" -> Boolean.FALSE;
+            default -> throw new InvalidInputException(field, "must be true or false");
+        };
+    }
+
     static <E extends Enum<E>> E parse(Class<E> type, String value, String field) {
         if (value == null || value.isBlank()) {
             return null;

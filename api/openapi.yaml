@@ -63,6 +63,27 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/MenuLocation"
+    AiAllowedInput:
+      type: object
+      properties:
+        allowed:
+          type: boolean
+        ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+            pattern: "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}"
+        all:
+          type: boolean
+    AiAllowedResult:
+      type: object
+      required:
+      - changed
+      properties:
+        changed:
+          type: integer
+          format: int64
     ApiTokenCreated:
       type: object
       required:
@@ -608,6 +629,8 @@ components:
       - mimeType
       - sizeBytes
       - url
+      - aiAllowed
+      - altAi
       - visibility
       - createdAt
       - updatedAt
@@ -637,6 +660,10 @@ components:
           type: string
         caption:
           type: string
+        aiAllowed:
+          type: boolean
+        altAi:
+          type: boolean
         visibility:
           $ref: "#/components/schemas/MediaVisibility"
         uploadedBy:
@@ -701,6 +728,8 @@ components:
         write:
           type: boolean
         delete:
+          type: boolean
+        aiAllowed:
           type: boolean
     MediaUsage:
       type: object
@@ -2036,6 +2065,18 @@ paths:
     get:
       parameters:
       - schema:
+          type: boolean
+        name: aiAllowed
+        in: query
+      - schema:
+          type: boolean
+        name: altAi
+        in: query
+      - schema:
+          type: boolean
+        name: altMissing
+        in: query
+      - schema:
           type: string
           enum:
           - image
@@ -2060,6 +2101,10 @@ paths:
           type: integer
           format: int32
           default: 50
+      - schema:
+          type: boolean
+        name: stock
+        in: query
       - schema:
           type: string
           enum:
@@ -2087,6 +2132,71 @@ paths:
         - editor
         - author
         - contributor
+  /api/v1/media/ai-allowed:
+    put:
+      parameters:
+      - schema:
+          type: boolean
+        name: aiAllowed
+        in: query
+      - schema:
+          type: boolean
+        name: altAi
+        in: query
+      - schema:
+          type: boolean
+        name: altMissing
+        in: query
+      - schema:
+          type: string
+          enum:
+          - image
+          - audio
+          - video
+          - pdf
+        name: kind
+        in: query
+      - name: q
+        in: query
+        schema:
+          type: string
+      - schema:
+          type: boolean
+        name: stock
+        in: query
+      - schema:
+          type: string
+          enum:
+          - public
+          - protected
+        name: visibility
+        in: query
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AiAllowedInput"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiAllowedResult"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+        "400":
+          description: Bad Request
+      summary: Set Ai Allowed
+      tags:
+      - Media Api
+      security:
+      - SecurityScheme:
+        - admin
+        - editor
   /api/v1/media/uploads:
     post:
       requestBody:
