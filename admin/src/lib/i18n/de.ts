@@ -53,7 +53,8 @@ export const de = {
   'overview.drafts': 'Meine Entwürfe',
   'overview.noRecent': 'Noch keine Inhalte.',
   'overview.noDrafts': 'Keine offenen Entwürfe.',
-  'overview.allDrafts': 'Alle Entwürfe',
+  'overview.allPostDrafts': 'Alle Beitragsentwürfe',
+  'overview.allPageDrafts': 'Alle Seitenentwürfe',
   'overview.system': 'System',
   'overview.server': 'Server',
   'overview.adminUi': 'Verwaltung',
@@ -68,7 +69,8 @@ export const de = {
   'overview.plugins': 'Plugins',
   'overview.pluginCount': '{enabled} von {installed} aktiviert',
   'overview.unknown': 'unbekannt',
-  'overview.mismatch': 'Server und Verwaltung stammen aus verschiedenen Builds.',
+  'overview.adminCurrent': 'Aus demselben Build wie der Server.',
+  'overview.adminOutdated': 'Älter als der Server: Dieser Tab zeigt noch eine frühere Version.',
   'update.text': 'Eine neue Version der Verwaltung ist verfügbar.',
   'update.reload': 'Neu laden',
 
@@ -425,7 +427,8 @@ export const de = {
     'Erlaubt, das Bild verkleinert an einen KI-Dienst zu senden, der Alternativtexte vorschlägt. Bei öffentlichen Uploads vorbelegt.',
   'media.aiBadge': 'KI-Text',
   'media.altAi': 'Alternativtext von KI',
-  'media.altAiHint': 'Der Text stammt von einer KI. Sobald ihn jemand ändert, gilt er als eigener Text.',
+  'media.altAiHint':
+    'Der Text stammt von einer KI. Sobald ihn jemand ändert, gilt er als eigener Text.',
   'media.aiSuggest': 'Alternativtext vorschlagen',
   'media.aiRegenerate': 'Erneut erzeugen',
   'media.aiSuggesting': 'KI beschreibt das Bild …',
@@ -438,7 +441,8 @@ export const de = {
   'media.aiNoKey': 'Kein OpenRouter-API-Key hinterlegt.',
   'media.aiNoModel': 'Kein KI-Model konfiguriert.',
   'media.aiNotAllowed': 'Für dieses Bild ist die KI-Verarbeitung nicht erlaubt.',
-  'media.aiHasAlt': 'Der vorhandene Alternativtext stammt von einem Menschen und wird nicht ersetzt.',
+  'media.aiHasAlt':
+    'Der vorhandene Alternativtext stammt von einem Menschen und wird nicht ersetzt.',
   'media.aiKeyInvalid': 'OpenRouter lehnt den API-Key ab.',
   'media.aiNoCredits': 'Das OpenRouter-Guthaben ist aufgebraucht.',
   'media.aiRateLimited': 'OpenRouter ist gerade ausgelastet. Bitte später erneut versuchen.',
@@ -488,9 +492,11 @@ export const de = {
   'aiRun.pause': 'Pausieren',
   'aiRun.resume': 'Fortsetzen',
   'aiRun.cancel': 'Lauf abbrechen',
-  'aiRun.stateConflict': 'Der Lauf hat sich inzwischen geändert. Die Seite zeigt den aktuellen Stand.',
+  'aiRun.stateConflict':
+    'Der Lauf hat sich inzwischen geändert. Die Seite zeigt den aktuellen Stand.',
   'aiRun.cancelConfirm': 'Lauf abbrechen?',
-  'aiRun.cancelText': 'Bisher gespeicherte Texte bleiben erhalten. Ein neuer Lauf beginnt wieder beim ersten Bild ohne Text.',
+  'aiRun.cancelText':
+    'Bisher gespeicherte Texte bleiben erhalten. Ein neuer Lauf beginnt wieder beim ersten Bild ohne Text.',
   'media.aiChangedOne': 'Bei einem Bild geändert.',
   'media.previous': 'Zurück',
   'media.next': 'Weiter',
@@ -551,7 +557,8 @@ export const de = {
   'apiToken.expires': 'gültig bis {date}',
   'apiToken.lastUsed': 'zuletzt benutzt: {date}',
   'apiToken.revoke': 'Widerrufen',
-  'apiToken.revokeConfirm': 'Das API-Token „{name}“ widerrufen? Programme, die es benutzen, werden abgewiesen.',
+  'apiToken.revokeConfirm':
+    'Das API-Token „{name}“ widerrufen? Programme, die es benutzen, werden abgewiesen.',
 
   'group.title': 'Gruppen',
   'group.new': 'Neu',

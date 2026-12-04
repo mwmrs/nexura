@@ -361,8 +361,8 @@ Regeln stehen in [Themes](themes.md).
 
 ## Version und Release
 
-Die Übersicht im Admin zeigt Admins Version, Commit und Build-Zeit von Server und Verwaltung. Die
-Version steht in allen `pom.xml` und in `admin/package.json` (ein Test prüft, dass sie
+Die Übersicht im Admin zeigt Admins Version, Commit und Build-Zeit des Servers und ob die Verwaltung
+im Tab aus demselben Build stammt. Die Version steht in allen `pom.xml` und in `admin/package.json` (ein Test prüft, dass sie
 übereinstimmen). Zwischen zwei Releases lautet sie `X.Y.Z-SNAPSHOT`.
 
 Der Commit kommt beim Image-Build als Build-Argument hinein, weil der Build-Kontext kein `.git`

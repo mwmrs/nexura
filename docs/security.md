@@ -503,7 +503,7 @@ Die Prüfung Anforderung für Anforderung (ASVS 5.0.0, L2 und L3 für V6–V8) s
 |---|---|---|
 | Zahlen der Übersicht mit denselben Bedingungen wie die Admin-Listen, in der Abfrage (`ContentEditor.visible`, `MediaRules.libraryVisible`); nicht sichtbare Inhalte und Medien zählen nicht mit | [OverviewStats](../core/src/main/java/de/mwmrs/nexura/core/admin/OverviewStats.java) | `OverviewApiTest.contentIsCountedLikeTheContentList`, `mediaAreCountedLikeTheLibrary` |
 | Versionsangaben (Version, Commit, Build-Zeit, Java, PostgreSQL, Schema) nur für Admins in der authentifizierten API, nicht auf der Website, in Headern oder Fehlerseiten (V13.4.6); Konten nur für Admins | [OverviewApi](../app/src/main/java/de/mwmrs/nexura/app/api/OverviewApi.java) | `OverviewApiTest.accountsAndSystemOnlyForAdmins`, `membersAndGuestsGetNothing` |
-| Hinweis auf eine neue Verwaltung ohne Versionsangabe: verglichen wird nur der Name der Einstiegsdatei der ohnehin öffentlichen Admin-Shell | [build.ts](../admin/src/lib/build.ts) | `build.test.ts` |
+| Das Admin-Bundle (öffentlich wie seine Shell) enthält keine Version, keinen Commit und keine Build-Zeit. Ob ein Tab die Verwaltung des laufenden Builds zeigt, prüft es über den Namen der Einstiegsdatei der ausgelieferten Shell | [build.ts](../admin/src/lib/build.ts) | `build.test.ts`, `Overview.test.ts` |
 | Die Schema-Version liest Flyway über die Migrationsrolle außerhalb der Transaktion; die App-Rolle bekommt keine Rechte an der Flyway-Historie | `OverviewStats.schemaVersion` | `OverviewApiTest.accountsAndSystemOnlyForAdmins` |
 
 ## DAST (OWASP ZAP)

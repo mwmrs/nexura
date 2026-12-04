@@ -1,14 +1,18 @@
 <script lang="ts">
   import type { components } from '../api/schema';
-  import { BUILD } from '../build';
+  import { shellIsCurrent } from '../build';
   import { dateTime } from '../format';
   import { t } from '../i18n';
   import Tile from './Tile.svelte';
 
   let { system }: { system: components['schemas']['SystemInfo'] } = $props();
 
-  // Both come from one Maven build; a difference means this tab still runs an older admin.
-  const mismatch = $derived(system.version !== BUILD.version || system.commit !== BUILD.commit);
+  // The bundle carries no version (its assets are public). The server delivers the admin of its own
+  // build, so a tab whose entry script matches the served shell has the server's version and time.
+  let current = $state<boolean | null>(null);
+  $effect(() => {
+    void shellIsCurrent().then((value) => (current = value));
+  });
 </script>
 
 {#snippet row(label: string, value: string)}
@@ -18,7 +22,6 @@
 
 <Tile id="tile-system" title={t('overview.system')}>
   <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-    <dt class="col-span-2 mt-1 font-medium">{t('overview.server')}</dt>
     {@render row(t('overview.version'), system.version)}
     {@render row(t('overview.commit'), system.commit)}
     {@render row(t('overview.builtAt'), dateTime(system.builtAt) || t('overview.unknown'))}
@@ -39,12 +42,11 @@
         installed: String(system.pluginsInstalled),
       }),
     )}
-    <dt class="col-span-2 mt-2 font-medium">{t('overview.adminUi')}</dt>
-    {@render row(t('overview.version'), BUILD.version)}
-    {@render row(t('overview.commit'), BUILD.commit)}
-    {@render row(t('overview.builtAt'), dateTime(BUILD.time))}
+    {#if current !== null}
+      <dt class="text-gray-600">{t('overview.adminUi')}</dt>
+      <dd class:text-amber-700={!current}>
+        {current ? t('overview.adminCurrent') : t('overview.adminOutdated')}
+      </dd>
+    {/if}
   </dl>
-  {#if mismatch}
-    <p role="status" class="mt-2 text-sm text-amber-700">{t('overview.mismatch')}</p>
-  {/if}
 </Tile>

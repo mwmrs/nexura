@@ -1,9 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BUILD } from './lib/build';
 
-// The release script (deploy/scripts/release.sh) sets both; the overview shows them side by side.
+// The release script (deploy/scripts/release.sh) sets both, so npm and Maven name the same release.
 // Vitest runs in admin/ (jsdom: import.meta.url is no file URL).
 describe('version', () => {
   it('matches the Maven project version', () => {
@@ -16,6 +15,5 @@ describe('version', () => {
       version: string;
     };
     expect(pkg.version).toBe(version);
-    expect(BUILD.version).toBe(version);
   });
 });

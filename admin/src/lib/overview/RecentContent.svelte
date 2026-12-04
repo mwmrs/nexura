@@ -65,10 +65,15 @@
   {#if drafts.value}
     {@render list(drafts.value.items, t('overview.noDrafts'))}
     {#if drafts.value.total > SIZE}
-      <a
-        class="text-primary mt-2 inline-block text-sm hover:underline"
-        href="{BASE}/posts?status=draft&author={userId}">{t('overview.allDrafts')}</a
-      >
+      <!-- The lists are per type, the tile mixes posts and pages. -->
+      <p class="mt-2 flex gap-4 text-sm">
+        <a class="text-primary hover:underline" href="{BASE}/posts?status=draft&author={userId}"
+          >{t('overview.allPostDrafts')}</a
+        >
+        <a class="text-primary hover:underline" href="{BASE}/pages?status=draft&author={userId}"
+          >{t('overview.allPageDrafts')}</a
+        >
+      </p>
     {/if}
   {:else if drafts.failed}
     <p class="text-sm text-red-800">{t('overview.loadFailed')}</p>

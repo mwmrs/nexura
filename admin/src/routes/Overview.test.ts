@@ -1,7 +1,6 @@
 import { cleanup, render, screen, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { components } from '../lib/api/schema';
-import { BUILD } from '../lib/build';
 import { page, problem, signIn, stubApi } from '../testing/api';
 import Overview from './Overview.svelte';
 
@@ -20,8 +19,8 @@ function overview(extra: Partial<Data> = {}): Data {
 }
 
 const SYSTEM: Data['system'] = {
-  version: BUILD.version,
-  commit: BUILD.commit,
+  version: '1.0.1-SNAPSHOT',
+  commit: '6120851',
   builtAt: '2026-12-04T12:00:00Z',
   startedAt: '2026-12-04T12:05:00Z',
   java: '25.0.1+8',
@@ -32,8 +31,11 @@ const SYSTEM: Data['system'] = {
   pluginsInstalled: 2,
 };
 
-function api(data: Data | Response) {
+function api(data: Data | Response, servedEntry = '/admin/assets/index-AAA.js') {
   return stubApi((_request, url) => {
+    if (url.pathname === '/admin/') {
+      return new Response(`<script type="module" src="${servedEntry}"></script>`);
+    }
     if (url.pathname === '/api/v1/overview') {
       return data instanceof Response ? data : Response.json(data);
     }
@@ -130,17 +132,29 @@ describe('Overview', () => {
     expect(system.getByText('PostgreSQL 18.1 · Schema 26')).toBeInTheDocument();
     expect(system.getByText('Magazin 1.2.0')).toBeInTheDocument();
     expect(system.getByText('1 von 2 aktiviert')).toBeInTheDocument();
-    expect(system.queryByText(/verschiedenen Builds/)).not.toBeInTheDocument();
   });
 
-  it('notes when server and admin come from different builds', async () => {
-    signIn('admin');
-    api(overview({ system: { ...SYSTEM, commit: 'abc1234' } }));
-    render(Overview);
+  it('tells whether this tab runs the admin of the server build', async () => {
+    const script = document.createElement('script');
+    script.type = 'module';
+    script.src = '/admin/assets/index-AAA.js';
+    document.head.append(script);
+    try {
+      signIn('admin');
+      api(overview({ system: SYSTEM }));
+      render(Overview);
+      const system = within(await screen.findByRole('region', { name: 'System' }));
+      expect(system.getByText('6120851')).toBeInTheDocument();
+      expect(await system.findByText('Aus demselben Build wie der Server.')).toBeInTheDocument();
+      cleanup();
 
-    const system = within(await screen.findByRole('region', { name: 'System' }));
-    expect(system.getByText('abc1234')).toBeInTheDocument();
-    expect(system.getByText(/verschiedenen Builds/)).toBeInTheDocument();
+      api(overview({ system: SYSTEM }), '/admin/assets/index-BBB.js');
+      render(Overview);
+      const outdated = within(await screen.findByRole('region', { name: 'System' }));
+      expect(await outdated.findByText(/Älter als der Server/)).toBeInTheDocument();
+    } finally {
+      script.remove();
+    }
   });
 
   it('stays usable when the figures fail', async () => {

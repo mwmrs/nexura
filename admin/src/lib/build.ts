@@ -1,9 +1,9 @@
 import { BASE } from './router.svelte';
 
-/** Version, Git commit and build time of the loaded admin (vite.config.ts). */
-export const BUILD = __NEXURA_BUILD__;
-
-/** The entry script of an admin shell; Vite puts a content hash into its name. */
+/**
+ * The entry script of an admin shell; Vite puts a content hash into its name. The bundle itself
+ * carries no version: its assets are public, and the version is for admins only (SPEC §15).
+ */
 export function entryScript(document: Document): string | null {
   return document.querySelector('script[type="module"][src]')?.getAttribute('src') ?? null;
 }
