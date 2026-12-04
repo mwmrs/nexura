@@ -105,7 +105,23 @@
         </dependency>
     </dependencies>
 
+    <properties>
+        <!-- ISO-8601 in UTC, parsed by core.admin.BuildInfo -->
+        <maven.build.timestamp.format>yyyy-MM-dd'T'HH:mm:ss'Z'</maven.build.timestamp.format>
+        <nexura.build.time>${maven.build.timestamp}</nexura.build.time>
+    </properties>
+
     <build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+            <!-- Only this folder is filtered: application.properties holds Quarkus ${...} expressions. -->
+            <resource>
+                <directory>src/main/build-info</directory>
+                <filtering>true</filtering>
+            </resource>
+        </resources>
         <plugins>
             <plugin>
                 <groupId>${quarkus.platform.group-id}</groupId>

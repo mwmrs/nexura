@@ -13,6 +13,10 @@ RUN apk upgrade --no-cache \
 
 FROM --platform=$BUILDPLATFORM maven:3.9-eclipse-temurin-25@sha256:93b8a14ea2f412782e4e842651273b4d903e35cc496284f178fbbe2d67d00976 AS build
 WORKDIR /src
+# Git commit of the build for the admin overview; the context has no .git (.dockerignore, git archive).
+#   docker build --build-arg NEXURA_COMMIT=$(git rev-parse --short HEAD) -f deploy/Dockerfile .
+ARG NEXURA_COMMIT=unknown
+ENV NEXURA_COMMIT=$NEXURA_COMMIT
 COPY . .
 RUN --mount=type=cache,target=/root/.m2 \
     mvn -B -ntp package -pl app -am -DskipTests -Dquarkus.quinoa.run-tests=false

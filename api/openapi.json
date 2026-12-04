@@ -368,6 +368,32 @@
           }
         }
       },
+      "ContentCounts" : {
+        "type" : "object",
+        "required" : [ "published", "scheduled", "pending", "draft", "trash" ],
+        "properties" : {
+          "published" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "scheduled" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "pending" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "draft" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "trash" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
       "ContentDetail" : {
         "type" : "object",
         "required" : [ "id", "type", "status", "visibility", "aclInherit", "title", "slug", "legacyBody", "authorId", "menuOrder", "commentsEnabled", "seo", "createdAt", "updatedAt", "termIds", "version", "permissions" ],
@@ -808,6 +834,36 @@
           }
         }
       },
+      "MediaCounts" : {
+        "type" : "object",
+        "required" : [ "image", "audio", "video", "pdf" ],
+        "properties" : {
+          "image" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "audio" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "video" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "pdf" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "bytes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "missingAlt" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
       "MediaDetail" : {
         "type" : "object",
         "required" : [ "id", "filename", "mimeType", "sizeBytes", "url", "aiAllowed", "altAi", "visibility", "createdAt", "updatedAt", "version", "permissions" ],
@@ -1169,6 +1225,34 @@
         "format" : "date-time",
         "examples" : [ "2022-03-10T12:15:50-04:00" ]
       },
+      "Overview" : {
+        "type" : "object",
+        "required" : [ "posts", "pages", "media", "terms" ],
+        "properties" : {
+          "posts" : {
+            "$ref" : "#/components/schemas/ContentCounts"
+          },
+          "pages" : {
+            "$ref" : "#/components/schemas/ContentCounts"
+          },
+          "media" : {
+            "$ref" : "#/components/schemas/MediaCounts"
+          },
+          "terms" : {
+            "$ref" : "#/components/schemas/TermCounts"
+          },
+          "redirects" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "users" : {
+            "$ref" : "#/components/schemas/UserCounts"
+          },
+          "system" : {
+            "$ref" : "#/components/schemas/SystemInfo"
+          }
+        }
+      },
       "Permissions" : {
         "type" : "object",
         "properties" : {
@@ -1415,6 +1499,44 @@
           }
         }
       },
+      "SystemInfo" : {
+        "type" : "object",
+        "required" : [ "version", "commit", "startedAt", "java", "postgres", "theme", "pluginsEnabled", "pluginsInstalled" ],
+        "properties" : {
+          "version" : {
+            "type" : "string"
+          },
+          "commit" : {
+            "type" : "string"
+          },
+          "builtAt" : {
+            "$ref" : "#/components/schemas/OffsetDateTime"
+          },
+          "startedAt" : {
+            "$ref" : "#/components/schemas/OffsetDateTime"
+          },
+          "java" : {
+            "type" : "string"
+          },
+          "postgres" : {
+            "type" : "string"
+          },
+          "schemaVersion" : {
+            "type" : "string"
+          },
+          "theme" : {
+            "$ref" : "#/components/schemas/ThemeInfo"
+          },
+          "pluginsEnabled" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "pluginsInstalled" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
       "TargetType" : {
         "type" : "string",
         "enum" : [ "content", "term", "url" ]
@@ -1422,6 +1544,20 @@
       "Taxonomy" : {
         "type" : "string",
         "enum" : [ "category", "tag" ]
+      },
+      "TermCounts" : {
+        "type" : "object",
+        "required" : [ "categories", "tags" ],
+        "properties" : {
+          "categories" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "tags" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
       },
       "TermDetail" : {
         "type" : "object",
@@ -1548,6 +1684,21 @@
           }
         }
       },
+      "ThemeInfo" : {
+        "type" : "object",
+        "required" : [ "name", "title", "version" ],
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "version" : {
+            "type" : "string"
+          }
+        }
+      },
       "ThemeList" : {
         "type" : "object",
         "required" : [ "items" ],
@@ -1601,6 +1752,48 @@
           "partSize" : {
             "type" : "integer",
             "format" : "int32"
+          }
+        }
+      },
+      "UserCounts" : {
+        "type" : "object",
+        "required" : [ "admin", "editor", "author", "contributor", "member", "inactive", "locked", "invited", "groups" ],
+        "properties" : {
+          "admin" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "editor" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "author" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "contributor" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "member" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "inactive" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "locked" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "invited" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "groups" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         }
       },
@@ -3467,6 +3660,33 @@
         } ]
       }
     },
+    "/api/v1/overview" : {
+      "get" : {
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Overview"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "summary" : "Overview",
+        "tags" : [ "Overview Api" ],
+        "security" : [ {
+          "SecurityScheme" : [ "admin", "editor", "author", "contributor" ]
+        } ]
+      }
+    },
     "/api/v1/plugins" : {
       "get" : {
         "responses" : {
@@ -4972,7 +5192,7 @@
   },
   "info" : {
     "title" : "Nexura API",
-    "version" : "0.1.0-SNAPSHOT"
+    "version" : "1"
   },
   "servers" : [ {
     "url" : "http://localhost:8080",

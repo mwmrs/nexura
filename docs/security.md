@@ -497,6 +497,15 @@ Die Prüfung Anforderung für Anforderung (ASVS 5.0.0, L2 und L3 für V6–V8) s
 | Kosten begrenzt: Limit je Lauf vor jeder Anfrage geprüft (die letzte kann es um ihre Kosten überschreiten), eine Antwort ohne Kosten pausiert den Lauf statt als kostenlos zu zählen, 401/402 und Fehlerserien pausieren, 429 wartet `Retry-After` ab, Mindestabstand zwischen Anfragen | `AltTextRuns` | `AltTextRunTest.theCostLimitEndsTheRun`, `anAnswerWithoutCostPausesAfterSavingTheText`, `rateLimitsAreWaitedOutAndFailuresCounted` |
 | Der Lauf ersetzt nie einen Text: bedingtes Update nur bei leerem Alternativtext, auch wenn ein Mensch ihn während der Anfrage schreibt; neue `version`, damit Editor und Importer die Änderung sehen | `AltTextRuns.save` | `AltTextRunTest.aTextWrittenMeanwhileIsKept` |
 
+## Umgesetzte Maßnahmen (Admin-Übersicht, 04.12.2026)
+
+| Maßnahme | Umsetzung | Test |
+|---|---|---|
+| Zahlen der Übersicht mit denselben Bedingungen wie die Admin-Listen, in der Abfrage (`ContentEditor.visible`, `MediaRules.libraryVisible`); nicht sichtbare Inhalte und Medien zählen nicht mit | [OverviewStats](../core/src/main/java/de/mwmrs/nexura/core/admin/OverviewStats.java) | `OverviewApiTest.contentIsCountedLikeTheContentList`, `mediaAreCountedLikeTheLibrary` |
+| Versionsangaben (Version, Commit, Build-Zeit, Java, PostgreSQL, Schema) nur für Admins in der authentifizierten API, nicht auf der Website, in Headern oder Fehlerseiten (V13.4.6); Konten nur für Admins | [OverviewApi](../app/src/main/java/de/mwmrs/nexura/app/api/OverviewApi.java) | `OverviewApiTest.accountsAndSystemOnlyForAdmins`, `membersAndGuestsGetNothing` |
+| Das Admin-Bundle (öffentlich wie seine Shell) enthält keine Version, keinen Commit und keine Build-Zeit. Ob ein Tab die Verwaltung des laufenden Builds zeigt, prüft es über den Namen der Einstiegsdatei der ausgelieferten Shell | [build.ts](../admin/src/lib/build.ts) | `build.test.ts`, `Overview.test.ts` |
+| Die Schema-Version liest Flyway über die Migrationsrolle außerhalb der Transaktion; die App-Rolle bekommt keine Rechte an der Flyway-Historie | `OverviewStats.schemaVersion` | `OverviewApiTest.accountsAndSystemOnlyForAdmins` |
+
 ## DAST (OWASP ZAP)
 
 Seit M8.3 läuft im CI-Job `stack` ein **aktiver Full Scan** (`zap-full-scan.py`, Spider 3 Minuten,

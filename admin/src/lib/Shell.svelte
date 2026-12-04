@@ -5,6 +5,7 @@
   import { BASE, type Router } from './router.svelte';
   import { isStaff, logout, session } from './session.svelte';
   import LogoutError from './LogoutError.svelte';
+  import UpdateHint from './UpdateHint.svelte';
   import NotFound from '../routes/NotFound.svelte';
 
   let { router }: { router: Router } = $props();
@@ -64,6 +65,7 @@
       </DropdownMenu.Root>
     </header>
     <main class="p-6">
+      <UpdateHint />
       <LogoutError />
       {#if current}
         {#await current.route.load() then page}
