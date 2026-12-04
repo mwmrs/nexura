@@ -6,7 +6,7 @@
 
     <groupId>de.mwmrs.nexura</groupId>
     <artifactId>nexura-parent</artifactId>
-    <version>1.0.0</version>
+    <version>1.0.1-SNAPSHOT</version>
     <packaging>pom</packaging>
     <name>Nexura</name>
     <description>Self-hosted, security-first CMS</description>
