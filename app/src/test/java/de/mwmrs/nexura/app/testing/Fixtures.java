@@ -134,6 +134,33 @@ public class Fixtures {
                 .executeUpdate();
     }
 
+    /** Replaces the stored document of a content item, without rebuilding {@code content_media}. */
+    @Transactional
+    public void body(long contentId, String json) {
+        entityManager.createNativeQuery("UPDATE content SET body = CAST(?2 AS jsonb) WHERE id = ?1")
+                .setParameter(1, contentId)
+                .setParameter(2, json)
+                .executeUpdate();
+    }
+
+    /** Marks the medium's alt text as an unchanged AI suggestion (#101). */
+    @Transactional
+    public void altAi(UUID mediaId) {
+        entityManager.createNativeQuery("UPDATE media SET alt_ai = true WHERE public_id = ?1")
+                .setParameter(1, mediaId)
+                .executeUpdate();
+    }
+
+    /** Runs a statement, e.g. to set state that no API leads to; positional parameters ?1, ?2, … */
+    @Transactional
+    public int sql(String statement, Object... parameters) {
+        var query = entityManager.createNativeQuery(statement);
+        for (int i = 0; i < parameters.length; i++) {
+            query.setParameter(i + 1, parameters[i]);
+        }
+        return query.executeUpdate();
+    }
+
     /** Storage key of a medium, also of a deleted one. */
     @Transactional
     public String storageKey(UUID mediaId) {

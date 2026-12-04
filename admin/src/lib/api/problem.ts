@@ -6,6 +6,18 @@ export const REAUTH_REQUIRED = 'urn:nexura:problem:reauth-required';
 /** Problem type of a medium that content still refers to (SPEC §11). */
 export const MEDIA_IN_USE = 'urn:nexura:problem:media-in-use';
 
+/** Problem types of AI alt texts (#101), each followed by its reason. */
+const AI_PROBLEMS: Record<string, MessageKey> = {
+  'urn:nexura:problem:ai-not-configured': 'media.aiNoKey',
+  'urn:nexura:problem:ai-not-allowed': 'media.aiNotAllowed',
+  'urn:nexura:problem:ai-has-alt': 'media.aiHasAlt',
+  'urn:nexura:problem:ai-key-invalid': 'media.aiKeyInvalid',
+  'urn:nexura:problem:ai-no-credits': 'media.aiNoCredits',
+  'urn:nexura:problem:ai-rate-limited': 'media.aiRateLimited',
+  'urn:nexura:problem:ai-failed': 'media.aiFailed',
+  'urn:nexura:problem:ai-run-state': 'aiRun.stateConflict',
+};
+
 export interface FieldError {
   field: string;
   message: string;
@@ -90,6 +102,10 @@ export function problemMessage(problem: Problem): string {
   }
   if (problem.type === MEDIA_IN_USE) {
     return t('media.inUse');
+  }
+  const ai = AI_PROBLEMS[problem.type];
+  if (ai) {
+    return t(ai);
   }
   return t(keys[problem.status] ?? 'error.failed');
 }

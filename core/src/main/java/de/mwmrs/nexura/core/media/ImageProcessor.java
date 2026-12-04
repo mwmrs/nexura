@@ -30,6 +30,9 @@ public class ImageProcessor {
     /** Scales to the width ($2) and keeps the aspect ratio (the height is no bound); never enlarges. */
     private static final String VARIANT = "exec vips thumbnail_source \"[descriptor=0]\" \"$1\" \"$2\""
             + " --height 10000000 --size down";
+    /** Fits width and height into a square of $2 pixels; never enlarges. */
+    private static final String FIT = "exec vips thumbnail_source \"[descriptor=0]\" \"$1\" \"$2\""
+            + " --height \"$2\" --size down";
     private static final long MAX_HEADER = 256 * 1024;
 
     /** The re-encoded image and its dimensions after rotation. */
@@ -90,6 +93,24 @@ public class ImageProcessor {
                     ".webp[keep=none,Q=" + config.variantQuality() + "]", Integer.toString(width));
             if (!result.ok() || result.stdout().length == 0) {
                 throw new IllegalStateException("vips could not create the variant w" + width);
+            }
+            return result.stdout();
+        } finally {
+            workers.release();
+        }
+    }
+
+    /**
+     * A WebP whose longer side is at most {@code box} pixels, for sending to the AI provider
+     * (#101): never the original, and without metadata.
+     */
+    public byte[] fit(byte[] original, int box) {
+        acquire();
+        try {
+            Vips.Result result = vips.run(FIT, original, Math.max(4 * config.maxUploadSize(), 1 << 20),
+                    ".webp[keep=none,Q=" + config.variantQuality() + "]", Integer.toString(box));
+            if (!result.ok() || result.stdout().length == 0) {
+                throw new IllegalStateException("vips could not fit the image into " + box + " px");
             }
             return result.stdout();
         } finally {

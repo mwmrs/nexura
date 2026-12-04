@@ -12,7 +12,7 @@
     </p>
     {/if}
     {#if content.featuredImage}
-    <figure class="entry-image"><img src="{content.featuredImage.src}" srcset="{content.featuredImage.srcset}" sizes="(min-width: 46rem) 44rem, 100vw" width="{content.featuredImage.width}" height="{content.featuredImage.height}" alt="{content.featuredImage.alt}" fetchpriority="high"></figure>
+    <figure class="entry-image"><img src="{content.featuredImage.src}" srcset="{content.featuredImage.srcset}" sizes="(min-width: 46rem) 44rem, 100vw" width="{content.featuredImage.width}" height="{content.featuredImage.height}" alt="{content.featuredImage.alt}" fetchpriority="high">{#if content.featuredImage.altAi}{#include partials/alt-ai /}{/if}</figure>
     {/if}
   </header>
   <div class="entry-content nx-content">{content.body}</div>

@@ -33,6 +33,7 @@ public class SecurityEvents {
         MEDIA_REJECTED, MEDIA_DELETED,
         PLUGIN_ENABLED, PLUGIN_DISABLED, PLUGIN_SETTINGS_CHANGED,
         THEME_ACTIVATED, THEME_SETTINGS_CHANGED,
+        AI_RUN_STARTED,
         /** An event reported by a plugin; details carry {@code plugin} and {@code event}. */
         PLUGIN;
 

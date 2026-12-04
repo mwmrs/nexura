@@ -70,6 +70,119 @@
           }
         }
       },
+      "AiAllowedInput" : {
+        "type" : "object",
+        "properties" : {
+          "allowed" : {
+            "type" : "boolean"
+          },
+          "ids" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid",
+              "pattern" : "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}"
+            }
+          },
+          "all" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "AiAllowedResult" : {
+        "type" : "object",
+        "required" : [ "changed" ],
+        "properties" : {
+          "changed" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "AiStatus" : {
+        "type" : "object",
+        "required" : [ "key", "model" ],
+        "properties" : {
+          "key" : {
+            "type" : "boolean"
+          },
+          "model" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "AltSuggestion" : {
+        "type" : "object",
+        "required" : [ "alt" ],
+        "properties" : {
+          "alt" : {
+            "type" : "string"
+          }
+        }
+      },
+      "AltTextRun" : {
+        "type" : "object",
+        "required" : [ "id", "status", "model", "costLimit", "costSpent", "total", "processed", "written", "failed", "startedAt" ],
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "status" : {
+            "$ref" : "#/components/schemas/RunStatus"
+          },
+          "pauseReason" : {
+            "$ref" : "#/components/schemas/RunPauseReason"
+          },
+          "model" : {
+            "type" : "string"
+          },
+          "costLimit" : {
+            "type" : "number"
+          },
+          "costSpent" : {
+            "type" : "number"
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "processed" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "written" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "failed" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "startedAt" : {
+            "$ref" : "#/components/schemas/OffsetDateTime"
+          },
+          "finishedAt" : {
+            "$ref" : "#/components/schemas/OffsetDateTime"
+          }
+        }
+      },
+      "AltTextRunState" : {
+        "type" : "object",
+        "required" : [ "configured", "candidates" ],
+        "properties" : {
+          "configured" : {
+            "type" : "boolean"
+          },
+          "candidates" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "run" : {
+            "$ref" : "#/components/schemas/AltTextRun"
+          }
+        }
+      },
       "ApiTokenCreated" : {
         "type" : "object",
         "required" : [ "token", "summary" ],
@@ -657,7 +770,7 @@
       },
       "Me" : {
         "type" : "object",
-        "required" : [ "id", "username", "displayName", "role", "csrfToken", "pluginPages", "defaultVisibility", "defaultMediaVisibility" ],
+        "required" : [ "id", "username", "displayName", "role", "csrfToken", "pluginPages", "defaultVisibility", "defaultMediaVisibility", "ai" ],
         "properties" : {
           "id" : {
             "type" : "integer",
@@ -689,12 +802,15 @@
           },
           "defaultMediaVisibility" : {
             "$ref" : "#/components/schemas/MediaVisibility"
+          },
+          "ai" : {
+            "$ref" : "#/components/schemas/AiStatus"
           }
         }
       },
       "MediaDetail" : {
         "type" : "object",
-        "required" : [ "id", "filename", "mimeType", "sizeBytes", "url", "visibility", "createdAt", "updatedAt", "version", "permissions" ],
+        "required" : [ "id", "filename", "mimeType", "sizeBytes", "url", "aiAllowed", "altAi", "visibility", "createdAt", "updatedAt", "version", "permissions" ],
         "properties" : {
           "id" : {
             "$ref" : "#/components/schemas/UUID"
@@ -728,6 +844,12 @@
           },
           "caption" : {
             "type" : "string"
+          },
+          "aiAllowed" : {
+            "type" : "boolean"
+          },
+          "altAi" : {
+            "type" : "boolean"
           },
           "visibility" : {
             "$ref" : "#/components/schemas/MediaVisibility"
@@ -769,6 +891,9 @@
           },
           "visibility" : {
             "$ref" : "#/components/schemas/MediaVisibility"
+          },
+          "altAi" : {
+            "type" : "boolean"
           }
         }
       },
@@ -803,6 +928,9 @@
             "type" : "boolean"
           },
           "delete" : {
+            "type" : "boolean"
+          },
+          "aiAllowed" : {
             "type" : "boolean"
           }
         }
@@ -1262,6 +1390,14 @@
         "type" : "string",
         "enum" : [ "admin", "editor", "author", "contributor", "member" ]
       },
+      "RunPauseReason" : {
+        "type" : "string",
+        "enum" : [ "admin", "key_invalid", "no_credits", "cost_unknown", "errors", "not_configured" ]
+      },
+      "RunStatus" : {
+        "type" : "string",
+        "enum" : [ "running", "paused", "done", "limit_reached", "cancelled" ]
+      },
       "Seo" : {
         "type" : "object",
         "properties" : {
@@ -1595,6 +1731,139 @@
   },
   "openapi" : "3.1.0",
   "paths" : {
+    "/api/v1/ai/alt-text/run" : {
+      "get" : {
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AltTextRunState"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "summary" : "State",
+        "tags" : [ "Ai Api" ],
+        "security" : [ {
+          "SecurityScheme" : [ "admin" ]
+        } ]
+      },
+      "post" : {
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AltTextRunState"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "summary" : "Start",
+        "tags" : [ "Ai Api" ],
+        "security" : [ {
+          "SecurityScheme" : [ "admin" ]
+        } ]
+      }
+    },
+    "/api/v1/ai/alt-text/run/cancel" : {
+      "post" : {
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AltTextRunState"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "summary" : "Cancel",
+        "tags" : [ "Ai Api" ],
+        "security" : [ {
+          "SecurityScheme" : [ "admin" ]
+        } ]
+      }
+    },
+    "/api/v1/ai/alt-text/run/pause" : {
+      "post" : {
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AltTextRunState"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "summary" : "Pause",
+        "tags" : [ "Ai Api" ],
+        "security" : [ {
+          "SecurityScheme" : [ "admin" ]
+        } ]
+      }
+    },
+    "/api/v1/ai/alt-text/run/resume" : {
+      "post" : {
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AltTextRunState"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "summary" : "Resume",
+        "tags" : [ "Ai Api" ],
+        "security" : [ {
+          "SecurityScheme" : [ "admin" ]
+        } ]
+      }
+    },
     "/api/v1/auth/logout" : {
       "post" : {
         "responses" : {
@@ -2476,6 +2745,24 @@
       "get" : {
         "parameters" : [ {
           "schema" : {
+            "type" : "boolean"
+          },
+          "name" : "aiAllowed",
+          "in" : "query"
+        }, {
+          "schema" : {
+            "type" : "boolean"
+          },
+          "name" : "altAi",
+          "in" : "query"
+        }, {
+          "schema" : {
+            "type" : "boolean"
+          },
+          "name" : "altMissing",
+          "in" : "query"
+        }, {
+          "schema" : {
             "type" : "string",
             "enum" : [ "image", "audio", "video", "pdf" ]
           },
@@ -2503,6 +2790,12 @@
             "format" : "int32",
             "default" : 50
           }
+        }, {
+          "schema" : {
+            "type" : "boolean"
+          },
+          "name" : "stock",
+          "in" : "query"
         }, {
           "schema" : {
             "type" : "string",
@@ -2533,6 +2826,91 @@
         "tags" : [ "Media Api" ],
         "security" : [ {
           "SecurityScheme" : [ "admin", "editor", "author", "contributor" ]
+        } ]
+      }
+    },
+    "/api/v1/media/ai-allowed" : {
+      "put" : {
+        "parameters" : [ {
+          "schema" : {
+            "type" : "boolean"
+          },
+          "name" : "aiAllowed",
+          "in" : "query"
+        }, {
+          "schema" : {
+            "type" : "boolean"
+          },
+          "name" : "altAi",
+          "in" : "query"
+        }, {
+          "schema" : {
+            "type" : "boolean"
+          },
+          "name" : "altMissing",
+          "in" : "query"
+        }, {
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "image", "audio", "video", "pdf" ]
+          },
+          "name" : "kind",
+          "in" : "query"
+        }, {
+          "name" : "q",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "schema" : {
+            "type" : "boolean"
+          },
+          "name" : "stock",
+          "in" : "query"
+        }, {
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "public", "protected" ]
+          },
+          "name" : "visibility",
+          "in" : "query"
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AiAllowedInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AiAllowedResult"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Set Ai Allowed",
+        "tags" : [ "Media Api" ],
+        "security" : [ {
+          "SecurityScheme" : [ "admin", "editor" ]
         } ]
       }
     },
@@ -2812,6 +3190,41 @@
         "tags" : [ "Media Api" ],
         "security" : [ {
           "SecurityScheme" : [ "admin", "editor" ]
+        } ]
+      }
+    },
+    "/api/v1/media/{id}/alt-suggestion" : {
+      "post" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AltSuggestion"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "summary" : "Suggest Alt",
+        "tags" : [ "Media Api" ],
+        "security" : [ {
+          "SecurityScheme" : [ "admin" ]
         } ]
       }
     },

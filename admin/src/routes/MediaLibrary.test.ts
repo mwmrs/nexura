@@ -365,4 +365,188 @@ describe('MediaLibrary', () => {
     expect(within(dialog).queryByRole('button', { name: 'Speichern' })).toBeNull();
     expect(within(dialog).queryByRole('button', { name: 'Löschen' })).toBeNull();
   });
+  it('filters by AI processing, alt text and stock names', async () => {
+    signIn('contributor');
+    const requests = stubApi(() => page([medium({ altAi: true })]));
+    show('/admin/media?ai=denied&alt=missing&stock=1');
+
+    const tile = await screen.findByRole('button', { name: /strand\.jpg/ });
+    expect(within(tile).getByText('KI-Text')).toBeInTheDocument();
+    const query = new URL(requests[0]!.url).searchParams;
+    expect(query.get('aiAllowed')).toBe('false');
+    expect(query.get('altMissing')).toBe('true');
+    expect(query.get('stock')).toBe('true');
+    expect(query.has('altAi')).toBe(false);
+    // Only admins and editors change the flag.
+    expect(screen.queryByRole('button', { name: 'Auswählen' })).toBeNull();
+  });
+
+  it('allows AI processing for chosen media and for all matches', async () => {
+    signIn('editor');
+    const second = '0b6f5c2e-1a3d-4c8e-9f00-000000000002';
+    const requests = stubApi((request) =>
+      request.method === 'PUT'
+        ? Response.json({ changed: 1 })
+        : page([medium(), medium({ id: second, filename: 'wald.jpg' })], 7),
+    );
+    show('/admin/media?alt=missing');
+
+    await fireEvent.click(await screen.findByRole('button', { name: 'Auswählen' }));
+    await fireEvent.click(screen.getByRole('button', { name: /wald\.jpg/ }));
+    await fireEvent.click(screen.getByRole('button', { name: 'KI erlauben' }));
+    expect(await screen.findByText('Bei einem Bild geändert.')).toBeInTheDocument();
+    const chosen = requests.find((r) => r.method === 'PUT')!;
+    expect(new URL(chosen.url).pathname).toBe('/api/v1/media/ai-allowed');
+    expect(chosen.headers.get('X-CSRF-Token')).toBe('token');
+    expect(await chosen.json()).toEqual({ allowed: true, ids: [second] });
+
+    await fireEvent.click(screen.getByRole('button', { name: 'KI für alle Treffer verbieten' }));
+    expect(
+      await screen.findByText('KI-Verarbeitung für alle 7 Treffer verbieten?'),
+    ).toBeInTheDocument();
+    const confirm = screen.getByRole('alertdialog');
+    await fireEvent.click(within(confirm).getByRole('button', { name: 'KI verbieten' }));
+    await vi.waitFor(() => expect(requests.filter((r) => r.method === 'PUT')).toHaveLength(2));
+    const all = requests.filter((r) => r.method === 'PUT')[1]!;
+    expect(new URL(all.url).searchParams.get('altMissing')).toBe('true');
+    expect(await all.json()).toEqual({ allowed: false, all: true });
+  });
+
+  it('switches AI processing in the dialog and marks AI text', async () => {
+    signIn('admin');
+    const requests = stubApi((request, path) => {
+      if (path.pathname.endsWith('/usage')) {
+        return Response.json({ items: [], total: 0, hidden: 0, photoUsers: 0 });
+      }
+      return request.method === 'PUT'
+        ? Response.json({ changed: 1 })
+        : page([medium({ altAi: true })]);
+    });
+    show();
+
+    await fireEvent.click(await screen.findByRole('button', { name: /strand\.jpg/ }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Alternativtext von KI')).toBeInTheDocument();
+    const box = within(dialog).getByLabelText('KI-Verarbeitung erlaubt');
+    expect(box).not.toBeChecked();
+    await fireEvent.click(box);
+    await vi.waitFor(() => expect(requests.some((r) => r.method === 'PUT')).toBe(true));
+    const put = requests.find((r) => r.method === 'PUT')!;
+    expect(await put.json()).toEqual({ allowed: true, ids: [ID] });
+    expect(box).toBeChecked();
+
+    // Once the text is changed, it is no longer marked.
+    await fireEvent.input(within(dialog).getByLabelText('Alternativtext'), {
+      target: { value: 'Ein Strand am Abend' },
+    });
+    expect(within(dialog).queryByText('Alternativtext von KI')).toBeNull();
+  });
+  it('suggests an alt text and saves it as AI text only while unchanged', async () => {
+    signIn('admin');
+    const requests = stubApi((request, path) => {
+      if (path.pathname.endsWith('/usage')) {
+        return Response.json({ items: [], total: 0, hidden: 0, photoUsers: 0 });
+      }
+      if (path.pathname.endsWith('/alt-suggestion')) {
+        return Response.json({ alt: 'Junge mit Torte' });
+      }
+      return request.method === 'PUT'
+        ? Response.json(medium())
+        : page([medium({ alt: undefined, aiAllowed: true })]);
+    });
+    show();
+
+    await fireEvent.click(await screen.findByRole('button', { name: /strand\.jpg/ }));
+    const dialog = await screen.findByRole('dialog');
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Alternativtext vorschlagen' }));
+    const field = within(dialog).getByLabelText('Alternativtext') as HTMLInputElement;
+    await vi.waitFor(() => expect(field.value).toBe('Junge mit Torte'));
+    expect(within(dialog).getByText('Vorschlag der KI')).toBeInTheDocument();
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    await vi.waitFor(() => expect(requests.some((r) => r.method === 'PUT')).toBe(true));
+    expect(await requests.find((r) => r.method === 'PUT')!.json()).toMatchObject({
+      alt: 'Junge mit Torte',
+      altAi: true,
+    });
+  });
+
+  it('does not claim an edited suggestion for the AI', async () => {
+    signIn('admin');
+    const requests = stubApi((request, path) => {
+      if (path.pathname.endsWith('/usage')) {
+        return Response.json({ items: [], total: 0, hidden: 0, photoUsers: 0 });
+      }
+      if (path.pathname.endsWith('/alt-suggestion')) {
+        return Response.json({ alt: 'Junge mit Torte' });
+      }
+      return request.method === 'PUT'
+        ? Response.json(medium())
+        : page([medium({ alt: undefined, aiAllowed: true })]);
+    });
+    show();
+
+    await fireEvent.click(await screen.findByRole('button', { name: /strand\.jpg/ }));
+    const dialog = await screen.findByRole('dialog');
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Alternativtext vorschlagen' }));
+    const field = within(dialog).getByLabelText('Alternativtext') as HTMLInputElement;
+    await vi.waitFor(() => expect(field.value).toBe('Junge mit Torte'));
+    await fireEvent.input(field, { target: { value: 'Julian mit Torte' } });
+    expect(within(dialog).getByText('KI-Vorschlag, bearbeitet')).toBeInTheDocument();
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    await vi.waitFor(() => expect(requests.some((r) => r.method === 'PUT')).toBe(true));
+    const body = await requests.find((r) => r.method === 'PUT')!.json();
+    expect(body.alt).toBe('Julian mit Torte');
+    expect(body.altAi).toBeUndefined();
+  });
+
+  it('explains why no suggestion is possible', async () => {
+    const me = signIn('admin');
+    me.ai = { key: false, model: false };
+    stubApi((_request, path) =>
+      path.pathname.endsWith('/usage')
+        ? Response.json({ items: [], total: 0, hidden: 0, photoUsers: 0 })
+        : page([medium({ aiAllowed: true })]),
+    );
+    show();
+
+    await fireEvent.click(await screen.findByRole('button', { name: /strand\.jpg/ }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('button', { name: 'Alternativtext vorschlagen' })).toBeDisabled();
+    expect(within(dialog).getByText('Kein OpenRouter-API-Key hinterlegt.')).toBeInTheDocument();
+  });
+
+  it('shows the provider error', async () => {
+    signIn('admin');
+    stubApi((_request, path) => {
+      if (path.pathname.endsWith('/usage')) {
+        return Response.json({ items: [], total: 0, hidden: 0, photoUsers: 0 });
+      }
+      if (path.pathname.endsWith('/alt-suggestion')) {
+        return problem(502, { type: 'urn:nexura:problem:ai-no-credits' });
+      }
+      return page([medium({ alt: undefined, aiAllowed: true })]);
+    });
+    show();
+
+    await fireEvent.click(await screen.findByRole('button', { name: /strand\.jpg/ }));
+    const dialog = await screen.findByRole('dialog');
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Alternativtext vorschlagen' }));
+    expect(
+      await within(dialog).findByText('Das OpenRouter-Guthaben ist aufgebraucht.'),
+    ).toBeInTheDocument();
+  });
+
+  it('offers suggestions only to admins', async () => {
+    signIn('editor');
+    stubApi((_request, path) =>
+      path.pathname.endsWith('/usage')
+        ? Response.json({ items: [], total: 0, hidden: 0, photoUsers: 0 })
+        : page([medium({ aiAllowed: true, alt: undefined })]),
+    );
+    show();
+
+    await fireEvent.click(await screen.findByRole('button', { name: /strand\.jpg/ }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).queryByRole('button', { name: 'Alternativtext vorschlagen' })).toBeNull();
+  });
 });

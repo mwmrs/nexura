@@ -22,6 +22,7 @@ import de.mwmrs.nexura.core.media.MediaKind;
 import de.mwmrs.nexura.core.media.MediaRules;
 import de.mwmrs.nexura.core.media.MediaStorage;
 import de.mwmrs.nexura.core.media.MediaVisibility;
+import de.mwmrs.nexura.core.media.StockFilenames;
 import de.mwmrs.nexura.core.media.UnusableFileException;
 import de.mwmrs.nexura.core.media.UnusableFileException.Reason;
 import de.mwmrs.nexura.core.media.UploadThrottle;
@@ -41,6 +42,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -64,6 +66,7 @@ public class MediaManager {
     static final int MAX_ALT = 1000;
     static final int MAX_CAPTION = 2000;
     static final int MAX_USAGE = 50;
+    static final int MAX_AI_IDS = 500;
 
     private final EntityManager entityManager;
     private final MediaIngest ingest;
@@ -100,33 +103,14 @@ public class MediaManager {
         this.clock = clock;
     }
 
-    /** Media newest first, optionally of one kind and visibility and matching a search in name, alt text and caption. */
-    public MediaList list(Viewer viewer, MediaKind kind, MediaVisibility visibility, String search, int page,
-            int size) {
+    /** Media newest first that match the filter. */
+    public MediaList list(Viewer viewer, MediaFilter filter, int page, int size) {
         requireStaff(viewer);
         Lists.checkPage(page, size);
-        Condition visible = visible(viewer);
-        StringBuilder where = new StringBuilder(visible.hql());
-        Map<String, Object> parameters = new HashMap<>(visible.parameters());
-        if (kind != null) {
-            where.append(" and m.format in :formats");
-            parameters.put("formats", MediaFormat.of(kind));
-        }
-        if (visibility != null) {
-            where.append(" and m.visibility = :visibility");
-            parameters.put("visibility", visibility);
-        }
-        String like = Lists.likePattern(search);
-        if (like != null) {
-            where.append(" and (lower(m.originalFilename) like :search escape '\\'"
-                    + " or lower(coalesce(m.altText, '')) like :search escape '\\'"
-                    + " or lower(coalesce(m.caption, '')) like :search escape '\\')");
-            parameters.put("search", like);
-        }
-        Condition filter = new Condition(where.toString(), parameters);
-        long total = filter.bind(entityManager.createQuery("select count(m) from Media m where " + filter.hql(),
-                Long.class)).getSingleResult();
-        List<Media> rows = filter.bind(entityManager.createQuery("from Media m where " + filter.hql()
+        Condition matching = matching(viewer, filter);
+        long total = matching.bind(entityManager.createQuery("select count(m) from Media m where "
+                + matching.hql(), Long.class)).getSingleResult();
+        List<Media> rows = matching.bind(entityManager.createQuery("from Media m where " + matching.hql()
                         + " order by m.createdAt desc, m.id desc", Media.class))
                 .setFirstResult((page - 1) * size)
                 .setMaxResults(size)
@@ -134,6 +118,47 @@ public class MediaManager {
         Map<Long, String> names = uploaderNames(rows);
         List<MediaDetail> items = rows.stream().map(m -> detail(viewer, m, names.get(m.uploadedBy))).toList();
         return new MediaList(items, total, page, size);
+    }
+
+    /**
+     * Allows or forbids AI processing (#101) for the given images or all images matching the
+     * filter; other media are left alone. Only the flag changes: neither the version (the importer
+     * would take the medium for edited) nor anything guests see.
+     */
+    @Transactional
+    public AiAllowedResult setAiAllowed(Viewer viewer, MediaFilter filter, AiAllowedInput input) {
+        requireStaff(viewer);
+        if (!MediaRules.isManager(viewer)) {
+            throw new ActionForbiddenException("change AI processing");
+        }
+        List<Violation> violations = new ArrayList<>();
+        if (input.allowed() == null) {
+            violations.add(new Violation("allowed", "is required"));
+        }
+        boolean all = Boolean.TRUE.equals(input.all());
+        if (all == (input.ids() != null)) {
+            violations.add(new Violation("ids", "must be given unless all is true"));
+        } else if (input.ids() != null && input.ids().size() > MAX_AI_IDS) {
+            violations.add(new Violation("ids", "must have at most " + MAX_AI_IDS + " entries"));
+        }
+        Lists.throwIfAny(violations);
+        Condition matching = all ? matching(viewer, filter) : visible(viewer);
+        Map<String, Object> parameters = new HashMap<>(matching.parameters());
+        parameters.put("images", MediaFormat.of(MediaKind.IMAGE));
+        parameters.put("allowed", input.allowed());
+        String where = matching.hql() + " and m.format in :images and m.aiAllowed <> :allowed";
+        if (!all) {
+            if (input.ids().isEmpty()) {
+                return new AiAllowedResult(0L);
+            }
+            where += " and m.publicId in :ids";
+            parameters.put("ids", input.ids());
+        }
+        Condition target = new Condition(where, parameters);
+        // A bulk update leaves version and updated_at alone, as intended.
+        int changed = target.bind(entityManager.createQuery("update Media m set m.aiAllowed = :allowed where "
+                + target.hql())).executeUpdate();
+        return new AiAllowedResult((long) changed);
     }
 
     public MediaDetail get(Viewer viewer, UUID id) {
@@ -223,6 +248,8 @@ public class MediaManager {
         media.altText = alt;
         media.caption = caption;
         media.visibility = visibility;
+        // Public images may go to the AI provider unless someone forbids it (#101).
+        media.aiAllowed = format.isImage() && visibility == MediaVisibility.PUBLIC;
         media.uploadedBy = viewer.userId();
         storage.put(media.storageKey, stored, format);
         UploadResult result;
@@ -274,6 +301,13 @@ public class MediaManager {
             violations.add(new Violation("visibility", "is required"));
         }
         Lists.throwIfAny(violations);
+        if (Boolean.TRUE.equals(input.altAi()) && viewer.isAdmin() && media.aiAllowed && alt != null) {
+            // An admin took over an AI suggestion unchanged (#101).
+            media.altAi = true;
+        } else if (!Objects.equals(media.altText, alt)) {
+            // A person changed the text, so it is no longer the AI's (#101).
+            media.altAi = false;
+        }
         media.altText = alt;
         media.caption = caption;
         media.visibility = input.visibility();
@@ -314,6 +348,43 @@ public class MediaManager {
     /** Media the viewer may see in the library; never deleted ones. */
     private Condition visible(Viewer viewer) {
         return mediaRules.libraryVisible(viewer);
+    }
+
+    /** Media the viewer may see in the library that match the filter. */
+    private Condition matching(Viewer viewer, MediaFilter filter) {
+        Condition visible = visible(viewer);
+        StringBuilder where = new StringBuilder(visible.hql());
+        Map<String, Object> parameters = new HashMap<>(visible.parameters());
+        if (filter.kind() != null) {
+            where.append(" and m.format in :formats");
+            parameters.put("formats", MediaFormat.of(filter.kind()));
+        }
+        if (filter.visibility() != null) {
+            where.append(" and m.visibility = :visibility");
+            parameters.put("visibility", filter.visibility());
+        }
+        if (filter.aiAllowed() != null) {
+            where.append(" and m.aiAllowed = :aiAllowed");
+            parameters.put("aiAllowed", filter.aiAllowed());
+        }
+        if (filter.altAi() != null) {
+            where.append(" and m.altAi = :altAi");
+            parameters.put("altAi", filter.altAi());
+        }
+        if (filter.altMissing() != null) {
+            where.append(filter.altMissing() ? " and coalesce(m.altText, '') = ''" : " and coalesce(m.altText, '') <> ''");
+        }
+        if (filter.stock() != null) {
+            where.append(filter.stock() ? " and " : " and not ").append(StockFilenames.hql("m"));
+        }
+        String like = Lists.likePattern(filter.search());
+        if (like != null) {
+            where.append(" and (lower(m.originalFilename) like :search escape '\\'"
+                    + " or lower(coalesce(m.altText, '')) like :search escape '\\'"
+                    + " or lower(coalesce(m.caption, '')) like :search escape '\\')");
+            parameters.put("search", like);
+        }
+        return new Condition(where.toString(), parameters);
     }
 
     /** Unknown, deleted and invisible media answer alike. */
@@ -462,8 +533,9 @@ public class MediaManager {
     private MediaDetail detail(Viewer viewer, Media media, String uploaderName) {
         return new MediaDetail(media.publicId, media.originalFilename, media.format, media.sizeBytes,
                 MediaImages.originalUrl(media), urls.thumbnailUrl(media), media.width,
-                media.height, media.altText, media.caption, media.visibility, media.uploadedBy, uploaderName,
+                media.height, media.altText, media.caption, media.aiAllowed, media.altAi, media.visibility, media.uploadedBy, uploaderName,
                 media.createdAt, media.updatedAt, media.version,
-                new MediaPermissions(mayWrite(viewer, media), mayDelete(viewer)));
+                new MediaPermissions(mayWrite(viewer, media), mayDelete(viewer),
+                        media.format.isImage() && MediaRules.isManager(viewer)));
     }
 }

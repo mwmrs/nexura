@@ -370,7 +370,12 @@ oder `nx-align-wide`), `content` (fertiges HTML der Kinder) und `attrs` (geprüf
 Optionale Attribute fragt man mit `{#if block.attrs.caption??}` ab.
 
 Bilder (`image`, `gallery` und `content.featuredImage`) kommen als Bild-Objekt mit `src`, `srcset`,
-`width`, `height` und `alt`. `srcset` enthält die WebP-Varianten (320, 640, 960, 1280 und 1920 px,
+`width`, `height`, `alt` und `altAi`. `altAi` ist wahr, wenn der Alternativtext ein unveränderter
+KI-Vorschlag ist (SPEC §11); dann soll das Theme das Bild dezent kennzeichnen, etwa mit
+`{#if image.altAi}{#include partials/alt-ai /}{/if}` in der `figure`. Das mitgelieferte Partial
+`partials/alt-ai.html` zeigt ein kleines Symbol (Klasse `nx-alt-ai`, `position: relative` an der
+`figure` hilft beim Platzieren) mit Tooltip und Text für Screenreader (`nx-sr-only`); Themes können
+es überschreiben. Die Blöcke `image` und `gallery` binden es selbst ein, das Beitragsbild das Theme. `srcset` enthält die WebP-Varianten (320, 640, 960, 1280 und 1920 px,
 nur schmaler als das Original) und das Original; `src` ist die größte Variante bis 1280 px.
 `blocks/image.html` erhält es als `block.attrs.image`, `blocks/gallery.html` als Liste
 `block.attrs.images` mit `count` und `columns`; ausrichtbare Blöcke haben `block.attrs.align`

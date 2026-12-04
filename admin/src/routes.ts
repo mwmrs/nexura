@@ -17,6 +17,7 @@ export const routes: Route[] = [
   { path: '/categories', load: terms, props: { taxonomy: 'category' } },
   { path: '/tags', load: terms, props: { taxonomy: 'tag' } },
   { path: '/media', load: () => import('./routes/MediaLibrary.svelte') },
+  { path: '/media/ai', load: () => import('./routes/AltTextRun.svelte') },
   { path: '/menus', load: () => import('./routes/MenuList.svelte') },
   { path: '/menus/:id', load: () => import('./routes/MenuDetail.svelte') },
   { path: '/redirects', load: () => import('./routes/RedirectList.svelte') },

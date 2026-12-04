@@ -64,6 +64,7 @@ PostgreSQL und Garage nur im internen Docker-Netz.
 | `ip_hash_key` | HMAC-Schlüssel für die gehashten IP-Adressen |
 | `csrf_key` | HMAC-Schlüssel der CSRF-Tokens |
 | `smtp_password` | Passwort des SMTP-Kontos (leer, wenn der Server keine Anmeldung verlangt) |
+| `openrouter_api_key` | API-Key für KI-Alternativtexte über OpenRouter (leer: Funktion aus, siehe [KI-Alternativtexte](#ki-alternativtexte)) |
 | `restic_password` | Verschlüsselt das Backup-Repository (nur `scripts/backup.sh`, `restore.sh`) |
 
 Die Dateien werden als Docker Secrets eingebunden. Innerhalb der Container sind sie lesbar
@@ -275,6 +276,73 @@ Doppelpunkt ab. Die Objekte heißen `media/<public_id>/original.<ext>` (der Wert
 S3-Port nicht veröffentlicht; dort nur die CLI verwenden oder den Client im Docker-Netz starten.
 Objekte nie an der App vorbei ändern oder löschen: `media` und `content_media` in der Datenbank
 verweisen darauf.
+
+## KI-Alternativtexte
+
+Ein Vision-Model über [OpenRouter](https://openrouter.ai) schlägt Alternativtexte für Bilder vor
+(SPEC §11, #101). Die App verbindet sich dafür nur mit `https://openrouter.ai` (fest im Code) und
+nur mit Endpunkten ohne Datenspeicherung (Zero Data Retention). Gesendet werden eine auf 1024 px
+verkleinerte WebP-Fassung des Bildes und Titel und Bildunterschriften der öffentlichen und
+Mitglieder-Inhalte, die es verwenden, und nur für Bilder mit „KI-Verarbeitung erlaubt“.
+
+| Variable / Secret | Standard | Bedeutung |
+|---|---|---|
+| `secrets/openrouter_api_key` | leer | API-Key; ohne ihn ist die Funktion aus (sichtbar, aber deaktiviert) |
+| `NEXURA_AI_MODEL` | – | festes Model `anbieter/model` mit Bildeingabe, z. B. aus der Modellliste von OpenRouter mit ZDR-Anbietern; ohne Model ist die Funktion aus, `openrouter/auto` und andere Router startet die App nicht |
+| `NEXURA_AI_COST_LIMIT` | `1.00` | Höchstbetrag eines Hintergrundlaufs in US-Dollar (OpenRouter-Guthaben) |
+| `NEXURA_AI_TIMEOUT`, `NEXURA_AI_MIN_INTERVAL` | `PT60S`, `PT2S` | Zeitlimit je Anfrage, Mindestabstand der Anfragen eines Laufs (nicht in `compose.yaml` durchgereicht) |
+
+Einrichten:
+
+```sh
+cd deploy
+./scripts/init-secrets.sh   # legt secrets/openrouter_api_key leer an, überschreibt nichts
+rm secrets/openrouter_api_key && (umask 077; printf '%s' 'sk-or-v1-…' > secrets/openrouter_api_key) && chmod 444 secrets/openrouter_api_key
+# in .env: NEXURA_AI_MODEL=… (optional NEXURA_AI_COST_LIMIT)
+docker compose up -d
+```
+
+**Bestehende Installationen:** `compose.yaml` bindet das Secret `openrouter_api_key` ein; ohne
+die Datei startet der Stack nicht. Vor dem ersten Update auf diese Version einmal
+`./scripts/init-secrets.sh` ausführen (legt nur fehlende Dateien an).
+
+Im OpenRouter-Konto zusätzlich die Datenschutz-Einstellungen prüfen und, soweit angeboten, nur
+Anbieter ohne Datenspeicherung und ohne Training erlauben; die App verlangt das bei jeder Anfrage
+ohnehin (`provider.zdr`), das Konto ist die zweite Sicherung. Einen eigenen Key nur für Nexura
+anlegen und dort ein Ausgabenlimit setzen.
+
+**Model wählen:** Es muss Bilder annehmen und bei OpenRouter mindestens einen Anbieter ohne
+Datenspeicherung haben. Welche das sind, zeigt die öffentliche Liste
+`https://openrouter.ai/api/v1/endpoints/zdr` (Feld `model_id`), ob ein Model Bilder annimmt,
+`https://openrouter.ai/api/v1/models` (`architecture.input_modalities`). Fehlt ein ZDR-Anbieter,
+antwortet OpenRouter mit 404 („No endpoints found …“), im Admin „Die KI konnte keinen
+Alternativtext liefern“. Reasoning-Modelle eignen sich schlecht: Ihr Nachdenken kann die
+300 Ausgabe-Tokens aufbrauchen. Erprobt (Stand 04.12.2026): `google/gemini-3.1-flash-lite` (Google als ZDR-Anbieter), etwa
+0,00034 USD je Bild, 1000 Bilder also rund 0,35 USD.
+
+Jede Anfrage steht im Log `nexura.ai` (Medium, Model, Kosten, Tokens, wer sie ausgelöst hat; nie
+der Text oder der Kontext; bei Fehlern Status und Begründung von OpenRouter). Ein ungültiger Key
+(401) oder leeres Guthaben (402) erscheint im Admin als Fehler.
+
+**Lauf im Hintergrund.** Admins starten unter *Medien → KI-Alternativtexte* einen Lauf, der alle
+Bilder mit „KI-Verarbeitung erlaubt“ und ohne Alternativtext beschreibt, eine Anfrage nach der
+anderen (`NEXURA_AI_MIN_INTERVAL`). Er läuft im Server weiter, auch ohne geöffnete Seite, und nach
+einem Neustart sofort an derselben Stelle. Vorhandene Texte ersetzt er nie.
+
+- **Kosten:** `NEXURA_AI_COST_LIMIT` gilt je Lauf. Geprüft wird vor jeder Anfrage; die letzte
+  Anfrage kann das Limit also um ihre eigenen Kosten (bei üblichen Modellen Bruchteile eines Cents)
+  überschreiten. Danach endet der Lauf mit „Kostenlimit erreicht“; ein neuer Lauf beginnt wieder
+  bei null. Das Ausgabenlimit des OpenRouter-Keys ist die zweite Grenze.
+- **Pausen:** ungültiger Key (401), kein Guthaben (402), eine Antwort ohne Kostenangabe, fünf
+  Fehler in Folge oder entfernter Key/Model halten den Lauf an; die Seite nennt den Grund. Nach der
+  Ursache (Key tauschen, Guthaben aufladen) mit „Fortsetzen“ weitermachen. Bei 429 wartet der Lauf
+  selbst.
+- **Log:** Start, Pause, Fortsetzen, Abbruch und Ende stehen ebenfalls in `nexura.ai`
+  (`Alt text run <id> …`), jede Anfrage mit `(run <id>)`; der Start zusätzlich im Auditlog
+  (`ai_run_started`).
+
+Lokal: `OPENROUTER_API_KEY=… NEXURA_AI_MODEL=… ./dev.sh` (die Umgebungsvariable füllt die
+Eigenschaft `openrouter_api_key`); ohne beides bleibt die Funktion aus.
 
 ## Themes
 

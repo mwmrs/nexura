@@ -62,6 +62,22 @@ class WebConfigGuardTest {
         assertEquals(1, WebConfigGuard.check(config(Map.of("nexura.media.upload-parts", "0")), MAX_BODY).size());
     }
 
+    /** #101: one fixed model, no OpenRouter routing; without a model the feature is just off. */
+    @ParameterizedTest
+    @ValueSource(strings = {"openrouter/auto", "~google/gemini-flash-latest", "gemini", "google/", "Google/Gemini"})
+    void aiModelMustBeFixed(String model) {
+        assertEquals(1, WebConfigGuard.check(config(Map.of("nexura.ai.model", model)), MAX_BODY).size());
+    }
+
+    @Test
+    void aiNeedsNoModelButAPositiveCostLimit() {
+        assertTrue(WebConfigGuard.check(config(Map.of("nexura.ai.model", "google/gemini-2.5-flash",
+                "nexura.ai.api-key", "sk-or-v1-x")), MAX_BODY).isEmpty());
+        assertTrue(WebConfigGuard.check(config(Map.of("nexura.ai.model", "qwen/qwen2.5-vl-72b-instruct:free")),
+                MAX_BODY).isEmpty());
+        assertEquals(1, WebConfigGuard.check(config(Map.of("nexura.ai.cost-limit", "0")), MAX_BODY).size());
+    }
+
     private static NexuraConfig config(Map<String, String> overrides) {
         Map<String, String> properties = new HashMap<>(Map.of(
                 "nexura.site.base-url", "https://example.org",

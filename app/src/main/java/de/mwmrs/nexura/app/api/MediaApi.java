@@ -1,6 +1,11 @@
 package de.mwmrs.nexura.app.api;
 
+import de.mwmrs.nexura.core.admin.AiAllowedInput;
+import de.mwmrs.nexura.core.admin.AiAllowedResult;
+import de.mwmrs.nexura.core.admin.AltSuggestion;
+import de.mwmrs.nexura.core.admin.AltTexts;
 import de.mwmrs.nexura.core.admin.MediaDetail;
+import de.mwmrs.nexura.core.admin.MediaFilter;
 import de.mwmrs.nexura.core.admin.MediaInput;
 import de.mwmrs.nexura.core.admin.MediaList;
 import de.mwmrs.nexura.core.admin.MediaManager;
@@ -49,10 +54,12 @@ import org.jboss.resteasy.reactive.multipart.FileUpload;
 public class MediaApi {
 
     private final MediaManager media;
+    private final AltTexts altTexts;
     private final Caller caller;
 
-    MediaApi(MediaManager media, Caller caller) {
+    MediaApi(MediaManager media, AltTexts altTexts, Caller caller) {
         this.media = media;
+        this.altTexts = altTexts;
         this.caller = caller;
     }
 
@@ -63,10 +70,46 @@ public class MediaApi {
             @QueryParam("visibility") @Parameter(schema = @Schema(type = SchemaType.STRING,
                     enumeration = {"public", "protected"})) String visibility,
             @QueryParam("q") String search,
+            @QueryParam("aiAllowed") @Parameter(schema = @Schema(type = SchemaType.BOOLEAN)) String aiAllowed,
+            @QueryParam("altAi") @Parameter(schema = @Schema(type = SchemaType.BOOLEAN)) String altAi,
+            @QueryParam("altMissing") @Parameter(schema = @Schema(type = SchemaType.BOOLEAN)) String altMissing,
+            @QueryParam("stock") @Parameter(schema = @Schema(type = SchemaType.BOOLEAN)) String stock,
             @QueryParam("page") @DefaultValue("1") int page,
             @QueryParam("size") @DefaultValue("50") int size) {
-        return media.list(caller.viewer(), ApiParams.parse(MediaKind.class, kind, "kind"),
-                ApiParams.parse(MediaVisibility.class, visibility, "visibility"), search, page, size);
+        return media.list(caller.viewer(), filter(kind, visibility, search, aiAllowed, altAi, altMissing, stock),
+                page, size);
+    }
+
+    /**
+     * Allows or forbids sending images to the AI provider (#101), for the media in {@code ids} or,
+     * with {@code all}, for every image the same query parameters as the list select. Neither the
+     * version nor anything visitors see changes, so no {@code If-Match}.
+     */
+    @RolesAllowed({"admin", "editor"})
+    @Consumes(MediaType.APPLICATION_JSON)
+    @PUT
+    @Path("ai-allowed")
+    public AiAllowedResult setAiAllowed(
+            @QueryParam("kind") @Parameter(schema = @Schema(type = SchemaType.STRING,
+                    enumeration = {"image", "audio", "video", "pdf"})) String kind,
+            @QueryParam("visibility") @Parameter(schema = @Schema(type = SchemaType.STRING,
+                    enumeration = {"public", "protected"})) String visibility,
+            @QueryParam("q") String search,
+            @QueryParam("aiAllowed") @Parameter(schema = @Schema(type = SchemaType.BOOLEAN)) String aiAllowed,
+            @QueryParam("altAi") @Parameter(schema = @Schema(type = SchemaType.BOOLEAN)) String altAi,
+            @QueryParam("altMissing") @Parameter(schema = @Schema(type = SchemaType.BOOLEAN)) String altMissing,
+            @QueryParam("stock") @Parameter(schema = @Schema(type = SchemaType.BOOLEAN)) String stock,
+            AiAllowedInput input) {
+        return media.setAiAllowed(caller.viewer(),
+                filter(kind, visibility, search, aiAllowed, altAi, altMissing, stock), ApiParams.required(input));
+    }
+
+    private static MediaFilter filter(String kind, String visibility, String search, String aiAllowed,
+            String altAi, String altMissing, String stock) {
+        return new MediaFilter(ApiParams.parse(MediaKind.class, kind, "kind"),
+                ApiParams.parse(MediaVisibility.class, visibility, "visibility"), search,
+                ApiParams.bool(aiAllowed, "aiAllowed"), ApiParams.bool(altAi, "altAi"),
+                ApiParams.bool(altMissing, "altMissing"), ApiParams.bool(stock, "stock"));
     }
 
     /**
@@ -136,6 +179,18 @@ public class MediaApi {
             @HeaderParam(HttpHeaders.IF_MATCH) String ifMatch, MediaInput input) {
         MediaDetail detail = media.update(caller.viewer(), id, ApiParams.version(ifMatch), ApiParams.required(input));
         return ApiParams.withTag(detail, detail.version());
+    }
+
+    /**
+     * Asks the AI for an alt text (#101). Nothing is saved: the admin takes the text over with
+     * {@code PUT} and {@code altAi: true}. 409 if the AI may not describe the medium, 502 if the
+     * provider fails, 503 with {@code Retry-After} while it limits the rate.
+     */
+    @RolesAllowed("admin")
+    @POST
+    @Path("{id}/alt-suggestion")
+    public AltSuggestion suggestAlt(@PathParam("id") UUID id) {
+        return altTexts.suggest(caller.viewer(), id);
     }
 
     /** Deletes softly; refused with 409 while content refers to the medium. */

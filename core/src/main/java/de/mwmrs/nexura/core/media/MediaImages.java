@@ -136,6 +136,6 @@ public class MediaImages {
         }
         srcset.add(original + " " + media.width + "w");
         return new ImageView(src, srcset.toString(), media.width, media.height,
-                media.altText == null ? "" : media.altText);
+                media.altText == null ? "" : media.altText, media.altAi && media.altText != null);
     }
 }
