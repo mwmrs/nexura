@@ -315,6 +315,24 @@ Jede Anfrage steht im Log `nexura.ai` (Medium, Model, Kosten, Tokens, wer sie au
 der Text oder der Kontext). Ein ungültiger Key (401) oder leeres Guthaben (402) erscheint im Admin
 als Fehler.
 
+**Lauf im Hintergrund.** Admins starten unter *Medien → KI-Alternativtexte* einen Lauf, der alle
+Bilder mit „KI-Verarbeitung erlaubt“ und ohne Alternativtext beschreibt, eine Anfrage nach der
+anderen (`NEXURA_AI_MIN_INTERVAL`). Er läuft im Server weiter, auch ohne geöffnete Seite, und nach
+einem Neustart automatisch an derselben Stelle (spätestens nach 15 Minuten, wenn der alte Prozess
+nicht sauber beendet wurde). Vorhandene Texte ersetzt er nie.
+
+- **Kosten:** `NEXURA_AI_COST_LIMIT` gilt je Lauf. Geprüft wird vor jeder Anfrage; die letzte
+  Anfrage kann das Limit also um ihre eigenen Kosten (bei üblichen Modellen Bruchteile eines Cents)
+  überschreiten. Danach endet der Lauf mit „Kostenlimit erreicht“; ein neuer Lauf beginnt wieder
+  bei null. Das Ausgabenlimit des OpenRouter-Keys ist die zweite Grenze.
+- **Pausen:** ungültiger Key (401), kein Guthaben (402), eine Antwort ohne Kostenangabe, fünf
+  Fehler in Folge oder entfernter Key/Model halten den Lauf an; die Seite nennt den Grund. Nach der
+  Ursache (Key tauschen, Guthaben aufladen) mit „Fortsetzen“ weitermachen. Bei 429 wartet der Lauf
+  selbst.
+- **Log:** Start, Pause, Fortsetzen, Abbruch und Ende stehen ebenfalls in `nexura.ai`
+  (`Alt text run <id> …`), jede Anfrage mit `(run <id>)`; der Start zusätzlich im Auditlog
+  (`ai_run_started`).
+
 Lokal: `OPENROUTER_API_KEY=… NEXURA_AI_MODEL=… ./dev.sh` (die Umgebungsvariable füllt die
 Eigenschaft `openrouter_api_key`); ohne beides bleibt die Funktion aus.
 

@@ -191,16 +191,18 @@ und den gepinnten Container-Registries; die SBOM liegt jedem CI-Lauf bei.
 Drosselung), Bildverarbeitung (ein Worker, Warteschlange mit 503, Zeit- und Speichergrenze), Uploads
 (Größe, Rate je Benutzer), Volltextsuche (nur über den Index, Ergebnisse paginiert, nicht im
 Render-Cache), KI-Vorschläge (nur Admins, eine Anfrage je Klick, Zeitlimit, Bild über den
-Bildverarbeitungs-Worker), Seitenaufbau (Render-Cache für Gäste), Sitemap (höchstens 50 000 Adressen), Importer
+Bildverarbeitungs-Worker), KI-Lauf im Hintergrund (nur Admins, höchstens einer offen, eine Anfrage
+nach der anderen mit Mindestabstand, Kostenlimit je Lauf vor jeder Anfrage geprüft, 429 mit
+`Retry-After`, Pause bei 401/402, fehlenden Kosten und Fehlerserien), Seitenaufbau (Render-Cache für Gäste), Sitemap (höchstens 50 000 Adressen), Importer
 (nur von der Kommandozeile).
 
 ### Protokollierung
 
 | Ort | Inhalt | Format | Speicherung |
 |---|---|---|---|
-| Auditlog `security_event` | Anmeldung, Abmeldung, Sperren, zweiter Faktor, Re-Auth, Passwort, E-Mail, Sitzungen, vertrauenswürdige Geräte, API-Tokens, Einladungen, Benutzer, Gruppen, Rechte an Inhalten, Medien, Plugins, Themes, Kommentar-Abwehr | Zeile mit Zeit (`timestamptz`), Typ, Benutzer-ID, IP-Hash, Details (JSON) | PostgreSQL, für die App-Rolle append-only; im Backup |
+| Auditlog `security_event` | Anmeldung, Abmeldung, Sperren, zweiter Faktor, Re-Auth, Passwort, E-Mail, Sitzungen, vertrauenswürdige Geräte, API-Tokens, Einladungen, Benutzer, Gruppen, Rechte an Inhalten, Medien, Plugins, Themes, Start eines KI-Laufs, Kommentar-Abwehr | Zeile mit Zeit (`timestamptz`), Typ, Benutzer-ID, IP-Hash, Details (JSON) | PostgreSQL, für die App-Rolle append-only; im Backup |
 | Log `nexura.auth.failure` | fehlgeschlagene Anmeldungen | `login failed ip=… reason=…` | stdout des Containers (Fail2ban) |
-| Log `nexura.ai` | jede Anfrage an OpenRouter (#101) | `Alt text for medium <id> by <model> (user <id>): cost …, … tokens` bzw. Fehlerart | stdout; ohne Text und Kontext |
+| Log `nexura.ai` | jede Anfrage an OpenRouter sowie Start, Pause, Fortsetzen, Abbruch und Ende eines Laufs (#101) | `Alt text for medium <id> by <model> (user <id>` bzw. `run <id>): cost …, … tokens` bzw. Fehlerart; `Alt text run <id> …` | stdout; ohne Text und Kontext |
 | Log `nexura.authz.refused` | Abweisungen mit 403 (Rollen, Rechte, CSRF der API, Origin) | `refused status=403 method=… path=… user=…` | stdout |
 | Anwendungslog | Start, Warnungen, Fehler mit Korrelations-ID | Quarkus-Text mit Zeitzonen-Offset | stdout |
 | Logs von PostgreSQL und Garage | eigene Betriebsmeldungen | jeweiliges Format | stdout |
@@ -263,7 +265,7 @@ Anforderungstexte: [V2 im ASVS 5.0.0](https://github.com/OWASP/ASVS/blob/v5.0.0/
 | V2.3.2 | 2 | ✅ | Grenzen wie dokumentiert umgesetzt und getestet (`LoginThrottleTest`, `ContentApiTest.listIsPagedAndValidated`, `CommentsTest`). |
 | V2.3.3 | 2 | ✅ | Schreibvorgänge je Service in einer Transaktion; Importer je Schritt (Medien je Medium); Auditlog in eigener Transaktion. |
 | V2.3.4 | 2 | ✅ | Optimistisches Locking mit `If-Match` (428/409) für Inhalte, Terme, Benutzer, Gruppen, Menüs; Zeilensperren für Benutzer (`ContentApiTest.createReadAndUpdateWithOptimisticLocking`). |
-| V2.4.1 | 2 | ✅ | Drosselung für Anmeldung, zweiten Faktor, Reset und Token (`LoginThrottle`), Rate-Limits für Uploads und Kommentare, Grenzen für Listen und Suche. |
+| V2.4.1 | 2 | ✅ | Drosselung für Anmeldung, zweiten Faktor, Reset und Token (`LoginThrottle`), Rate-Limits für Uploads und Kommentare, Grenzen für Listen und Suche; KI-Lauf mit Mindestabstand und Kostenlimit (#101). |
 
 ### V3 Web Frontend Security
 

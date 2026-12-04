@@ -12,6 +12,7 @@ import de.mwmrs.nexura.core.ai.OpenRouterProtocol.Text;
 import de.mwmrs.nexura.core.ai.OpenRouterTransport;
 import de.mwmrs.nexura.core.media.ImageProcessor;
 import de.mwmrs.nexura.core.media.Media;
+import de.mwmrs.nexura.core.media.MediaBusyException;
 import de.mwmrs.nexura.core.media.MediaStorage;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -87,21 +88,38 @@ public class AltTexts {
         if (media.altText != null && !media.altText.isBlank() && !media.altAi) {
             throw new AiUnavailableException(Reason.HAS_ALT);
         }
+        return candidate(media);
+    }
+
+    /** What is sent for this medium; inside a transaction. */
+    Candidate candidate(Media media) {
         return new Candidate(media.id, media.publicId, media.storageKey,
                 context.of(media.id, media.publicId, media.caption));
     }
 
+    String model() {
+        return settings.model().orElseThrow();
+    }
+
     /**
-     * Scales the image and asks the provider; outside any transaction. A missing file or a
-     * connection error is a {@link Kind#FAILED} failure; a busy image worker is thrown.
+     * Scales the image and asks the provider; outside any transaction. A missing or damaged file,
+     * a storage or a connection error is a {@link Kind#FAILED} failure; a busy image worker is thrown.
      */
     Outcome describe(Candidate candidate) {
-        Optional<byte[]> original = storage.get(candidate.storageKey());
-        if (original.isEmpty()) {
-            return new Failure(Kind.FAILED, Optional.empty(), "file missing");
+        byte[] webp;
+        try {
+            Optional<byte[]> original = storage.get(candidate.storageKey());
+            if (original.isEmpty()) {
+                return new Failure(Kind.FAILED, Optional.empty(), "file missing");
+            }
+            webp = images.fit(original.get(), BOX);
+        } catch (MediaBusyException e) {
+            throw e;
+        } catch (RuntimeException e) {
+            // A damaged file or a storage error: this image fails, a run goes on with the next.
+            return new Failure(Kind.FAILED, Optional.empty(), e.getClass().getSimpleName());
         }
-        byte[] webp = images.fit(original.get(), BOX);
-        String request = OpenRouterProtocol.request(settings.model().orElseThrow(), candidate.context(), webp);
+        String request = OpenRouterProtocol.request(model(), candidate.context(), webp);
         try {
             return OpenRouterProtocol.read(transport.send(request));
         } catch (IOException e) {

@@ -120,6 +120,69 @@
           }
         }
       },
+      "AltTextRun" : {
+        "type" : "object",
+        "required" : [ "id", "status", "model", "costLimit", "costSpent", "total", "processed", "written", "failed", "startedAt" ],
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "status" : {
+            "$ref" : "#/components/schemas/RunStatus"
+          },
+          "pauseReason" : {
+            "$ref" : "#/components/schemas/RunPauseReason"
+          },
+          "model" : {
+            "type" : "string"
+          },
+          "costLimit" : {
+            "type" : "number"
+          },
+          "costSpent" : {
+            "type" : "number"
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "processed" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "written" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "failed" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "startedAt" : {
+            "$ref" : "#/components/schemas/OffsetDateTime"
+          },
+          "finishedAt" : {
+            "$ref" : "#/components/schemas/OffsetDateTime"
+          }
+        }
+      },
+      "AltTextRunState" : {
+        "type" : "object",
+        "required" : [ "configured", "candidates" ],
+        "properties" : {
+          "configured" : {
+            "type" : "boolean"
+          },
+          "candidates" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "run" : {
+            "$ref" : "#/components/schemas/AltTextRun"
+          }
+        }
+      },
       "ApiTokenCreated" : {
         "type" : "object",
         "required" : [ "token", "summary" ],
@@ -1327,6 +1390,14 @@
         "type" : "string",
         "enum" : [ "admin", "editor", "author", "contributor", "member" ]
       },
+      "RunPauseReason" : {
+        "type" : "string",
+        "enum" : [ "admin", "key_invalid", "no_credits", "cost_unknown", "errors", "not_configured" ]
+      },
+      "RunStatus" : {
+        "type" : "string",
+        "enum" : [ "running", "paused", "done", "limit_reached", "cancelled" ]
+      },
       "Seo" : {
         "type" : "object",
         "properties" : {
@@ -1660,6 +1731,139 @@
   },
   "openapi" : "3.1.0",
   "paths" : {
+    "/api/v1/ai/alt-text/run" : {
+      "get" : {
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AltTextRunState"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "summary" : "State",
+        "tags" : [ "Ai Api" ],
+        "security" : [ {
+          "SecurityScheme" : [ "admin" ]
+        } ]
+      },
+      "post" : {
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AltTextRunState"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "summary" : "Start",
+        "tags" : [ "Ai Api" ],
+        "security" : [ {
+          "SecurityScheme" : [ "admin" ]
+        } ]
+      }
+    },
+    "/api/v1/ai/alt-text/run/cancel" : {
+      "post" : {
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AltTextRunState"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "summary" : "Cancel",
+        "tags" : [ "Ai Api" ],
+        "security" : [ {
+          "SecurityScheme" : [ "admin" ]
+        } ]
+      }
+    },
+    "/api/v1/ai/alt-text/run/pause" : {
+      "post" : {
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AltTextRunState"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "summary" : "Pause",
+        "tags" : [ "Ai Api" ],
+        "security" : [ {
+          "SecurityScheme" : [ "admin" ]
+        } ]
+      }
+    },
+    "/api/v1/ai/alt-text/run/resume" : {
+      "post" : {
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AltTextRunState"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "summary" : "Resume",
+        "tags" : [ "Ai Api" ],
+        "security" : [ {
+          "SecurityScheme" : [ "admin" ]
+        } ]
+      }
+    },
     "/api/v1/auth/logout" : {
       "post" : {
         "responses" : {

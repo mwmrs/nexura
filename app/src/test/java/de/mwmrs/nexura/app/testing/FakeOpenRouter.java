@@ -27,10 +27,15 @@ public class FakeOpenRouter implements OpenRouterTransport {
 
     private final ConcurrentLinkedDeque<Reply> replies = new ConcurrentLinkedDeque<>();
     private final List<String> requests = new CopyOnWriteArrayList<>();
+    private final ConcurrentLinkedDeque<Runnable> hooks = new ConcurrentLinkedDeque<>();
 
     @Override
     public Reply send(String json) {
         requests.add(json);
+        Runnable hook = hooks.poll();
+        if (hook != null) {
+            hook.run();
+        }
         Reply reply = replies.poll();
         return reply != null ? reply : text(DEFAULT_TEXT, "0.0001");
     }
@@ -40,7 +45,13 @@ public class FakeOpenRouter implements OpenRouterTransport {
         replies.addAll(List.of(next));
     }
 
+    /** Runs once while the next request waits for its answer, e.g. to change data meanwhile. */
+    public void whenAsked(Runnable hook) {
+        hooks.add(hook);
+    }
+
     public void reset() {
+        hooks.clear();
         replies.clear();
         requests.clear();
     }

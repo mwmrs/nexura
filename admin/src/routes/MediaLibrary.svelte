@@ -18,7 +18,7 @@
   import ConfirmDialog from '../lib/ui/ConfirmDialog.svelte';
   import UploadZone from '../lib/media/UploadZone.svelte';
   import { Resource } from '../lib/resource.svelte';
-  import type { Router } from '../lib/router.svelte';
+  import { BASE, type Router } from '../lib/router.svelte';
   import { session } from '../lib/session.svelte';
   import Alert from '../lib/ui/Alert.svelte';
   import Pagination from '../lib/ui/Pagination.svelte';
@@ -127,7 +127,12 @@
   }
 </script>
 
-<h1 class="mb-4 text-2xl font-semibold">{t('media.title')}</h1>
+<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+  <h1 class="text-2xl font-semibold">{t('media.title')}</h1>
+  {#if session.me?.role === 'admin'}
+    <a href="{BASE}/media/ai" class="text-primary underline">{t('media.aiRunLink')}</a>
+  {/if}
+</div>
 
 {#if mayUpload(session.me?.role)}
   <div class="mb-4">

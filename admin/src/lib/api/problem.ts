@@ -15,6 +15,7 @@ const AI_PROBLEMS: Record<string, MessageKey> = {
   'urn:nexura:problem:ai-no-credits': 'media.aiNoCredits',
   'urn:nexura:problem:ai-rate-limited': 'media.aiRateLimited',
   'urn:nexura:problem:ai-failed': 'media.aiFailed',
+  'urn:nexura:problem:ai-run-state': 'aiRun.stateConflict',
 };
 
 export interface FieldError {

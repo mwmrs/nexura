@@ -151,6 +151,16 @@ public class Fixtures {
                 .executeUpdate();
     }
 
+    /** Runs a statement, e.g. to set state that no API leads to; positional parameters ?1, ?2, … */
+    @Transactional
+    public int sql(String statement, Object... parameters) {
+        var query = entityManager.createNativeQuery(statement);
+        for (int i = 0; i < parameters.length; i++) {
+            query.setParameter(i + 1, parameters[i]);
+        }
+        return query.executeUpdate();
+    }
+
     /** Storage key of a medium, also of a deleted one. */
     @Transactional
     public String storageKey(UUID mediaId) {

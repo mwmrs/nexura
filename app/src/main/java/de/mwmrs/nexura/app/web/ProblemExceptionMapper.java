@@ -2,6 +2,7 @@ package de.mwmrs.nexura.app.web;
 
 import de.mwmrs.nexura.core.admin.ActionForbiddenException;
 import de.mwmrs.nexura.core.admin.AiProviderException;
+import de.mwmrs.nexura.core.admin.AiRunStateException;
 import de.mwmrs.nexura.core.admin.AiUnavailableException;
 import de.mwmrs.nexura.core.admin.MediaInUseException;
 import de.mwmrs.nexura.core.admin.UnknownRecordException;
@@ -75,6 +76,14 @@ public class ProblemExceptionMapper {
     public Response mapAiUnavailable(AiUnavailableException e) {
         return Response.status(409).type(Problem.MEDIA_TYPE)
                 .entity(Problem.ai(e.reason().code(), 409, "AI unavailable"))
+                .build();
+    }
+
+    /** A run cannot change to the asked state, e.g. a second one while one is open (#101). */
+    @ServerExceptionMapper
+    public Response mapAiRunState(AiRunStateException e) {
+        return Response.status(409).type(Problem.MEDIA_TYPE)
+                .entity(Problem.ai("run-state", 409, "AI run state"))
                 .build();
     }
 
