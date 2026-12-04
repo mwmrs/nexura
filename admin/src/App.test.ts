@@ -9,7 +9,12 @@ function me(role: string) {
 function renderWith(body: unknown) {
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () => Response.json(body)),
+    // Only the session; the overview's own requests answer 404 (it stays usable without them).
+    vi.fn(async (request: Request) =>
+      new URL(request.url).pathname === '/api/v1/auth/me'
+        ? Response.json(body)
+        : new Response(null, { status: 404 }),
+    ),
   );
   return render(App);
 }

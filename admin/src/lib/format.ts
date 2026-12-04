@@ -49,3 +49,23 @@ export function fromLocalInput(value: string): string | undefined {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
 }
+
+const NUMBER = new Intl.NumberFormat('de-DE');
+const UNITS = ['Byte', 'KB', 'MB', 'GB', 'TB'] as const;
+
+/** A count with German digit grouping. */
+export function count(value: number): string {
+  return NUMBER.format(value);
+}
+
+/** A size in bytes with a decimal unit (1 KB = 1000 bytes), one decimal from KB on. */
+export function bytes(value: number): string {
+  let size = value;
+  let unit = 0;
+  while (size >= 1000 && unit < UNITS.length - 1) {
+    size /= 1000;
+    unit++;
+  }
+  const digits = unit === 0 ? 0 : 1;
+  return `${new Intl.NumberFormat('de-DE', { maximumFractionDigits: digits }).format(size)} ${UNITS[unit]}`;
+}

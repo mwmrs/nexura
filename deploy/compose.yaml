@@ -39,6 +39,9 @@ services:
     build:
       context: ..
       dockerfile: deploy/Dockerfile
+      args:
+        # Shown in the admin overview: NEXURA_COMMIT=$(git rev-parse --short HEAD) docker compose build
+        NEXURA_COMMIT: ${NEXURA_COMMIT:-unknown}
     image: ${NEXURA_IMAGE:-nexura:local}
     user: "10001:10001"
     depends_on:
