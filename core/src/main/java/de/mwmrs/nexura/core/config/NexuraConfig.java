@@ -3,6 +3,7 @@ package de.mwmrs.nexura.core.config;
 import io.smallrye.config.ConfigMapping;
 import io.smallrye.config.WithDefault;
 import io.smallrye.config.WithName;
+import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
@@ -58,6 +59,34 @@ public interface NexuraConfig {
     String clientIpHeader();
 
     Admin admin();
+
+    /** AI suggestions for alternative texts through OpenRouter (#101, SPEC §11). */
+    Ai ai();
+
+    /**
+     * OpenRouter (#101). The host is fixed in code; without key or model the feature is not
+     * configured and every call is refused.
+     */
+    interface Ai {
+
+        /** API key from the secret {@code openrouter_api_key}. */
+        Optional<String> apiKey();
+
+        /** Fixed model ID such as {@code vendor/model}; no automatic routing. */
+        Optional<String> model();
+
+        /** Most a background run may spend, in OpenRouter credits (US dollars). */
+        @WithDefault("1.00")
+        BigDecimal costLimit();
+
+        /** Least time between two requests of a run. */
+        @WithDefault("PT2S")
+        Duration minInterval();
+
+        /** Time a request may take, including the answer. */
+        @WithDefault("PT60S")
+        Duration timeout();
+    }
 
     /** Admin area (SPEC §13.4). */
     interface Admin {

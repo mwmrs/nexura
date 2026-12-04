@@ -471,6 +471,19 @@ class MediaApiTest {
         assertFalse(text.jsonPath().getBoolean("altAi"));
     }
 
+    /** #101: without key and model nothing goes out, and the admin knows why. */
+    @Test
+    void aiSuggestionsNeedAKeyAndAModel() throws IOException {
+        ExtractableResponse<Response> me = as("admin").get("/api/v1/auth/me");
+        assertFalse(me.jsonPath().getBoolean("ai.key"));
+        assertFalse(me.jsonPath().getBoolean("ai.model"));
+        UUID image = upload("admin", P + "ohne-ki", "plain.webp", "public");
+        ExtractableResponse<Response> refused = as("admin").api("POST", MEDIA + "/" + image + "/alt-suggestion", null,
+                null);
+        assertEquals(409, refused.statusCode());
+        assertEquals("urn:nexura:problem:ai-not-configured", refused.jsonPath().getString("type"));
+    }
+
     @Test
     void stockAndMissingAltFilters() {
         String marker = UUID.randomUUID().toString();

@@ -301,7 +301,10 @@ public class MediaManager {
             violations.add(new Violation("visibility", "is required"));
         }
         Lists.throwIfAny(violations);
-        if (!Objects.equals(media.altText, alt)) {
+        if (Boolean.TRUE.equals(input.altAi()) && viewer.isAdmin() && media.aiAllowed && alt != null) {
+            // An admin took over an AI suggestion unchanged (#101).
+            media.altAi = true;
+        } else if (!Objects.equals(media.altText, alt)) {
             // A person changed the text, so it is no longer the AI's (#101).
             media.altAi = false;
         }

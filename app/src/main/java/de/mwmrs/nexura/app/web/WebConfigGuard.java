@@ -1,6 +1,7 @@
 package de.mwmrs.nexura.app.web;
 
 import de.mwmrs.nexura.core.admin.MediaUploads;
+import de.mwmrs.nexura.core.ai.AiSettings;
 import de.mwmrs.nexura.core.auth.KeyRing;
 import de.mwmrs.nexura.core.config.NexuraConfig;
 import de.mwmrs.nexura.core.site.SecurityTxt;
@@ -46,6 +47,9 @@ public class WebConfigGuard {
         if (LaunchMode.current() != LaunchMode.NORMAL) {
             return;
         }
+        if (config.ai().apiKey().filter(key -> !key.isBlank()).isPresent() && config.ai().model().isEmpty()) {
+            LOG.warn("The OpenRouter key is set but nexura.ai.model is not: AI alt texts stay off");
+        }
         if (config.securityTxt().contact().isEmpty()) {
             LOG.warn("nexura.security-txt.contact is not set, /.well-known/security.txt answers 404");
         }
@@ -68,6 +72,13 @@ public class WebConfigGuard {
         if (!KeyRing.isValid(keys.totp()) || !KeyRing.isValid(keys.ipHash()) || !KeyRing.isValid(keys.csrf())) {
             violations.add("the secrets totp_encryption_key, ip_hash_key and csrf_key must contain at least "
                     + "32 random bytes as hex");
+        }
+        NexuraConfig.Ai ai = config.ai();
+        if (ai.model().isPresent() && !AiSettings.validModel(ai.model().get())) {
+            violations.add("nexura.ai.model must name one fixed model as vendor/model, without OpenRouter routing");
+        }
+        if (ai.costLimit().signum() <= 0) {
+            violations.add("nexura.ai.cost-limit must be greater than 0");
         }
         NexuraConfig.S3 s3 = config.media().s3();
         if (s3.accessKey().isEmpty() || s3.secretKey().isEmpty()) {

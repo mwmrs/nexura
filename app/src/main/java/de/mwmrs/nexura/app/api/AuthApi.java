@@ -3,6 +3,7 @@ package de.mwmrs.nexura.app.api;
 import de.mwmrs.nexura.app.auth.SessionCookies;
 import de.mwmrs.nexura.app.web.ClientAddress;
 import de.mwmrs.nexura.core.admin.UserManager;
+import de.mwmrs.nexura.core.ai.AiSettings;
 import de.mwmrs.nexura.core.auth.AuthService;
 import de.mwmrs.nexura.core.auth.Client;
 import de.mwmrs.nexura.core.auth.CsrfTokens;
@@ -40,11 +41,16 @@ public class AuthApi {
     /**
      * The current user, the token that state-changing API requests send as {@value ApiCsrfFilter#HEADER},
      * the admin pages of enabled plugins for the user's role, the public ID of the author
-     * photo, and the visibility of new content and uploads.
+     * photo, the visibility of new content and uploads, and whether AI alt texts are set up (#101).
      */
     public record Me(@NotNull Long id, @NotNull String username, @NotNull String displayName, @NotNull String role,
             @NotNull String csrfToken, @NotNull List<PluginPage> pluginPages, UUID photoMediaId,
-            @NotNull Visibility defaultVisibility, @NotNull MediaVisibility defaultMediaVisibility) {
+            @NotNull Visibility defaultVisibility, @NotNull MediaVisibility defaultMediaVisibility,
+            @NotNull AiStatus ai) {
+    }
+
+    /** Only whether an OpenRouter key and a valid model are configured, never the values. */
+    public record AiStatus(@NotNull Boolean key, @NotNull Boolean model) {
     }
 
     private final SecurityIdentity identity;
@@ -56,11 +62,13 @@ public class AuthApi {
     private final PluginStates plugins;
     private final UserManager userManager;
     private final NexuraConfig config;
+    private final AiSettings ai;
 
     AuthApi(SecurityIdentity identity, UserService users, AuthService auth, CsrfTokens csrf,
             ClientAddress clientAddress, RoutingContext routing, PluginStates plugins, UserManager userManager,
-            NexuraConfig config) {
+            NexuraConfig config, AiSettings ai) {
         this.config = config;
+        this.ai = ai;
         this.plugins = plugins;
         this.userManager = userManager;
         this.identity = identity;
@@ -79,7 +87,8 @@ public class AuthApi {
         List<PluginPage> pages = session.role().isStaff() ? plugins.adminPages(session.role()) : List.of();
         return new Me(user.id, user.username, user.displayName, session.role().code(),
                 csrf.forSession(session.idHash()), pages, userManager.ownPhoto(session).mediaId(),
-                Visibility.byDefault(config), MediaVisibility.byDefault(config));
+                Visibility.byDefault(config), MediaVisibility.byDefault(config),
+                new AiStatus(ai.hasKey(), ai.hasModel()));
     }
 
     @POST

@@ -36,6 +36,8 @@ create ip_hash_key            "$(hex 32)"
 create csrf_key               "$(hex 32)"
 # SMTP password of the mail account; empty if the server needs no login. Fill in by hand.
 create smtp_password          ""
+# OpenRouter API key for AI alt texts (#101); empty keeps the feature off. Fill in by hand.
+create openrouter_api_key     ""
 # Encrypts the backup repository (scripts/backup.sh). Keep a copy offline: without it
 # no backup can be restored.
 create restic_password        "$(hex 32)"

@@ -18,6 +18,9 @@ public record Problem(String type, String title, int status,
     /** Type of the 409 for deleting a medium that content still refers to (SPEC §5.4). */
     public static final String MEDIA_IN_USE = "urn:nexura:problem:media-in-use";
 
+    /** Prefix of the problem types of AI alt texts (#101), followed by the reason. */
+    public static final String AI = "urn:nexura:problem:ai-";
+
     public record FieldError(String field, String message) {
     }
 
@@ -31,6 +34,11 @@ public record Problem(String type, String title, int status,
 
     public static Problem mediaInUse() {
         return new Problem(MEDIA_IN_USE, "Medium in use", 409, null);
+    }
+
+    /** {@code urn:nexura:problem:ai-not-configured}, {@code …ai-key-invalid} etc. (#101). */
+    public static Problem ai(String reason, int status, String title) {
+        return new Problem(AI + reason, title, status, null);
     }
 
     public static Problem invalid(List<FieldError> errors) {

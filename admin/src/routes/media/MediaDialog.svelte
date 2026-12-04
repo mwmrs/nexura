@@ -13,6 +13,7 @@
     type MediaVisibility,
   } from '../../lib/media/media';
   import { Resource } from '../../lib/resource.svelte';
+  import { session } from '../../lib/session.svelte';
   import { BASE } from '../../lib/router.svelte';
   import Alert from '../../lib/ui/Alert.svelte';
   import ConfirmDialog from '../../lib/ui/ConfirmDialog.svelte';
@@ -41,6 +42,31 @@
   // Saved at once and apart from the form: the flag does not change the version (#101).
   let aiAllowed = $state(false);
   let aiBusy = $state(false);
+  // The last AI suggestion (#101); saved as AI text only if the field still holds it unchanged.
+  let suggested = $state<string | null>(null);
+  let suggesting = $state(false);
+  let aiProblem = $state<Problem | null>(null);
+  const admin = $derived(session.me?.role === 'admin');
+  // Why the admin cannot ask for a suggestion now, or '' if they can.
+  const aiBlocked = $derived.by(() => {
+    if (!media) {
+      return '';
+    }
+    const ai = session.me?.ai;
+    if (!ai?.key) {
+      return t('media.aiNoKey');
+    }
+    if (!ai.model) {
+      return t('media.aiNoModel');
+    }
+    if (!aiAllowed) {
+      return t('media.aiNotAllowed');
+    }
+    if (media.alt && !media.altAi) {
+      return t('media.aiHasAlt');
+    }
+    return '';
+  });
   let confirmOpen = $state(false);
   const errors = $derived(fieldErrors(problem));
   const general = $derived(
@@ -54,6 +80,8 @@
     if (open && media) {
       form = { alt: media.alt ?? '', caption: media.caption ?? '', visibility: media.visibility };
       aiAllowed = media.aiAllowed;
+      suggested = null;
+      aiProblem = null;
       problem = null;
     }
   });
@@ -98,6 +126,7 @@
             alt: form.alt.trim() || undefined,
             caption: form.caption.trim() || undefined,
             visibility: form.visibility,
+            altAi: suggested !== null && form.alt.trim() === suggested ? true : undefined,
           },
         }),
       );
@@ -110,6 +139,32 @@
     } finally {
       busy = false;
     }
+  }
+
+  async function suggest() {
+    if (!media) {
+      return;
+    }
+    suggesting = true;
+    aiProblem = null;
+    try {
+      const outcome = await send(
+        api.POST('/api/v1/media/{id}/alt-suggestion', { params: { path: { id: media.id } } }),
+      );
+      if (!outcome.ok) {
+        aiProblem = outcome.problem;
+        return;
+      }
+      suggested = outcome.data.alt;
+      form.alt = outcome.data.alt;
+    } finally {
+      suggesting = false;
+    }
+  }
+
+  function resetAi() {
+    suggested = null;
+    form.alt = '';
   }
 
   async function toggleAi(event: Event) {
@@ -224,13 +279,50 @@
                       bind:value={form.alt}
                     />
                   </Field>
-                  {#if media.altAi && form.alt.trim() === (media.alt ?? '')}
+                  {#if suggested !== null}
+                    <p class="-mt-2 mb-3 text-sm text-gray-600">
+                      <span class="rounded bg-gray-200 px-1.5 py-0.5 text-xs font-medium"
+                        >{form.alt.trim() === suggested
+                          ? t('media.aiSuggested')
+                          : t('media.aiSuggestedEdited')}</span
+                      >
+                      {t('media.aiSuggestedHint')}
+                    </p>
+                  {:else if media.altAi && form.alt.trim() === (media.alt ?? '')}
                     <p class="-mt-2 mb-3 text-sm text-gray-600">
                       <span class="rounded bg-gray-200 px-1.5 py-0.5 text-xs font-medium"
                         >{t('media.altAi')}</span
                       >
                       {t('media.altAiHint')}
                     </p>
+                  {/if}
+                  {#if admin}
+                    <div class="-mt-1 mb-3 flex flex-wrap items-center gap-2 text-sm">
+                      <button
+                        type="button"
+                        class="rounded border border-gray-300 px-3 py-1 hover:bg-gray-100 disabled:opacity-50"
+                        disabled={aiBlocked !== '' || suggesting}
+                        aria-describedby={aiBlocked ? `${id}-ai-blocked` : undefined}
+                        onclick={suggest}
+                        >{media.altAi ? t('media.aiRegenerate') : t('media.aiSuggest')}</button
+                      >
+                      {#if media.altAi}
+                        <button
+                          type="button"
+                          class="rounded px-3 py-1 hover:bg-gray-100"
+                          title={t('media.aiResetHint')}
+                          onclick={resetAi}>{t('media.aiReset')}</button
+                        >
+                      {/if}
+                      {#if suggesting}
+                        <span aria-live="polite" aria-busy="true">{t('media.aiSuggesting')}</span>
+                      {:else if aiBlocked}
+                        <span id="{id}-ai-blocked" class="text-gray-600">{aiBlocked}</span>
+                      {/if}
+                    </div>
+                    {#if aiProblem}
+                      <Alert message={problemMessage(aiProblem)} />
+                    {/if}
                   {/if}
                 {/if}
                 <Field id="{id}-caption" label={t('media.caption')} error={errors.caption}>

@@ -134,6 +134,15 @@ public class Fixtures {
                 .executeUpdate();
     }
 
+    /** Replaces the stored document of a content item, without rebuilding {@code content_media}. */
+    @Transactional
+    public void body(long contentId, String json) {
+        entityManager.createNativeQuery("UPDATE content SET body = CAST(?2 AS jsonb) WHERE id = ?1")
+                .setParameter(1, contentId)
+                .setParameter(2, json)
+                .executeUpdate();
+    }
+
     /** Marks the medium's alt text as an unchanged AI suggestion (#101). */
     @Transactional
     public void altAi(UUID mediaId) {

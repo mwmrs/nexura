@@ -1,9 +1,12 @@
 package de.mwmrs.nexura.app.web;
 
 import de.mwmrs.nexura.core.admin.ActionForbiddenException;
+import de.mwmrs.nexura.core.admin.AiProviderException;
+import de.mwmrs.nexura.core.admin.AiUnavailableException;
 import de.mwmrs.nexura.core.admin.MediaInUseException;
 import de.mwmrs.nexura.core.admin.UnknownRecordException;
 import de.mwmrs.nexura.core.admin.UploadLimitException;
+import de.mwmrs.nexura.core.ai.OpenRouterProtocol;
 import de.mwmrs.nexura.core.editing.ContentForbiddenException;
 import de.mwmrs.nexura.core.editing.ContentNotFoundException;
 import de.mwmrs.nexura.core.editing.InvalidInputException;
@@ -12,6 +15,7 @@ import de.mwmrs.nexura.core.media.MediaBusyException;
 import de.mwmrs.nexura.core.render.InvalidDocumentException;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
+import java.util.Locale;
 import java.util.UUID;
 import org.jboss.logging.Logger;
 import org.jboss.resteasy.reactive.server.ServerExceptionMapper;
@@ -64,6 +68,30 @@ public class ProblemExceptionMapper {
     @ServerExceptionMapper
     public Response mapMediaInUse(MediaInUseException e) {
         return Response.status(409).type(Problem.MEDIA_TYPE).entity(Problem.mediaInUse()).build();
+    }
+
+    /** The AI may not describe the medium (#101). */
+    @ServerExceptionMapper
+    public Response mapAiUnavailable(AiUnavailableException e) {
+        return Response.status(409).type(Problem.MEDIA_TYPE)
+                .entity(Problem.ai(e.reason().code(), 409, "AI unavailable"))
+                .build();
+    }
+
+    /** The AI provider failed (#101): 503 with Retry-After while it limits the rate, otherwise 502. */
+    @ServerExceptionMapper
+    public Response mapAiProvider(AiProviderException e) {
+        String reason = e.kind().name().toLowerCase(Locale.ROOT).replace('_', '-');
+        if (e.kind() == OpenRouterProtocol.Kind.RATE_LIMITED) {
+            return Response.status(503)
+                    .header("Retry-After", Long.toString(e.retryAfter().map(d -> Math.max(1, d.toSeconds())).orElse(30L)))
+                    .type(Problem.MEDIA_TYPE)
+                    .entity(Problem.ai(reason, 503, "AI provider busy"))
+                    .build();
+        }
+        return Response.status(502).type(Problem.MEDIA_TYPE)
+                .entity(Problem.ai(reason, 502, "AI provider failed"))
+                .build();
     }
 
     @ServerExceptionMapper

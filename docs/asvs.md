@@ -157,13 +157,14 @@ fallen. Das Inventar wird bei jeder Änderung an Kryptografie oder Secrets mit a
 | App | Garage `:3900` (Netz `internal`) | S3 über HTTP, Signatur v4 | Medien (Bucket `media`) |
 | App | vips (Kindprozess im Container) | Prozessargumente, Dateien in `/tmp` | Bildverarbeitung |
 | App | SMTP-Server | SMTP mit STARTTLS | Einladungen, Resets, Benachrichtigungen |
+| App | `openrouter.ai:443` (fester Host im Code, #101) | HTTPS mit Zertifikatsprüfung (JDK), ohne Weiterleitungen, API-Key aus Docker Secret | KI-Alternativtexte; nur Bilder mit Freigabe, verkleinert, nur Endpunkte ohne Datenspeicherung |
 | Docker (Healthcheck) | App `:9000` (nur im Container) | HTTP | `/q/health` |
 | Browser (nach Klick) | YouTube (nocookie), Vimeo, Datawrapper | HTTPS (iframe) | Embeds; die App selbst ruft diese Dienste nie auf |
 | Importer (einmalig) | WordPress-Datenbank, Uploads-Verzeichnis, angegebene weitere Verzeichnisse | JDBC (nur lesend), Dateisystem | Migration (SPEC §16) |
 | Backup-Container | PostgreSQL, Garage, lokales Verzeichnis | wie oben | `scripts/backup.sh` |
 
 Benutzer können keine Adressen angeben, die der Server abruft (kein oEmbed, keine Link-Vorschau,
-keine Webhooks). PostgreSQL und Garage haben keinen Zugang zum Internet.
+keine Webhooks); auch die Adresse von OpenRouter ist fest. PostgreSQL und Garage haben keinen Zugang zum Internet.
 
 ### Datenklassifizierung
 
@@ -172,6 +173,7 @@ keine Webhooks). PostgreSQL und Garage haben keinen Zugang zum Internet.
 | Geheim | Passwörter, TOTP-Secrets, Recovery-Codes, Tokens, Schlüssel, Backup-Passwort | nie im Klartext gespeichert (Hash oder AES-GCM) bzw. nur als Docker Secret; nie in Logs, URLs (außer kurz im Mail-Link) oder API-Antworten; Re-Auth vor Änderung |
 | Personenbezogen | E-Mail-Adressen, Namen, Sitzungen und vertrauenswürdige Geräte (Gerät, Zeit), IP-Adressen, Kommentare | E-Mail nur für Admins und die Person selbst; IP-Adressen nur als täglich wechselnder HMAC; in Logs personenbezogen nur die IP bei Fehlanmeldungen (Fail2ban) und die Benutzer-ID bei Abweisungen; Auditlog append-only; Backup verschlüsselt |
 | Eingeschränkte Inhalte | Inhalte und Medien mit Sichtbarkeit `members`/`restricted` | `AccessControl` in jeder Abfrage, 404 wie fehlend, `private, no-store`, nie im Render-Cache, Feeds oder Sitemap; geschützte Medien nur über die App |
+| An Dritte (#101) | verkleinerte Bilder mit „KI-Verarbeitung erlaubt“, Titel und Bildunterschriften öffentlicher und Mitglieder-Inhalte, die sie verwenden | nur auf ausdrückliche Freigabe je Medium durch Admin oder Editor (Bestand und geschützte Uploads ohne), nie Inhalte mit `restricted`, nur Endpunkte ohne Datenspeicherung (`provider.zdr`), nur Admins lösen Anfragen aus |
 | Öffentlich | veröffentlichte öffentliche Inhalte, öffentliche Medien | Integrität über Rechte und optimistisches Locking; Caching erlaubt |
 
 Aufbewahrung: Sitzungen und vertrauenswürdige Geräte bis zum Ablauf, Einmal-Tokens bis zum Ablauf, Auditlog unbegrenzt (append-only),
@@ -188,7 +190,8 @@ und den gepinnten Container-Registries; die SBOM liegt jedem CI-Lauf bei.
 **Aufwändige Funktionen** und ihr Schutz: Passwort-Hashing (höchstens `max-concurrent` gleichzeitig,
 Drosselung), Bildverarbeitung (ein Worker, Warteschlange mit 503, Zeit- und Speichergrenze), Uploads
 (Größe, Rate je Benutzer), Volltextsuche (nur über den Index, Ergebnisse paginiert, nicht im
-Render-Cache), Seitenaufbau (Render-Cache für Gäste), Sitemap (höchstens 50 000 Adressen), Importer
+Render-Cache), KI-Vorschläge (nur Admins, eine Anfrage je Klick, Zeitlimit, Bild über den
+Bildverarbeitungs-Worker), Seitenaufbau (Render-Cache für Gäste), Sitemap (höchstens 50 000 Adressen), Importer
 (nur von der Kommandozeile).
 
 ### Protokollierung
@@ -197,6 +200,7 @@ Render-Cache), Seitenaufbau (Render-Cache für Gäste), Sitemap (höchstens 50 0
 |---|---|---|---|
 | Auditlog `security_event` | Anmeldung, Abmeldung, Sperren, zweiter Faktor, Re-Auth, Passwort, E-Mail, Sitzungen, vertrauenswürdige Geräte, API-Tokens, Einladungen, Benutzer, Gruppen, Rechte an Inhalten, Medien, Plugins, Themes, Kommentar-Abwehr | Zeile mit Zeit (`timestamptz`), Typ, Benutzer-ID, IP-Hash, Details (JSON) | PostgreSQL, für die App-Rolle append-only; im Backup |
 | Log `nexura.auth.failure` | fehlgeschlagene Anmeldungen | `login failed ip=… reason=…` | stdout des Containers (Fail2ban) |
+| Log `nexura.ai` | jede Anfrage an OpenRouter (#101) | `Alt text for medium <id> by <model> (user <id>): cost …, … tokens` bzw. Fehlerart | stdout; ohne Text und Kontext |
 | Log `nexura.authz.refused` | Abweisungen mit 403 (Rollen, Rechte, CSRF der API, Origin) | `refused status=403 method=… path=… user=…` | stdout |
 | Anwendungslog | Start, Warnungen, Fehler mit Korrelations-ID | Quarkus-Text mit Zeitzonen-Offset | stdout |
 | Logs von PostgreSQL und Garage | eigene Betriebsmeldungen | jeweiliges Format | stdout |
@@ -231,7 +235,7 @@ Anforderungstexte: [V1 im ASVS 5.0.0](https://github.com/OWASP/ASVS/blob/v5.0.0/
 | V1.3.3 | 2 | ✅ | Längen- und Zeichengrenzen vor gefährlichen Kontexten: Slugs (Muster), Anzeigenamen ohne Steuerzeichen, Dateinamen (`MediaManager`), Log-Zeilen (`RefusalLog`). |
 | V1.3.4 | 2 | ✅ | SVG wird nicht angenommen (Dateisignatur-Allowlist, `FileSignature`; `MediaApiTest`). |
 | V1.3.5 | 2 | ✅ | Kein Markdown, BBCode oder benutzerdefiniertes CSS; Kommentare sind reiner Text; Theme-Einstellungen gegen `SettingsSchema`. |
-| V1.3.6 | 2 | ✅ | Die App ruft keine Adressen aus Benutzereingaben ab (Embeds ohne oEmbed, `EmbedsTest`); einzige ausgehende Verbindungen: PostgreSQL, Garage, SMTP aus der Konfiguration. |
+| V1.3.6 | 2 | ✅ | Die App ruft keine Adressen aus Benutzereingaben ab (Embeds ohne oEmbed, `EmbedsTest`); einzige ausgehende Verbindungen: PostgreSQL, Garage, SMTP aus der Konfiguration und `openrouter.ai` (Adresse fest im Code, #101). |
 | V1.3.7 | 2 | ✅ | Templates nur aus Theme-Dateien (`ThemeTemplateLocator`), nie aus Inhalten oder Einstellungen; Themes werden nicht im Admin bearbeitet. |
 | V1.3.8 | 2 | ➖ | Kein JNDI-Lookup mit Benutzerdaten. |
 | V1.3.9 | 2 | ➖ | Kein Memcache. |
@@ -503,7 +507,7 @@ Anforderungstexte: [V12 im ASVS 5.0.0](https://github.com/OWASP/ASVS/blob/v5.0.0
 | V12.2.1 | 1 | ✅ | Website nur über HTTPS hinter dem Proxy; HSTS; Mail-Links nur `https` (`WebConfigGuardTest`). |
 | V12.2.2 | 1 | ✅ | Öffentliche Zertifikate am Reverse Proxy (z. B. Let's Encrypt über Caddy); Testsystem mit eigener CA ist kein Produktivbetrieb. |
 | V12.3.1 | 2 | ⚠️ | SMTP mit STARTTLS (Standard `REQUIRED`); App, PostgreSQL und Garage sprechen unverschlüsselt im internen Docker-Netz (Entscheidung M8.4: ein Host, `internal: true`, kein Internetzugang, nur die drei Dienste). Bei Betrieb über mehrere Hosts ist TLS Pflicht. |
-| V12.3.2 | 2 | ✅ | SMTP-TLS mit Zertifikatsprüfung (Quarkus Mailer, kein `trust-all`). |
+| V12.3.2 | 2 | ✅ | SMTP-TLS mit Zertifikatsprüfung (Quarkus Mailer, kein `trust-all`); OpenRouter über HTTPS mit der Zertifikatsprüfung des JDK-HTTP-Clients (#101). |
 | V12.3.3 | 2 | ⚠️ | Siehe V12.3.1 (Garage-S3 intern über HTTP). |
 | V12.3.4 | 2 | ➖ | Intern kein TLS (siehe V12.3.1). |
 
@@ -514,10 +518,10 @@ Anforderungstexte: [V13 im ASVS 5.0.0](https://github.com/OWASP/ASVS/blob/v5.0.0
 | ID | L | Status | Umsetzung, Nachweis oder Begründung |
 |---|---|---|---|
 | V13.1.1 | 2 | ✅ | Kommunikationsbeziehungen unter „Kommunikation“. |
-| V13.2.1 | 2 | ✅ | PostgreSQL mit Passwort (SCRAM-SHA-256), Garage mit S3-Schlüssel, SMTP mit Anmeldung; alle aus Docker Secrets. |
+| V13.2.1 | 2 | ✅ | PostgreSQL mit Passwort (SCRAM-SHA-256), Garage mit S3-Schlüssel, SMTP mit Anmeldung, OpenRouter mit API-Key; alle aus Docker Secrets. |
 | V13.2.2 | 2 | ✅ | Getrennte Rollen `nexura_app` (nur DML) und `nexura_migrator`, S3-Schlüssel nur für `media`, Container ohne Root und Capabilities (`DatabaseRolesTest`). |
 | V13.2.3 | 2 | ✅ | Alle Zugangsdaten werden von `init-secrets.sh` zufällig erzeugt; `ProductionConfigGuard` verhindert gleiche Rollen. |
-| V13.2.4 | 2 | ✅ | Ausgehende Ziele sind fest konfiguriert (PostgreSQL, Garage, SMTP); keine Abrufe aus Benutzereingaben (V1.3.6). |
+| V13.2.4 | 2 | ✅ | Ausgehende Ziele sind fest konfiguriert (PostgreSQL, Garage, SMTP) bzw. fest im Code (`openrouter.ai`); keine Abrufe aus Benutzereingaben (V1.3.6). |
 | V13.2.5 | 2 | ✅ | PostgreSQL und Garage im internen Netz ohne Internet; Dateien nur aus Bucket, Theme-Verzeichnis (schreibgeschützt) und `/tmp`. |
 | V13.3.1 | 2 | 🟡 | Docker Secrets (Dateien unter `/run/secrets`, Host-Verzeichnis 0700) statt eines Key Vaults; Erzeugung durch `init-secrets.sh`, Ablage und Rotation in docs/operations.md. Für eine Selbsthosting-Installation auf einem Host angemessen. |
 | V13.3.2 | 2 | ✅ | Jeder Container bekommt nur seine Secrets (`deploy/compose.yaml`). |
@@ -556,7 +560,7 @@ Anforderungstexte: [V15 im ASVS 5.0.0](https://github.com/OWASP/ASVS/blob/v5.0.0
 | V15.2.2 | 2 | ✅ | Grenzen für Argon2 (`max-concurrent`), vips (Worker, Zeit, Speicher), Uploads, Listen, Suche, Render-Cache (`PasswordHasherTest`, `MediaApiTest`). |
 | V15.2.3 | 2 | ✅ | Seed-Daten, Test-Plugin und Swagger UI sind nicht im Produktions-Image (Flyway-Orte zur Build-Zeit, Testklassen, `swagger-ui.always-include=false`). |
 | V15.3.1 | 1 | ✅ | API-Antworten sind DTOs mit den nötigen Feldern; Templates erhalten View-Records (ArchUnit `TEMPLATE_DATA_HAS_NO_ENTITIES`). |
-| V15.3.2 | 2 | ➖ | Keine ausgehenden HTTP-Aufrufe an fremde Adressen (S3 intern mit festem Endpunkt). |
+| V15.3.2 | 2 | ✅ | Einziger ausgehender HTTP-Aufruf an Dritte ist OpenRouter (#101): fester Endpunkt, Weiterleitungen aus (`Redirect.NEVER`), Antwort höchstens 1 MiB, Zeitlimit; S3 intern mit festem Endpunkt. |
 | V15.3.3 | 2 | ✅ | Eingaben als Records mit festen Feldern (unbekannte JSON-Felder werden nicht gebunden); schreibbare Felder je Rolle in `ContentEditor`/`UserManager`, Eigentümer, Version und Zeitstempel setzt nur der Server. |
 | V15.3.4 | 2 | ✅ | Client-IP vom Socket aus, Header nur von vertrauenswürdigen Proxies (`ClientAddressTest`). |
 | V15.3.5 | 2 | ✅ | Statisch typisiert (Java); im Admin TypeScript im strikten Modus mit `svelte-check`. |

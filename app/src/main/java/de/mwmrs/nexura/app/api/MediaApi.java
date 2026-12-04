@@ -2,6 +2,8 @@ package de.mwmrs.nexura.app.api;
 
 import de.mwmrs.nexura.core.admin.AiAllowedInput;
 import de.mwmrs.nexura.core.admin.AiAllowedResult;
+import de.mwmrs.nexura.core.admin.AltSuggestion;
+import de.mwmrs.nexura.core.admin.AltTexts;
 import de.mwmrs.nexura.core.admin.MediaDetail;
 import de.mwmrs.nexura.core.admin.MediaFilter;
 import de.mwmrs.nexura.core.admin.MediaInput;
@@ -52,10 +54,12 @@ import org.jboss.resteasy.reactive.multipart.FileUpload;
 public class MediaApi {
 
     private final MediaManager media;
+    private final AltTexts altTexts;
     private final Caller caller;
 
-    MediaApi(MediaManager media, Caller caller) {
+    MediaApi(MediaManager media, AltTexts altTexts, Caller caller) {
         this.media = media;
+        this.altTexts = altTexts;
         this.caller = caller;
     }
 
@@ -175,6 +179,18 @@ public class MediaApi {
             @HeaderParam(HttpHeaders.IF_MATCH) String ifMatch, MediaInput input) {
         MediaDetail detail = media.update(caller.viewer(), id, ApiParams.version(ifMatch), ApiParams.required(input));
         return ApiParams.withTag(detail, detail.version());
+    }
+
+    /**
+     * Asks the AI for an alt text (#101). Nothing is saved: the admin takes the text over with
+     * {@code PUT} and {@code altAi: true}. 409 if the AI may not describe the medium, 502 if the
+     * provider fails, 503 with {@code Retry-After} while it limits the rate.
+     */
+    @RolesAllowed("admin")
+    @POST
+    @Path("{id}/alt-suggestion")
+    public AltSuggestion suggestAlt(@PathParam("id") UUID id) {
+        return altTexts.suggest(caller.viewer(), id);
     }
 
     /** Deletes softly; refused with 409 while content refers to the medium. */

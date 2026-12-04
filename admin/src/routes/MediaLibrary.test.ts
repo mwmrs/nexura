@@ -441,4 +441,112 @@ describe('MediaLibrary', () => {
     });
     expect(within(dialog).queryByText('Alternativtext von KI')).toBeNull();
   });
+  it('suggests an alt text and saves it as AI text only while unchanged', async () => {
+    signIn('admin');
+    const requests = stubApi((request, path) => {
+      if (path.pathname.endsWith('/usage')) {
+        return Response.json({ items: [], total: 0, hidden: 0, photoUsers: 0 });
+      }
+      if (path.pathname.endsWith('/alt-suggestion')) {
+        return Response.json({ alt: 'Junge mit Torte' });
+      }
+      return request.method === 'PUT'
+        ? Response.json(medium())
+        : page([medium({ alt: undefined, aiAllowed: true })]);
+    });
+    show();
+
+    await fireEvent.click(await screen.findByRole('button', { name: /strand\.jpg/ }));
+    const dialog = await screen.findByRole('dialog');
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Alternativtext vorschlagen' }));
+    const field = within(dialog).getByLabelText('Alternativtext') as HTMLInputElement;
+    await vi.waitFor(() => expect(field.value).toBe('Junge mit Torte'));
+    expect(within(dialog).getByText('Vorschlag der KI')).toBeInTheDocument();
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    await vi.waitFor(() => expect(requests.some((r) => r.method === 'PUT')).toBe(true));
+    expect(await requests.find((r) => r.method === 'PUT')!.json()).toMatchObject({
+      alt: 'Junge mit Torte',
+      altAi: true,
+    });
+  });
+
+  it('does not claim an edited suggestion for the AI', async () => {
+    signIn('admin');
+    const requests = stubApi((request, path) => {
+      if (path.pathname.endsWith('/usage')) {
+        return Response.json({ items: [], total: 0, hidden: 0, photoUsers: 0 });
+      }
+      if (path.pathname.endsWith('/alt-suggestion')) {
+        return Response.json({ alt: 'Junge mit Torte' });
+      }
+      return request.method === 'PUT'
+        ? Response.json(medium())
+        : page([medium({ alt: undefined, aiAllowed: true })]);
+    });
+    show();
+
+    await fireEvent.click(await screen.findByRole('button', { name: /strand\.jpg/ }));
+    const dialog = await screen.findByRole('dialog');
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Alternativtext vorschlagen' }));
+    const field = within(dialog).getByLabelText('Alternativtext') as HTMLInputElement;
+    await vi.waitFor(() => expect(field.value).toBe('Junge mit Torte'));
+    await fireEvent.input(field, { target: { value: 'Julian mit Torte' } });
+    expect(within(dialog).getByText('KI-Vorschlag, bearbeitet')).toBeInTheDocument();
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    await vi.waitFor(() => expect(requests.some((r) => r.method === 'PUT')).toBe(true));
+    const body = await requests.find((r) => r.method === 'PUT')!.json();
+    expect(body.alt).toBe('Julian mit Torte');
+    expect(body.altAi).toBeUndefined();
+  });
+
+  it('explains why no suggestion is possible', async () => {
+    const me = signIn('admin');
+    me.ai = { key: false, model: false };
+    stubApi((_request, path) =>
+      path.pathname.endsWith('/usage')
+        ? Response.json({ items: [], total: 0, hidden: 0, photoUsers: 0 })
+        : page([medium({ aiAllowed: true })]),
+    );
+    show();
+
+    await fireEvent.click(await screen.findByRole('button', { name: /strand\.jpg/ }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('button', { name: 'Alternativtext vorschlagen' })).toBeDisabled();
+    expect(within(dialog).getByText('Kein OpenRouter-API-Key hinterlegt.')).toBeInTheDocument();
+  });
+
+  it('shows the provider error', async () => {
+    signIn('admin');
+    stubApi((_request, path) => {
+      if (path.pathname.endsWith('/usage')) {
+        return Response.json({ items: [], total: 0, hidden: 0, photoUsers: 0 });
+      }
+      if (path.pathname.endsWith('/alt-suggestion')) {
+        return problem(502, { type: 'urn:nexura:problem:ai-no-credits' });
+      }
+      return page([medium({ alt: undefined, aiAllowed: true })]);
+    });
+    show();
+
+    await fireEvent.click(await screen.findByRole('button', { name: /strand\.jpg/ }));
+    const dialog = await screen.findByRole('dialog');
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Alternativtext vorschlagen' }));
+    expect(
+      await within(dialog).findByText('Das OpenRouter-Guthaben ist aufgebraucht.'),
+    ).toBeInTheDocument();
+  });
+
+  it('offers suggestions only to admins', async () => {
+    signIn('editor');
+    stubApi((_request, path) =>
+      path.pathname.endsWith('/usage')
+        ? Response.json({ items: [], total: 0, hidden: 0, photoUsers: 0 })
+        : page([medium({ aiAllowed: true, alt: undefined })]),
+    );
+    show();
+
+    await fireEvent.click(await screen.findByRole('button', { name: /strand\.jpg/ }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).queryByRole('button', { name: 'Alternativtext vorschlagen' })).toBeNull();
+  });
 });

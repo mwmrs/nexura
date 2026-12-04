@@ -84,6 +84,23 @@ components:
         changed:
           type: integer
           format: int64
+    AiStatus:
+      type: object
+      required:
+      - key
+      - model
+      properties:
+        key:
+          type: boolean
+        model:
+          type: boolean
+    AltSuggestion:
+      type: object
+      required:
+      - alt
+      properties:
+        alt:
+          type: string
     ApiTokenCreated:
       type: object
       required:
@@ -599,6 +616,7 @@ components:
       - pluginPages
       - defaultVisibility
       - defaultMediaVisibility
+      - ai
       properties:
         id:
           type: integer
@@ -621,6 +639,8 @@ components:
           $ref: "#/components/schemas/Visibility"
         defaultMediaVisibility:
           $ref: "#/components/schemas/MediaVisibility"
+        ai:
+          $ref: "#/components/schemas/AiStatus"
     MediaDetail:
       type: object
       required:
@@ -701,6 +721,8 @@ components:
           type: string
         visibility:
           $ref: "#/components/schemas/MediaVisibility"
+        altAi:
+          type: boolean
     MediaList:
       type: object
       required:
@@ -2409,6 +2431,31 @@ paths:
       - SecurityScheme:
         - admin
         - editor
+  /api/v1/media/{id}/alt-suggestion:
+    post:
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AltSuggestion"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      summary: Suggest Alt
+      tags:
+      - Media Api
+      security:
+      - SecurityScheme:
+        - admin
   /api/v1/media/{id}/usage:
     get:
       parameters:
