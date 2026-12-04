@@ -359,6 +359,33 @@ Regeln stehen in [Themes](themes.md).
 | `NEXURA_THEMES_DIR` (Compose) | `./themes` | Verzeichnis auf dem Host, eingebunden als `/data/themes` |
 | `NEXURA_THEMES_DEV_MODE` | `false` | Theme bei jeder Anfrage neu laden; in Produktion verboten |
 
+## Version und Release
+
+Die Übersicht im Admin zeigt Admins Version, Commit und Build-Zeit von Server und Verwaltung. Die
+Version steht in allen `pom.xml` und in `admin/package.json` (ein Test prüft, dass sie
+übereinstimmen). Zwischen zwei Releases lautet sie `X.Y.Z-SNAPSHOT`.
+
+Der Commit kommt beim Image-Build als Build-Argument hinein, weil der Build-Kontext kein `.git`
+enthält:
+
+```sh
+docker build --build-arg NEXURA_COMMIT=$(git rev-parse --short HEAD) -f deploy/Dockerfile -t nexura .
+# oder mit Compose:
+NEXURA_COMMIT=$(git rev-parse --short HEAD) docker compose build
+```
+
+Ohne das Argument zeigt die Übersicht als Commit `dev`.
+
+Ein Release macht `deploy/scripts/release.sh` auf einem sauberen `main`:
+
+```sh
+deploy/scripts/release.sh 1.0.0      # Commit „Release 1.0.0“, Tag v1.0.0, danach 1.0.1-SNAPSHOT
+git push origin main v1.0.0          # das Skript pusht nicht
+```
+
+Als zweites Argument lässt sich die nächste Entwicklungsversion angeben (z. B. `1.1.0-SNAPSHOT`).
+Die Versionen von Themes und Plugins (`theme.json`, `nexura-plugin.json`) sind davon unabhängig.
+
 ## Lokale Entwicklung
 
 ```sh
