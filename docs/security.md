@@ -514,7 +514,8 @@ Archive, Suche, Feeds, Anmeldung). [.zap/check.sh](../.zap/check.sh) bricht den 
 der Stufe **Mittel oder höher** ab, sofern die Regel nicht in [.zap/rules.tsv](../.zap/rules.tsv)
 auf `IGNORE` steht. Jedes `IGNORE` braucht eine Begründung in der Tabelle unten. Admin und API
 hinter der Anmeldung decken die Tests ab (Berechtigungsmatrix, CSRF, Origin, ArchUnit). Die Jobs
-`stack`, `image` und `sonar` laufen nur auf `main` und bei manuellem Start, nicht für Pull Requests.
+`stack`, `image` und `sonar` laufen wöchentlich (montags 03:17 UTC), für Release-Tags `v*` und bei
+manuellem Start, nicht für Pull Requests und nicht bei jedem Push auf `main`.
 
 Stand M8.3 (lokal am 2026-11-27, 6,5 Minuten): **0 Befunde Mittel oder Hoch**, 141 Regeln ohne Befund.
 

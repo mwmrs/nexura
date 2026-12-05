@@ -671,5 +671,5 @@ Auf einem neuen Host:
 3. `./scripts/restore.sh --yes`.
 
 Bricht `pg_restore` ab, bleibt die App gestoppt; nach Behebung der Ursache das Skript erneut
-ausführen. Der CI-Job `stack` spielt den Ablauf bei jedem Lauf auf `main` durch (Backup,
-Volumes löschen, neu aufsetzen, wiederherstellen, Daten prüfen).
+ausführen. Der CI-Job `stack` spielt den Ablauf wöchentlich, für Release-Tags und bei
+manuellem Start durch (Backup, Volumes löschen, neu aufsetzen, wiederherstellen, Daten prüfen).
