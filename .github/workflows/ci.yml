@@ -23,7 +23,8 @@ concurrency:
   group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
-# Pull requests and pushes to main run build, secret-scan and lint; changes that touch only
+# Pull requests and direct pushes to main run build, secret-scan and lint; merge commits of pull
+# requests skip them (the pull request run already tested the merge result). Changes that touch only
 # docs/ or Markdown files run nothing (path filters do not apply to tags). The slow jobs
 # (image, stack, sonar) run weekly (Monday 03:17 UTC), for release tags v* and on manual dispatch.
 
@@ -39,6 +40,7 @@ env:
 jobs:
   build:
     name: Build and test
+    if: github.event_name != 'push' || github.ref_type == 'tag' || !startsWith(github.event.head_commit.message, 'Merge pull request')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -92,6 +94,7 @@ jobs:
 
   secret-scan:
     name: Secret scan (gitleaks)
+    if: github.event_name != 'push' || github.ref_type == 'tag' || !startsWith(github.event.head_commit.message, 'Merge pull request')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -103,6 +106,7 @@ jobs:
 
   lint:
     name: Workflow lint
+    if: github.event_name != 'push' || github.ref_type == 'tag' || !startsWith(github.event.head_commit.message, 'Merge pull request')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
