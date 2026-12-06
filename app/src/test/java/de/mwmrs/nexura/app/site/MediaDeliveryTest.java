@@ -15,6 +15,7 @@ import de.mwmrs.nexura.core.content.ContentStatus;
 import de.mwmrs.nexura.core.content.ContentType;
 import de.mwmrs.nexura.core.content.Visibility;
 import de.mwmrs.nexura.core.media.FileSignature;
+import de.mwmrs.nexura.core.media.MediaBusyException;
 import de.mwmrs.nexura.core.media.MediaDelivery;
 import de.mwmrs.nexura.core.media.MediaFormat;
 import de.mwmrs.nexura.core.testing.GarageTestResource;
@@ -35,6 +36,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -254,7 +256,7 @@ class MediaDeliveryTest {
         List<Runnable> taken = new ArrayList<>();
         try {
             for (int i = 0; i < 8; i++) {
-                taken.add(delivery.acquireStream());
+                taken.add(acquireStreamEventually());
             }
             ExtractableResponse<Response> busy = as("anonymous").get(original(id, "webm"));
             assertEquals(503, busy.statusCode());
@@ -264,6 +266,29 @@ class MediaDeliveryTest {
             taken.forEach(Runnable::run);
         }
         assertEquals(200, as("anonymous").get(original(id, "webm")).statusCode());
+    }
+
+    /**
+     * The server gives a stream permit back in the end handler, after the client already has the
+     * response: the permit of the last request before may still be taken for a moment.
+     */
+    private Runnable acquireStreamEventually() {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (true) {
+            try {
+                return delivery.acquireStream();
+            } catch (MediaBusyException e) {
+                if (System.nanoTime() > deadline) {
+                    throw e;
+                }
+                try {
+                    Thread.sleep(20);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw e;
+                }
+            }
+        }
     }
 
     @Test
