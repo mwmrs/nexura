@@ -98,8 +98,9 @@ Die Prüfung Anforderung für Anforderung (ASVS 5.0.0, L2 und L3 für V6–V8) s
 |---|---|---|
 | Modulgrenzen: Plugins nur gegen `plugin-api`; `core..internal..` nur aus `core`; keine Paketzyklen | `NexuraArchRules` | `ArchitectureTest` |
 | REST-Ressourcen greifen nicht auf Repositories zu | `NexuraArchRules` | `ArchitectureTest` |
-| Abhängigkeitsprüfung: Trivy auf gebaute JARs und `package-lock.json`, `npm audit`, Trivy auf das Image; kritische Funde brechen den Build | CI-Jobs `build`, `image` | CI |
+| Abhängigkeitsprüfung: Trivy auf gebaute JARs und `package-lock.json`, `npm audit`, Trivy auf das Image; kritische Funde brechen den Build, das Image wird erst danach veröffentlicht | CI-Jobs `build`, `image` | CI |
 | SBOM (CycloneDX) für Backend und Admin | Maven-Profil `sbom`, `@cyclonedx/cyclonedx-npm` | CI-Artefakt `sbom` |
+| Veröffentlichtes Image (`ghcr.io`, privat) mit SBOM- und Provenance-Attestation (SLSA, `mode=max`), nur für Release-Tags und manuelle Läufe auf `main`; Deployment per Digest | CI-Job `image`, [Betrieb](operations.md) | CI (`docker buildx imagetools inspect`) |
 | Keine SNAPSHOT-Fremdabhängigkeiten, Java/Maven-Mindestversion | Maven Enforcer | Build |
 
 ### V16 Security Logging and Error Handling

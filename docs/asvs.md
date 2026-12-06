@@ -185,7 +185,8 @@ Backups nach der eingestellten Aufbewahrung.
 Schwachstellen (CVSS ≥ 9) brechen den Build (Trivy, `npm audit`) und werden sofort behoben;
 hohe innerhalb von 14 Tagen, mittlere mit dem nächsten Release, spätestens nach 90 Tagen. Sonstige
 Updates werden mindestens monatlich eingespielt. Abhängigkeiten kommen nur aus Maven Central, npm
-und den gepinnten Container-Registries; die SBOM liegt jedem CI-Lauf bei.
+und den gepinnten Container-Registries; die SBOM liegt jedem CI-Lauf bei. Das veröffentlichte Image
+trägt SBOM und Provenance als Attestation und wird per Digest deployt.
 
 **Aufwändige Funktionen** und ihr Schutz: Passwort-Hashing (höchstens `max-concurrent` gleichzeitig,
 Drosselung), Bildverarbeitung (ein Worker, Warteschlange mit 503, Zeit- und Speichergrenze), Uploads
@@ -556,9 +557,9 @@ Anforderungstexte: [V15 im ASVS 5.0.0](https://github.com/OWASP/ASVS/blob/v5.0.0
 | ID | L | Status | Umsetzung, Nachweis oder Begründung |
 |---|---|---|---|
 | V15.1.1 | 1 | ✅ | Fristen unter „Abhängigkeiten“. |
-| V15.1.2 | 2 | ✅ | CycloneDX-SBOM für Backend und Admin (CI-Artefakt), Abhängigkeiten nur aus Maven Central und npm, Enforcer gegen SNAPSHOTs und für Konvergenz. |
+| V15.1.2 | 2 | ✅ | CycloneDX-SBOM für Backend und Admin (CI-Artefakt), Abhängigkeiten nur aus Maven Central und npm, Enforcer gegen SNAPSHOTs und für Konvergenz; SBOM und Provenance auch als Attestation am veröffentlichten Image. |
 | V15.1.3 | 2 | ✅ | Ressourcenintensive Funktionen unter „Abhängigkeiten“ (Abschnitt „Aufwändige Funktionen“). |
-| V15.2.1 | 1 | ✅ | Trivy und `npm audit` brechen den Build bei kritischen Funden; Dependabot hält Versionen aktuell. |
+| V15.2.1 | 1 | ✅ | Trivy und `npm audit` brechen den Build bei kritischen Funden, ein Image mit kritischen Funden wird nicht veröffentlicht; Dependabot hält Versionen aktuell. |
 | V15.2.2 | 2 | ✅ | Grenzen für Argon2 (`max-concurrent`), vips (Worker, Zeit, Speicher), Uploads, Listen, Suche, Render-Cache (`PasswordHasherTest`, `MediaApiTest`). |
 | V15.2.3 | 2 | ✅ | Seed-Daten, Test-Plugin und Swagger UI sind nicht im Produktions-Image (Flyway-Orte zur Build-Zeit, Testklassen, `swagger-ui.always-include=false`). |
 | V15.3.1 | 1 | ✅ | API-Antworten sind DTOs mit den nötigen Feldern; Templates erhalten View-Records (ArchUnit `TEMPLATE_DATA_HAS_NO_ENTITIES`). |
