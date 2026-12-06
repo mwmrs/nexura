@@ -53,4 +53,4 @@ git commit -q -m "Prepare next development version $next"
 
 echo "released $release (tag v$release), now at $next"
 echo "check, then: git push origin main v$release"
-echo "image: nexura-build.sh v$release (commit $(git rev-parse --short "v$release^{commit}"))"
+echo "image: CI publishes ghcr.io/mwmrs/nexura:$release; deploy by the digest in the run summary"
