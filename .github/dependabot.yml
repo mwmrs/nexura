@@ -11,6 +11,12 @@ updates:
     groups:
       maven:
         update-types: [minor, patch]
+    ignore:
+      # Quarkus 4 waits for a final Hibernate ORM 8 (#105); remove with the upgrade.
+      - dependency-name: "io.quarkus.platform:*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "io.quarkiverse.quinoa:quarkus-quinoa"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: npm
     directory: /admin
     schedule:
