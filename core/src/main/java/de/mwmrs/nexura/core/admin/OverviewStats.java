@@ -6,6 +6,8 @@ import de.mwmrs.nexura.core.admin.Overview.ContentCounts;
 import de.mwmrs.nexura.core.admin.Overview.MediaCounts;
 import de.mwmrs.nexura.core.admin.Overview.TermCounts;
 import de.mwmrs.nexura.core.admin.Overview.UserCounts;
+import de.mwmrs.nexura.core.admin.SystemInfo.StorageInfo;
+import de.mwmrs.nexura.core.config.NexuraConfig;
 import de.mwmrs.nexura.core.content.AccessControl.Condition;
 import de.mwmrs.nexura.core.content.ContentStatus;
 import de.mwmrs.nexura.core.content.ContentType;
@@ -13,6 +15,7 @@ import de.mwmrs.nexura.core.editing.ContentEditor;
 import de.mwmrs.nexura.core.media.MediaFormat;
 import de.mwmrs.nexura.core.media.MediaKind;
 import de.mwmrs.nexura.core.media.MediaRules;
+import de.mwmrs.nexura.core.media.MediaStorage;
 import de.mwmrs.nexura.core.plugin.PluginRegistry;
 import de.mwmrs.nexura.core.plugin.PluginStates;
 import de.mwmrs.nexura.core.term.Taxonomy;
@@ -24,7 +27,10 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
 import jakarta.persistence.EntityManager;
 import java.lang.management.ManagementFactory;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.EnumMap;
@@ -43,10 +49,14 @@ import org.jboss.logging.Logger;
 public class OverviewStats {
 
     private static final Logger LOG = Logger.getLogger(OverviewStats.class);
+    /** The overview waits at most this long for the object storage. */
+    private static final Duration STORAGE_TIMEOUT = Duration.ofSeconds(2);
 
     private final EntityManager entityManager;
     private final ContentEditor contentEditor;
     private final MediaRules mediaRules;
+    private final MediaStorage storage;
+    private final String storageEndpoint;
     private final ThemeRegistry themes;
     private final PluginRegistry plugins;
     private final PluginStates pluginStates;
@@ -57,11 +67,13 @@ public class OverviewStats {
     private volatile String schemaVersion;
 
     OverviewStats(EntityManager entityManager, ContentEditor contentEditor, MediaRules mediaRules,
-            ThemeRegistry themes, PluginRegistry plugins, PluginStates pluginStates,
-            @FlywayDataSource("migration") Instance<Flyway> flyway, Clock clock) {
+            MediaStorage storage, NexuraConfig config, ThemeRegistry themes, PluginRegistry plugins,
+            PluginStates pluginStates, @FlywayDataSource("migration") Instance<Flyway> flyway, Clock clock) {
         this.entityManager = entityManager;
         this.contentEditor = contentEditor;
         this.mediaRules = mediaRules;
+        this.storage = storage;
+        this.storageEndpoint = endpoint(config.media().s3().endpoint());
         this.themes = themes;
         this.plugins = plugins;
         this.pluginStates = pluginStates;
@@ -71,14 +83,18 @@ public class OverviewStats {
 
     /**
      * Not transactional itself: Flyway reads its history through the migration datasource, which
-     * must not be enlisted in the transaction of the counting queries.
+     * must not be enlisted in the transaction of the counting queries, and the object storage is
+     * asked without holding a database connection.
      */
     public Overview overview(Viewer viewer) {
         String schema = viewer.isAdmin() ? schemaVersion() : null;
-        return QuarkusTransaction.joiningExisting().call(() -> count(viewer, schema));
+        StorageInfo storageInfo = viewer.isAdmin()
+                ? new StorageInfo(storageEndpoint, storage.bucket(), storage.reachable(STORAGE_TIMEOUT))
+                : null;
+        return QuarkusTransaction.joiningExisting().call(() -> count(viewer, schema, storageInfo));
     }
 
-    private Overview count(Viewer viewer, String schema) {
+    private Overview count(Viewer viewer, String schema, StorageInfo storageInfo) {
         Map<ContentType, Map<ContentStatus, Long>> content = content(viewer);
         boolean manager = MediaRules.isManager(viewer);
         return new Overview(
@@ -88,7 +104,7 @@ public class OverviewStats {
                 new TermCounts(terms(Taxonomy.CATEGORY), terms(Taxonomy.TAG)),
                 manager ? count("select count(r) from Redirect r") : null,
                 viewer.isAdmin() ? users() : null,
-                viewer.isAdmin() ? system(schema) : null);
+                viewer.isAdmin() ? system(schema, storageInfo) : null);
     }
 
     private Map<ContentType, Map<ContentStatus, Long>> content(Viewer viewer) {
@@ -160,7 +176,7 @@ public class OverviewStats {
                 count("select count(g) from UserGroup g"));
     }
 
-    private SystemInfo system(String schema) {
+    private SystemInfo system(String schema, StorageInfo storageInfo) {
         Theme theme = themes.active();
         long enabled = plugins.all().stream().filter(plugin -> pluginStates.enabled(plugin.id())).count();
         String postgres = (String) entityManager.createNativeQuery("SELECT current_setting('server_version')")
@@ -168,9 +184,22 @@ public class OverviewStats {
         return new SystemInfo(build.version(), build.commit(), build.builtAt(),
                 Instant.ofEpochMilli(ManagementFactory.getRuntimeMXBean().getStartTime())
                         .atOffset(OffsetDateTime.now(clock).getOffset()),
-                Runtime.version().toString(), postgres, schema,
+                Runtime.version().toString(), postgres, schema, storageInfo,
                 new SystemInfo.ThemeInfo(theme.name(), theme.title(), theme.version()),
                 enabled, (long) plugins.all().size());
+    }
+
+    /** Scheme, host and port of the endpoint: user info, path, query and fragment are left out. */
+    static String endpoint(String configured) {
+        try {
+            URI uri = new URI(configured);
+            if (uri.getScheme() != null && uri.getHost() != null) {
+                return uri.getScheme() + "://" + uri.getHost() + (uri.getPort() < 0 ? "" : ":" + uri.getPort());
+            }
+        } catch (URISyntaxException e) {
+            // shown as unknown below
+        }
+        return "?";
     }
 
     /** The latest applied core migration; {@code null} if Flyway's history cannot be read. */

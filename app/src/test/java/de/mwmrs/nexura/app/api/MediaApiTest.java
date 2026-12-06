@@ -72,6 +72,14 @@ class MediaApiTest {
     }
 
     @Test
+    void theOverviewReportsTheBucketAsReachable() {
+        var response = browsers.get("admin").get("/api/v1/overview");
+        assertEquals(200, response.statusCode(), response.body().asString());
+        assertTrue(response.jsonPath().getBoolean("system.storage.reachable"));
+        assertEquals("media", response.jsonPath().getString("system.storage.bucket"));
+    }
+
+    @Test
     void uploadReencodesTheImageIntoThePrivateBucket() throws IOException {
         byte[] original = de.mwmrs.nexura.core.media.Fixtures.read("rotated-p3.jpg");
         ExtractableResponse<Response> created = as("author").upload(MEDIA, "..\\Ordner/Urlaub\u0007.jpg", original,

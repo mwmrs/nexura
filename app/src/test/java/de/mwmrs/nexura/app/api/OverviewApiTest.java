@@ -2,6 +2,7 @@ package de.mwmrs.nexura.app.api;
 
 import static io.restassured.RestAssured.given;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -107,6 +108,9 @@ class OverviewApiTest {
         assertNotNull(admin.get("system.startedAt"));
         assertNotNull(admin.get("system.schemaVersion"));
         assertTrue(admin.getString("system.postgres").matches("\\d+.*"));
+        assertEquals("http://garage:3900", admin.getString("system.storage.endpoint"));
+        assertEquals("media", admin.getString("system.storage.bucket"));
+        assertFalse(admin.getBoolean("system.storage.reachable"), "no Garage in this test");
         assertNotNull(admin.get("system.theme.name"));
         assertTrue(admin.getLong("system.pluginsInstalled") >= admin.getLong("system.pluginsEnabled"));
         assertTrue(admin.getLong("terms.categories") >= 1);

@@ -1288,6 +1288,19 @@ components:
           type: string
         noindex:
           type: boolean
+    StorageInfo:
+      type: object
+      required:
+      - endpoint
+      - bucket
+      - reachable
+      properties:
+        endpoint:
+          type: string
+        bucket:
+          type: string
+        reachable:
+          type: boolean
     SystemInfo:
       type: object
       required:
@@ -1296,6 +1309,7 @@ components:
       - startedAt
       - java
       - postgres
+      - storage
       - theme
       - pluginsEnabled
       - pluginsInstalled
@@ -1314,6 +1328,8 @@ components:
           type: string
         schemaVersion:
           type: string
+        storage:
+          $ref: "#/components/schemas/StorageInfo"
         theme:
           $ref: "#/components/schemas/ThemeInfo"
         pluginsEnabled:
