@@ -374,7 +374,7 @@ docker build --build-arg NEXURA_COMMIT=$(git rev-parse --short HEAD) -f deploy/D
 NEXURA_COMMIT=$(git rev-parse --short HEAD) docker compose build
 ```
 
-Ohne das Argument zeigt die Übersicht als Commit `dev`.
+Ohne das Argument zeigt die Übersicht als Commit `dev`. Die CI setzt es selbst (siehe unten).
 
 Ein Release macht `deploy/scripts/release.sh` auf einem sauberen `main`:
 
@@ -385,6 +385,45 @@ git push origin main v1.0.0          # das Skript pusht nicht
 
 Als zweites Argument lässt sich die nächste Entwicklungsversion angeben (z. B. `1.1.0-SNAPSHOT`).
 Die Versionen von Themes und Plugins (`theme.json`, `nexura-plugin.json`) sind davon unabhängig.
+
+### Image aus der Registry
+
+Der CI-Job `image` veröffentlicht das Image für `linux/amd64` und `linux/arm64` in der privaten
+Registry `ghcr.io/mwmrs/nexura`, aber nur in zwei Fällen:
+
+| Auslöser | Tags |
+|---|---|
+| Release-Tag `vX.Y.Z` (Push des Tags) | `X.Y.Z`, `X.Y`, `sha-<commit>` |
+| Manueller Lauf auf `main` (Actions → CI → „Run workflow“) | `sha-<commit>` |
+
+Der wöchentliche Lauf und alle anderen Läufe bauen nur. Gepusht wird erst, wenn Trivy am
+amd64-Image keine kritischen Funde meldet. Am Image hängen eine SBOM und eine
+Provenance-Attestation (SLSA, `mode=max`):
+
+```sh
+docker buildx imagetools inspect ghcr.io/mwmrs/nexura:1.2.3
+```
+
+Den Digest zeigt die Zusammenfassung des CI-Laufs. Deployt wird per Digest, nicht per Tag. Tags
+lassen sich verschieben, ein Digest nicht.
+
+Auf dem Host einmal anmelden. Nötig ist ein klassisches Personal Access Token, das nur
+`read:packages` darf (fein granulierte Tokens unterstützen ghcr.io nicht):
+
+```sh
+docker login ghcr.io -u <github-benutzer>    # Token als Passwort eingeben
+```
+
+Dann in `deploy/.env` den Digest eintragen und den Dienst neu starten:
+
+```sh
+NEXURA_IMAGE=ghcr.io/mwmrs/nexura@sha256:…   # in .env
+docker compose pull nexura
+docker compose up -d --no-build nexura
+```
+
+`--no-build` verhindert, dass Compose das Image lokal neu baut. Wer weiter lokal bauen will, lässt
+`NEXURA_IMAGE` auf `nexura:local`.
 
 ## Lokale Entwicklung
 

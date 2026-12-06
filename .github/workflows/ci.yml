@@ -27,6 +27,7 @@ concurrency:
 # requests skip them (the pull request run already tested the merge result). Changes that touch only
 # docs/ or Markdown files run nothing (path filters do not apply to tags). The slow jobs
 # (image, stack, sonar) run weekly (Monday 03:17 UTC), for release tags v* and on manual dispatch.
+# The image job pushes to ghcr.io only for release tags and manual runs on main, after Trivy.
 
 # Every job has a timeout, so that a hanging step does not run for GitHub's default of six hours.
 
@@ -117,31 +118,52 @@ jobs:
 
 
   image:
-    name: Container image (multi-arch build + Trivy)
+    name: Container image (Trivy, multi-arch build, push to ghcr.io for tags and manual runs on main)
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Release tags vX.Y.Z publish :X.Y.Z, :X.Y and :sha-<commit>; a manual run on main publishes
+      # only :sha-<commit>. Everything else (weekly run, other refs) builds without pushing.
+      - name: Image tags
+        id: meta
+        env:
+          IMAGE: ghcr.io/${{ github.repository }}
+        run: |
+          commit="${GITHUB_SHA::7}"
+          push=false
+          tags="$IMAGE:sha-$commit"
+          if [[ "$GITHUB_REF" =~ ^refs/tags/v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+            push=true
+            tags="$IMAGE:${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]}"$'\n'"$IMAGE:${BASH_REMATCH[1]}.${BASH_REMATCH[2]}"$'\n'"$tags"
+          elif [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            push=true
+            tags="$IMAGE:${GITHUB_REF#refs/tags/v}"$'\n'"$tags"
+          elif [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == refs/heads/main ]]; then
+            push=true
+          fi
+          {
+            echo "commit=$commit"
+            echo "push=$push"
+            echo "tags<<EOF"
+            echo "$tags"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - name: Build linux/amd64 and linux/arm64
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: deploy/Dockerfile
-          platforms: linux/amd64,linux/arm64
-          push: false
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-      - name: Load linux/amd64 image for scanning
+      - name: Build linux/amd64 image for scanning
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: deploy/Dockerfile
           platforms: linux/amd64
+          build-args: NEXURA_COMMIT=${{ steps.meta.outputs.commit }}
           load: true
           tags: nexura:ci
           cache-from: type=gha
@@ -151,12 +173,48 @@ jobs:
           path: ${{ runner.temp }}/trivy
           key: trivy-db-${{ github.run_id }}
           restore-keys: trivy-db-
+      # Runs before anything is pushed: an image with critical findings never reaches the registry.
       - name: Trivy image scan, critical findings fail
         run: >
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$RUNNER_TEMP/trivy:/root/.cache/trivy" "$TRIVY_IMAGE"
           image --severity HIGH,CRITICAL --ignore-unfixed nexura:ci
           && docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$RUNNER_TEMP/trivy:/root/.cache/trivy" "$TRIVY_IMAGE"
           image --severity CRITICAL --exit-code 1 nexura:ci
+      - name: Log in to ghcr.io
+        if: steps.meta.outputs.push == 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Build linux/amd64 and linux/arm64 (push with SBOM and provenance)
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: deploy/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          build-args: NEXURA_COMMIT=${{ steps.meta.outputs.commit }}
+          push: ${{ steps.meta.outputs.push == 'true' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          sbom: ${{ steps.meta.outputs.push == 'true' }}
+          provenance: ${{ steps.meta.outputs.push == 'true' && 'mode=max' || 'false' }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Published digest
+        if: steps.meta.outputs.push == 'true'
+        env:
+          IMAGE: ghcr.io/${{ github.repository }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          {
+            echo "### Image published"
+            echo
+            echo "Deploy by digest: \`$IMAGE@$DIGEST\`"
+            echo
+            echo "Tags:"
+            while IFS= read -r tag; do echo "- \`$tag\`"; done <<< "$TAGS"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   stack:
     name: Compose stack, backup/restore + ZAP full scan
