@@ -1,6 +1,6 @@
 {
   "name": "nexura-admin",
-  "version": "1.0.1-SNAPSHOT",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "scripts": {
