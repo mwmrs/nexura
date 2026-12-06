@@ -1499,9 +1499,24 @@
           }
         }
       },
+      "StorageInfo" : {
+        "type" : "object",
+        "required" : [ "endpoint", "bucket", "reachable" ],
+        "properties" : {
+          "endpoint" : {
+            "type" : "string"
+          },
+          "bucket" : {
+            "type" : "string"
+          },
+          "reachable" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "SystemInfo" : {
         "type" : "object",
-        "required" : [ "version", "commit", "startedAt", "java", "postgres", "theme", "pluginsEnabled", "pluginsInstalled" ],
+        "required" : [ "version", "commit", "startedAt", "java", "postgres", "storage", "theme", "pluginsEnabled", "pluginsInstalled" ],
         "properties" : {
           "version" : {
             "type" : "string"
@@ -1523,6 +1538,9 @@
           },
           "schemaVersion" : {
             "type" : "string"
+          },
+          "storage" : {
+            "$ref" : "#/components/schemas/StorageInfo"
           },
           "theme" : {
             "$ref" : "#/components/schemas/ThemeInfo"

@@ -34,6 +34,16 @@
           ? ` · ${t('overview.schema', { version: system.schemaVersion })}`
           : ''),
     )}
+    <dt class="text-gray-600">{t('overview.objectStorage')}</dt>
+    <dd class="break-all">
+      {t('overview.storageTarget', {
+        endpoint: system.storage.endpoint,
+        bucket: system.storage.bucket,
+      })} ·
+      <span class={system.storage.reachable ? 'text-green-700' : 'font-medium text-red-700'}>
+        {system.storage.reachable ? t('overview.reachable') : t('overview.unreachable')}
+      </span>
+    </dd>
     {@render row(t('overview.theme'), `${system.theme.title} ${system.theme.version}`)}
     {@render row(
       t('overview.plugins'),

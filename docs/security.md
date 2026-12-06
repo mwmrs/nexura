@@ -503,9 +503,10 @@ Die Prüfung Anforderung für Anforderung (ASVS 5.0.0, L2 und L3 für V6–V8) s
 | Maßnahme | Umsetzung | Test |
 |---|---|---|
 | Zahlen der Übersicht mit denselben Bedingungen wie die Admin-Listen, in der Abfrage (`ContentEditor.visible`, `MediaRules.libraryVisible`); nicht sichtbare Inhalte und Medien zählen nicht mit | [OverviewStats](../core/src/main/java/de/mwmrs/nexura/core/admin/OverviewStats.java) | `OverviewApiTest.contentIsCountedLikeTheContentList`, `mediaAreCountedLikeTheLibrary` |
-| Versionsangaben (Version, Commit, Build-Zeit, Java, PostgreSQL, Schema) nur für Admins in der authentifizierten API, nicht auf der Website, in Headern oder Fehlerseiten (V13.4.6); Konten nur für Admins | [OverviewApi](../app/src/main/java/de/mwmrs/nexura/app/api/OverviewApi.java) | `OverviewApiTest.accountsAndSystemOnlyForAdmins`, `membersAndGuestsGetNothing` |
+| Versionsangaben (Version, Commit, Build-Zeit, Java, PostgreSQL, Schema) und der Objektspeicher (Endpunkt ohne Zugangsdaten und Pfad, Bucket, Erreichbarkeit) nur für Admins in der authentifizierten API, nicht auf der Website, in Headern oder Fehlerseiten (V13.4.6); Konten nur für Admins | [OverviewApi](../app/src/main/java/de/mwmrs/nexura/app/api/OverviewApi.java) | `OverviewApiTest.accountsAndSystemOnlyForAdmins`, `membersAndGuestsGetNothing` |
 | Das Admin-Bundle (öffentlich wie seine Shell) enthält keine Version, keinen Commit und keine Build-Zeit. Ob ein Tab die Verwaltung des laufenden Builds zeigt, prüft es über den Namen der Einstiegsdatei der ausgelieferten Shell | [build.ts](../admin/src/lib/build.ts) | `build.test.ts`, `Overview.test.ts` |
 | Die Schema-Version liest Flyway über die Migrationsrolle außerhalb der Transaktion; die App-Rolle bekommt keine Rechte an der Flyway-Historie | `OverviewStats.schemaVersion` | `OverviewApiTest.accountsAndSystemOnlyForAdmins` |
+| Die Erreichbarkeit des Objektspeichers prüft ein `HeadBucket` mit dem Schlüssel der App (nur dieser Bucket), höchstens 2 Sekunden, ohne offene Datenbankverbindung. Die Garage-Version bräuchte den Admin-Token, den die App deshalb nicht bekommt | `MediaStorage.reachable`, `OverviewStats.endpoint` | `MediaApiTest.theOverviewReportsTheBucketAsReachable`, `OverviewApiTest.accountsAndSystemOnlyForAdmins`, `OverviewStatsTest` |
 
 ## DAST (OWASP ZAP)
 

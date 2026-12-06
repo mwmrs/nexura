@@ -26,6 +26,7 @@ const SYSTEM: Data['system'] = {
   java: '25.0.1+8',
   postgres: '18.1',
   schemaVersion: '26',
+  storage: { endpoint: 'http://garage:3900', bucket: 'media', reachable: true },
   theme: { name: 'magazin', title: 'Magazin', version: '1.2.0' },
   pluginsEnabled: 1,
   pluginsInstalled: 2,
@@ -130,8 +131,18 @@ describe('Overview', () => {
     );
     const system = within(screen.getByRole('region', { name: 'System' }));
     expect(system.getByText('PostgreSQL 18.1 · Schema 26')).toBeInTheDocument();
+    expect(system.getByText(/Garage http:\/\/garage:3900 · Bucket media/)).toBeInTheDocument();
+    expect(system.getByText('erreichbar')).toBeInTheDocument();
     expect(system.getByText('Magazin 1.2.0')).toBeInTheDocument();
     expect(system.getByText('1 von 2 aktiviert')).toBeInTheDocument();
+  });
+
+  it('marks an unreachable object storage', async () => {
+    signIn('admin');
+    api(overview({ system: { ...SYSTEM, storage: { ...SYSTEM!.storage, reachable: false } } }));
+    render(Overview);
+    const system = within(await screen.findByRole('region', { name: 'System' }));
+    expect(system.getByText('nicht erreichbar')).toHaveClass('text-red-700');
   });
 
   it('tells whether this tab runs the admin of the server build', async () => {

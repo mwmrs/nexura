@@ -6,6 +6,7 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
@@ -91,6 +92,25 @@ public class MediaStorage {
             throw e;
         }
         in.close();
+    }
+
+    /** Bucket of the originals and variants. */
+    public String bucket() {
+        return bucket;
+    }
+
+    /**
+     * Whether the bucket answers with the app's key within {@code timeout} (for the admin overview).
+     * Never throws: any failure means not reachable.
+     */
+    public boolean reachable(Duration timeout) {
+        try {
+            s3.headBucket(request -> request.bucket(bucket)
+                    .overrideConfiguration(config -> config.apiCallTimeout(timeout)));
+            return true;
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 
     public boolean exists(String key) {

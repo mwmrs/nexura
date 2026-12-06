@@ -246,6 +246,10 @@ Eine vorhandene `garage.toml` aus älteren Ständen bekommt die Zeile von Hand; 
 
 ### Garage ansehen
 
+Ob die App den Bucket mit ihrem Schlüssel erreicht, zeigt Admins die Kachel „System“ der
+Übersicht (Zeile „Objektspeicher“). Die Version von Garage steht dort nicht: Sie ist nur über die
+Admin-API zu erfahren, und deren Token bekommt die App nicht.
+
 Garage hat keine Anmeldeseite: Port 3900 ist nur die S3-API (im Browser erscheint eine
 XML-Fehlermeldung), die Admin-API auf Port 3903 ist nicht veröffentlicht. Für die Verwaltung
 dient die Garage-CLI im Container, die ohne weitere Zugangsdaten läuft (in `deploy/`):
