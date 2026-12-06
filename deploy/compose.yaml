@@ -104,7 +104,7 @@ services:
 
   postgres:
     <<: *hardening
-    image: postgres:18-alpine@sha256:10a5c69a83035ab5239f5620d708520e8b28f5aa1f2b20143e6024532edadfb5
+    image: postgres:19-alpine@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f
     # UID of "postgres" in the alpine image. Running as this user from the start
     # means the entrypoint needs no capabilities (no chown, no su-exec).
     user: "70:70"
@@ -189,7 +189,7 @@ services:
   # Database dump and restore (pg_dump/pg_restore of the same PostgreSQL version).
   backup-db:
     <<: *backup
-    image: postgres:18-alpine@sha256:10a5c69a83035ab5239f5620d708520e8b28f5aa1f2b20143e6024532edadfb5
+    image: postgres:19-alpine@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f
     entrypoint: ["sh", "-c", 'PGPASSWORD=$$(cat /run/secrets/postgres_password) exec "$$@"', "backup-db"]
     environment:
       PGHOST: postgres
