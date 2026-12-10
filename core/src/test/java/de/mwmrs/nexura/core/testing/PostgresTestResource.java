@@ -18,7 +18,7 @@ public class PostgresTestResource implements QuarkusTestResourceLifecycleManager
 
     // Keep in sync with deploy/compose.yaml
     static final DockerImageName IMAGE = DockerImageName.parse(
-                    "postgres:18-alpine@sha256:10a5c69a83035ab5239f5620d708520e8b28f5aa1f2b20143e6024532edadfb5")
+                    "postgres:19-alpine@sha256:5486f5ec5895b1865a92723024e364ed90d09f3def5380251a0523df50608baa")
             .asCompatibleSubstituteFor("postgres");
 
     private static final String SECRETS = "/run/secrets/";
