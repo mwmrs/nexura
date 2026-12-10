@@ -35,11 +35,13 @@ updates:
         patterns: ["*"]
     ignore:
       # Java stays on an LTS release (25, next 29): a Java upgrade also changes CI and
-      # maven.compiler.release, so it is done by hand. Digest updates still come.
+      # maven.compiler.release, so it is done by hand. Digest updates of the runtime still come.
       - dependency-name: "eclipse-temurin"
         update-types: ["version-update:semver-major"]
+      # The JDK in the build image's tag (3.9-eclipse-temurin-25) counts as a build number, which
+      # no update type covers, so the build image is not updated at all; refresh it by hand
+      # together with Java. It only builds the JAR and is not part of the shipped image.
       - dependency-name: "maven"
-        update-types: ["version-update:semver-major", "version-update:semver-minor"]
   - package-ecosystem: docker-compose
     directories: ["/deploy"]
     schedule:
