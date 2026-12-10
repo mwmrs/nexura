@@ -429,6 +429,32 @@ docker compose up -d --no-build nexura
 `--no-build` verhindert, dass Compose das Image lokal neu baut. Wer weiter lokal bauen will, lässt
 `NEXURA_IMAGE` auf `nexura:local`.
 
+### PostgreSQL-Upgrade
+
+Ein Wechsel der Hauptversion (z. B. 18 → 19) braucht einen eigenen Schritt. Die Images legen
+die Daten seit PostgreSQL 18 unter `/var/lib/postgresql/<Hauptversion>/docker` ab. Startet die
+neue Version auf dem alten Volume, findet sie dort keinen Cluster und legt einen **leeren** an.
+Die App würde dann auf einer leeren Datenbank starten. Die alten Daten bleiben daneben liegen.
+Der Weg führt deshalb über Backup und Wiederherstellung. `pg_restore` der neuen Version liest
+den Dump der alten.
+
+```sh
+cd /opt/nexura/deploy
+docker compose stop nexura                 # ab hier keine Schreibzugriffe mehr
+./scripts/backup.sh                        # Dump mit der alten Version
+# compose.yaml mit der neuen Postgres-Version einspielen
+docker compose up -d --wait postgres       # neuer, leerer Cluster; db-init legt die Rollen an
+./scripts/restore.sh --yes                 # Datenbank und Bucket zurück, startet die App
+```
+
+Danach in der Übersicht des Admins die PostgreSQL-Version prüfen und die Website durchsehen.
+Erst wenn alles stimmt, den alten Cluster löschen (vorher bleibt er der Weg zurück: alte
+`compose.yaml` einspielen und `docker compose up -d`):
+
+```sh
+docker compose run --rm --no-deps --entrypoint rm postgres -rf /var/lib/postgresql/18
+```
+
 ## Lokale Entwicklung
 
 ```sh

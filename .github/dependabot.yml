@@ -33,6 +33,13 @@ updates:
     groups:
       docker:
         patterns: ["*"]
+    ignore:
+      # Java stays on an LTS release (25, next 29): a Java upgrade also changes CI and
+      # maven.compiler.release, so it is done by hand. Digest updates still come.
+      - dependency-name: "eclipse-temurin"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "maven"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
   - package-ecosystem: docker-compose
     directories: ["/deploy"]
     schedule:
@@ -41,6 +48,11 @@ updates:
     groups:
       compose:
         patterns: ["*"]
+    ignore:
+      # The WordPress source stays on the MariaDB LTS release (11.8), close to production; the
+      # importer tests (WordPressSource) and importer/dev/wp-subset.sh pin the same image.
+      - dependency-name: "mariadb"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
