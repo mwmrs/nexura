@@ -11,7 +11,7 @@ FROM eclipse-temurin:25-jre-alpine@sha256:69c2a26e9894016e274c880fa542956d005b37
 RUN apk upgrade --no-cache \
     && apk add --no-cache vips-tools
 
-FROM --platform=$BUILDPLATFORM maven:3.9-eclipse-temurin-25@sha256:93b8a14ea2f412782e4e842651273b4d903e35cc496284f178fbbe2d67d00976 AS build
+FROM --platform=$BUILDPLATFORM maven:3.9-eclipse-temurin-26@sha256:b2c1ad85954592f9928e84327c65201f308ad9b5d8ed7d5b823717c97bf23fbb AS build
 WORKDIR /src
 # Git commit of the build for the admin overview; the context has no .git (.dockerignore, git archive).
 #   docker build --build-arg NEXURA_COMMIT=$(git rev-parse --short HEAD) -f deploy/Dockerfile .
