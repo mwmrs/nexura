@@ -143,7 +143,8 @@ nexura/
 ├── api/                         # openapi.yaml (eingecheckt) + Generierung des TypeScript-Clients
 ├── plugins/
 │   ├── reading-time/            # Beispiel-Plugin (Build-Time)
-│   └── comments/                # Kommentare (mitgeliefertes Plugin, siehe Abschnitt 9)
+│   ├── comments/                # Kommentare (mitgeliefertes Plugin, siehe Abschnitt 9)
+│   └── liveblog/                # Liveblog-Einträge (mitgeliefertes Plugin, siehe Abschnitt 12)
 ├── themes/
 │   └── default/                 # Standard-Theme (Tailwind, wird ins App-Image gepackt)
 ├── deploy/
@@ -196,7 +197,7 @@ Alle Tabellen werden per Flyway angelegt (`core/src/main/resources/db/migration`
 **`content`**
 `id`, `type` (`post` | `page`), `status` (`draft` | `pending` | `scheduled` | `published` | `trash`), `visibility` (`public` | `members` | `restricted`), `acl_inherit` (nur Pages), `title`, `slug`, `excerpt`, `body` (`jsonb`, ProseMirror-Dokument, nullable), `body_legacy_html` (`text`, nullable, siehe 7.3), `author_id`, `parent_id` (nur Pages), `menu_order`, `layout` (nullable, Name einer vom Theme deklarierten Layout-Variante, siehe 10.6), `format` (nullable, nur Posts, siehe unten), `featured_media_id`, `comments_enabled`, `seo` (`jsonb`: title, description, canonical, noindex), `meta` (`jsonb`), `version` (optimistisches Locking), `updated_by`, `published_at`, `created_at`, `updated_at`.
 Unique: (`type`, `parent_id`, `slug`) für Pages, (`type`, `slug`) für Posts.
-*Ergänzt vor M8:* `format` ist das journalistische Format eines Beitrags aus einer festen Liste im Kern: `breaking` (Eilmeldung), `liveblog`, `video`, `commentary` (Kommentar), `analysis` (Analyse), `opinion` (Meinung), `faq`, `background` (Hintergrund), `interview`, `feature` (Reportage), `fact-check` (Faktencheck). Ohne Format ist ein Beitrag eine normale Meldung ohne Kennzeichnung. Liveblog und Video sind nur Kennzeichnungen. Das Format gilt unabhängig vom Theme; Templates erhalten es in der Einzelansicht und in Beitragslisten (10.5). Der WordPress-Importer bildet keine Formate ab.
+*Ergänzt vor M8:* `format` ist das journalistische Format eines Beitrags aus einer festen Liste im Kern: `breaking` (Eilmeldung), `liveblog`, `video`, `commentary` (Kommentar), `analysis` (Analyse), `opinion` (Meinung), `faq`, `background` (Hintergrund), `interview`, `feature` (Reportage), `fact-check` (Faktencheck). Ohne Format ist ein Beitrag eine normale Meldung ohne Kennzeichnung. Video ist nur eine Kennzeichnung; Beiträge mit dem Format `liveblog` bekommen fortlaufende Einträge, solange das Plugin `liveblog` aktiv ist (*ergänzt nach v1, #118*, siehe 12), sonst ist auch Liveblog nur eine Kennzeichnung. Das Format gilt unabhängig vom Theme; Templates erhalten es in der Einzelansicht und in Beitragslisten (10.5). Der WordPress-Importer bildet keine Formate ab.
 
 **`content_acl`**
 `id`, `content_id`, `principal_type` (`user` | `group`), `principal_id`, `permission` (`read` | `write` | `delete`; jede Stufe schließt die niedrigeren ein). Unique: (`content_id`, `principal_type`, `principal_id`).
@@ -632,6 +633,10 @@ Beispiel-Plugin `reading-time`: berechnet die Lesezeit beim Speichern und stellt
 - **Admin-Seiten** sind Svelte-Komponenten in `plugins/<id>/admin/<Komponente>.svelte`, die beim Build des Admins eingebunden und erst beim Aufruf geladen werden. Der Deskriptor nennt sie unter `adminPages` mit `path`, `title`, `component`, `roles` (Redaktionsrollen für den Menüeintrag) und optional `tile` (Kachel für die Übersicht). Sie liegen unter `/admin/plugin/<id>/<path>`. `GET /api/v1/auth/me` liefert die Seiten der aktivierten Plugins für die Rolle des Benutzers (`pluginPages`); für deaktivierte Plugins gibt es weder Menüeintrag noch Kachel noch Seite. Plugin-Seiten folgen denselben Regeln wie der Admin (keine `style`-Attribute, kein `{@html}`; geprüft per Test).
 - **Dienste** zusätzlich: `EditorialAccess` (Inhalte, wie der aktuelle Besucher sie im Admin sieht, jeder Status, mit Typ, Titel, Status, URL und ob er der Autor ist; für Gäste und Mitglieder nichts) und `StaffNotifier` (Klartext-Mail an die Redaktion eines Inhalts: aktive Admins, Editoren, die ihn im Admin sehen, und sein Autor mit der Rolle `author`; die Anwendung wählt die Empfänger, das Plugin sieht keine Adressen, Links entstehen aus `nexura.site.base-url`).
 - Die Entwicklerdoku steht in `docs/plugins.md`.
+
+*Ergänzt nach v1 (#118):*
+- **Dienste** zusätzlich: `ContentInfo` und `EditorialInfo` nennen das Format eines Beitrags; `EditorialAccess.writable` liefert einen Inhalt oder die Inhalte eines Formats, die der aktuelle Besucher bearbeiten darf (6.2, ohne Papierkorb). `de.mwmrs.nexura.plugin.text.PlainText` zerlegt Klartext (Kommentare, Liveblog-Einträge) in Absätze, Zeilen und Link-Segmente, die Templates escaped ausgeben.
+- **Plugin `liveblog`** (mitgeliefert, standardmäßig aus): Beiträge mit dem Format `liveblog` bekommen Einträge (Zeitpunkt, Autor, Klartext mit erkannten `http(s)`-Links; keine Bilder, keine Embeds). Sie erscheinen serverseitig im Beitrag, neueste oben, mit Anker je Eintrag, und erben dessen Sichtbarkeit. Anlegen, Bearbeiten, Löschen, Beenden und Wiederöffnen verlangen das Schreibrecht am Beitrag, über die Admin-Seite *Liveblog* (fürs Handy) oder die API unter `/api/v1/plugins/liveblog/blogs` (auch mit API-Token, 13.6). Ein beendeter Liveblog nimmt keine neuen Einträge an und ist für Themes gekennzeichnet; Korrekturen bleiben möglich. Jede Änderung meldet sich über `SiteCache`. Template-Daten in `docs/themes.md`.
 
 ---
 

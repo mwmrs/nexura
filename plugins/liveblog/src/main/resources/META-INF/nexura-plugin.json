@@ -1,0 +1,32 @@
+{
+  "id": "liveblog",
+  "name": "Liveblog",
+  "version": "1.0.0",
+  "description": "Fortlaufende Einträge zu Beiträgen mit dem Format Liveblog, neueste oben, per Handy oder API-Token gepostet (partials/liveblog).",
+  "enabledByDefault": false,
+  "settings": {
+    "type": "object",
+    "properties": {
+      "maxEntryLength": {
+        "type": "integer",
+        "title": "Maximale Länge eines Eintrags",
+        "description": "Zeichen pro Eintrag.",
+        "default": 5000,
+        "minimum": 100,
+        "maximum": 20000
+      }
+    },
+    "additionalProperties": false
+  },
+  "migrations": ["V1__liveblog.sql"],
+  "templateKeys": ["liveblog"],
+  "adminPages": [
+    {
+      "path": "post",
+      "title": "Liveblog",
+      "component": "Liveblog",
+      "roles": ["admin", "editor", "author", "contributor"],
+      "tile": "LiveblogTile"
+    }
+  ]
+}

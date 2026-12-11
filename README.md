@@ -8,7 +8,7 @@ Spezifikation: [SPEC.md](SPEC.md).
 | Verzeichnis | Inhalt |
 |---|---|
 | `plugin-api/` | Öffentliche Schnittstellen für Build-Time-Plugins |
-| `plugins/` | Mitgelieferte Plugins (`reading-time`) |
+| `plugins/` | Mitgelieferte Plugins (`reading-time`, `comments`, `liveblog`) |
 | `core/` | Domäne, Services, Konfiguration, Flyway-Migrationen; Test-JAR mit gemeinsamer Testinfrastruktur |
 | `app/` | Quarkus-Anwendung: öffentliche Website, REST API, Auslieferung des Admins |
 | `importer/` | WordPress-Importer (Quarkus Command Mode) |

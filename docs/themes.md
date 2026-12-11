@@ -259,6 +259,34 @@ eigenes CSS beginnen mit `nx-comment` (`nx-comments`, `nx-comment-list`, `nx-com
 `nx-alert`. Das Standard-Theme baut diese Klassen mit Tailwind, die Plugin-Partials selbst
 enthalten keine Tailwind-Klassen.
 
+### Liveblog
+
+Das mitgelieferte Plugin `liveblog` (standardmäßig aus) liefert in der Einzelansicht von Beiträgen
+mit dem Format `liveblog` das Objekt `liveblog` und das Partial `partials/liveblog`. Themes binden
+es direkt nach dem Inhalt des Artikels ein:
+
+```html
+{#include partials/liveblog /}
+```
+
+Das Partial ist leer, wenn das Plugin deaktiviert ist, in der Vorschau und bei Beiträgen ohne das
+Format. Die drei mitgelieferten Themes binden es nach `entry-content` ein. Wer eine eigene
+Darstellung will, überschreibt `partials/liveblog` im Theme; dann mit `{#if liveblog??}` prüfen.
+
+| Feld | Inhalt |
+|---|---|
+| `liveblog.closed` | ob der Liveblog beendet ist (keine neuen Einträge) |
+| `liveblog.count` | Anzahl der Einträge |
+| `liveblog.entries` | Einträge, neueste zuerst: `id`, `anchor` (`eintrag-<id>`), `authorName`, `createdIso` (ISO-8601 mit Offset), `timeLabel` (Uhrzeit, z. B. `14:32`), `dateLabel` (Datum), `edited` (nachträglich geändert), `paragraphs` (Absätze aus Zeilen aus Segmenten mit `text` und, bei Links, `href`) |
+
+Einträge sind reiner Text; Links (`http(s)`) erkennt Nexura selbst, das Partial gibt sie mit
+`rel="noopener"` aus. Die Zeitangaben sind absolut (Zeitzone und Sprache der Website), weil Seiten
+für Gäste im Render-Cache liegen. Die Klassen für eigenes CSS: `nx-liveblog` (mit `is-closed`),
+`nx-liveblog-header`, `nx-liveblog-title`, `nx-liveblog-status` („Beendet“),
+`nx-liveblog-entries`, `nx-liveblog-entry`, `nx-liveblog-meta`, `nx-liveblog-time`,
+`nx-liveblog-date`, `nx-liveblog-author`, `nx-liveblog-edited`, `nx-liveblog-text`,
+`nx-liveblog-empty`.
+
 Das Standard-Theme gibt die Metadaten im Partial `partials/meta` aus (Description, `robots`,
 Canonical, OpenGraph, Twitter-Card, `article:*`); sein Layout bindet es ein, wenn ein Template
 keinen eigenen `{#meta}`-Block setzt, und verweist mit `<link rel="alternate">` auf die Feeds.

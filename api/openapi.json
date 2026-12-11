@@ -277,6 +277,75 @@
           }
         }
       },
+      "BlogDetail" : {
+        "type" : "object",
+        "required" : [ "id", "title", "status", "url", "closed", "maxLength", "entries" ],
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "url" : {
+            "type" : "string"
+          },
+          "closed" : {
+            "type" : "boolean"
+          },
+          "maxLength" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "entries" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EntryItem"
+            }
+          }
+        }
+      },
+      "BlogSummary" : {
+        "type" : "object",
+        "required" : [ "id", "title", "status", "url", "closed", "entryCount" ],
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "url" : {
+            "type" : "string"
+          },
+          "closed" : {
+            "type" : "boolean"
+          },
+          "entryCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "lastEntryAt" : {
+            "$ref" : "#/components/schemas/Instant"
+          }
+        }
+      },
+      "ClosedInput" : {
+        "type" : "object",
+        "properties" : {
+          "closed" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "CommentItem" : {
         "type" : "object",
         "required" : [ "id", "contentId", "contentTitle", "contentType", "contentStatus", "contentUrl", "depth", "authorName", "body", "status", "createdAt" ],
@@ -631,6 +700,36 @@
       "ContentType" : {
         "type" : "string",
         "enum" : [ "post", "page" ]
+      },
+      "EntryInput" : {
+        "type" : "object",
+        "properties" : {
+          "body" : {
+            "type" : "string"
+          }
+        }
+      },
+      "EntryItem" : {
+        "type" : "object",
+        "required" : [ "id", "body", "authorName", "createdAt" ],
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "body" : {
+            "type" : "string"
+          },
+          "authorName" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "$ref" : "#/components/schemas/Instant"
+          },
+          "updatedAt" : {
+            "$ref" : "#/components/schemas/Instant"
+          }
+        }
       },
       "GroupDetail" : {
         "type" : "object",
@@ -3906,6 +4005,262 @@
         "tags" : [ "Comment Moderation Resource" ],
         "security" : [ {
           "SecurityScheme" : [ "admin", "editor", "author" ]
+        } ]
+      }
+    },
+    "/api/v1/plugins/liveblog/blogs" : {
+      "get" : {
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/BlogSummary"
+                  }
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "summary" : "List",
+        "tags" : [ "Liveblog Resource" ],
+        "security" : [ {
+          "SecurityScheme" : [ "admin", "editor", "author", "contributor" ]
+        } ]
+      }
+    },
+    "/api/v1/plugins/liveblog/blogs/{contentId}" : {
+      "get" : {
+        "parameters" : [ {
+          "name" : "contentId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BlogDetail"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "summary" : "Detail",
+        "tags" : [ "Liveblog Resource" ],
+        "security" : [ {
+          "SecurityScheme" : [ "admin", "editor", "author", "contributor" ]
+        } ]
+      }
+    },
+    "/api/v1/plugins/liveblog/blogs/{contentId}/closed" : {
+      "put" : {
+        "parameters" : [ {
+          "name" : "contentId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ClosedInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BlogDetail"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Set Closed",
+        "tags" : [ "Liveblog Resource" ],
+        "security" : [ {
+          "SecurityScheme" : [ "admin", "editor", "author", "contributor" ]
+        } ]
+      }
+    },
+    "/api/v1/plugins/liveblog/blogs/{contentId}/entries" : {
+      "post" : {
+        "parameters" : [ {
+          "name" : "contentId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EntryInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EntryItem"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Create",
+        "tags" : [ "Liveblog Resource" ],
+        "security" : [ {
+          "SecurityScheme" : [ "admin", "editor", "author", "contributor" ]
+        } ]
+      }
+    },
+    "/api/v1/plugins/liveblog/blogs/{contentId}/entries/{entryId}" : {
+      "put" : {
+        "parameters" : [ {
+          "name" : "contentId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "entryId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EntryInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EntryItem"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Update",
+        "tags" : [ "Liveblog Resource" ],
+        "security" : [ {
+          "SecurityScheme" : [ "admin", "editor", "author", "contributor" ]
+        } ]
+      },
+      "delete" : {
+        "parameters" : [ {
+          "name" : "contentId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "entryId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "summary" : "Delete",
+        "tags" : [ "Liveblog Resource" ],
+        "security" : [ {
+          "SecurityScheme" : [ "admin", "editor", "author", "contributor" ]
         } ]
       }
     },

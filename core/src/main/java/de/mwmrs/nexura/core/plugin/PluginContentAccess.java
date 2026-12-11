@@ -32,6 +32,7 @@ public class PluginContentAccess {
             return Optional.empty();
         }
         return Optional.of(new ContentInfo(content.id, content.type.code(), content.title,
-                permalinks.of(content, settings.site()), content.commentsEnabled));
+                permalinks.of(content, settings.site()), content.commentsEnabled,
+                content.format == null ? null : content.format.code()));
     }
 }

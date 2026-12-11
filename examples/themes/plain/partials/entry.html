@@ -16,6 +16,7 @@
     {/if}
   </header>
   <div class="entry-content nx-content">{content.body}</div>
+  {#include partials/liveblog /}
   {#if footer??}
   {#if content.type == 'post' && content.author}
   <p class="author-box">{#if content.author.photo}{#include partials/author-photo photo=content.author.photo size='large' /}{/if}<span>Von <a href="{content.author.url}">{content.author.name}</a></span></p>

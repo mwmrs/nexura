@@ -1,4 +1,4 @@
-package de.mwmrs.nexura.plugins.comments;
+package de.mwmrs.nexura.plugin.text;
 
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -18,8 +18,8 @@ final class Linkifier {
     private static final String TRAILING = ".,;:!?*'\"";
 
     /** The line as text segments ({@code href} null) and link segments. */
-    static List<SegmentView> segments(String line) {
-        List<SegmentView> segments = new ArrayList<>();
+    static List<Segment> segments(String line) {
+        List<Segment> segments = new ArrayList<>();
         Matcher matcher = URL.matcher(line);
         int position = 0;
         while (matcher.find()) {
@@ -28,13 +28,13 @@ final class Linkifier {
                 continue;
             }
             if (matcher.start() > position) {
-                segments.add(new SegmentView(line.substring(position, matcher.start()), null));
+                segments.add(new Segment(line.substring(position, matcher.start()), null));
             }
-            segments.add(new SegmentView(link, link));
+            segments.add(new Segment(link, link));
             position = matcher.start() + link.length();
         }
         if (position < line.length()) {
-            segments.add(new SegmentView(line.substring(position), null));
+            segments.add(new Segment(line.substring(position), null));
         }
         return List.copyOf(segments);
     }

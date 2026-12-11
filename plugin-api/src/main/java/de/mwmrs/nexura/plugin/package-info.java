@@ -17,6 +17,7 @@
  * <p>The application provides services that plugins inject: {@link PluginSettings},
  * {@link Visitor}, {@link SiteSettingsInfo}, {@link SiteCache},
  * {@link de.mwmrs.nexura.plugin.content.ContentAccess} and the form building blocks in
- * {@link de.mwmrs.nexura.plugin.security}.
+ * {@link de.mwmrs.nexura.plugin.security}. {@link de.mwmrs.nexura.plugin.text} splits plain text
+ * for safe output.
  */
 package de.mwmrs.nexura.plugin;

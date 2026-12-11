@@ -33,6 +33,10 @@
             <artifactId>nexura-plugin-comments</artifactId>
         </dependency>
         <dependency>
+            <groupId>de.mwmrs.nexura</groupId>
+            <artifactId>nexura-plugin-liveblog</artifactId>
+        </dependency>
+        <dependency>
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-rest-jackson</artifactId>
         </dependency>
