@@ -348,6 +348,74 @@ einem Neustart sofort an derselben Stelle. Vorhandene Texte ersetzt er nie.
 Lokal: `OPENROUTER_API_KEY=… NEXURA_AI_MODEL=… ./dev.sh` (die Umgebungsvariable füllt die
 Eigenschaft `openrouter_api_key`); ohne beides bleibt die Funktion aus.
 
+## Liveblog
+
+Das mitgelieferte Plugin `liveblog` (#118, standardmäßig aus) hängt an Beiträge mit dem Format
+*Liveblog* fortlaufende Einträge. Einzelheiten zu Daten, API und Themes stehen in
+[plugins.md](plugins.md#liveblog) und [themes.md](themes.md#liveblog).
+
+**Einrichten:** Ein Admin aktiviert es unter *Plugins* (mit erneuter Bestätigung). Die Einstellungen
+dort: `maxEntryLength` (Zeichen je Eintrag, Standard 5000), `maxStreams` (gleichzeitige
+Live-Verbindungen insgesamt, 200) und `maxStreamsPerUser` (je Benutzer, 4). Dann einen Beitrag mit
+dem Format *Liveblog* anlegen und veröffentlichen. Einträge erben seine Sichtbarkeit.
+
+**Posten per Handy:** Die Admin-Seite *Liveblog* (`/admin/plugin/liveblog/post`, auch als Kachel in
+der Übersicht) ist für schmale Bildschirme gebaut: Liveblog wählen, Text eingeben, *Senden*. Darunter
+die letzten Einträge zum Korrigieren oder Löschen, dazu *Beenden* und *Wieder öffnen*. Alle
+Redaktionsrollen dürfen das, aber nur mit Schreibrecht am Beitrag. Absätze entstehen durch
+Leerzeilen, Adressen mit `http(s)://` werden zu Links; Bilder und Einbettungen gibt es nicht.
+
+**Posten per API-Token (z. B. n8n):** Ein Admin stellt für ein Konto mit der Rolle Autor oder
+Mitwirkender unter *Benutzer → API-Tokens* ein Token aus (SPEC §13.6). Damit:
+
+```sh
+# beschreibbare Liveblogs mit ID
+curl -s -H "Authorization: Bearer $NEXURA_TOKEN" https://example.org/api/v1/plugins/liveblog/blogs
+# Eintrag anlegen (201)
+curl -s -X POST -H "Authorization: Bearer $NEXURA_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"body": "14:30 Uhr: Die Sitzung beginnt.\n\nMehr: https://example.org/programm"}' \
+  https://example.org/api/v1/plugins/liveblog/blogs/42/entries
+```
+
+In n8n ist das ein Knoten *HTTP Request* mit `POST`, Header `Authorization: Bearer …` und JSON-Body
+`{"body": …}`. Antworten: 404 ohne Schreibrecht, bei falscher ID oder anderem Format, 409 bei einem
+beendeten Liveblog, 422 bei leerem oder zu langem Text. Das Token in n8n als Credential ablegen,
+nicht im Workflow.
+
+**Admin-Netze:** Mit `NEXURA_ADMIN_ALLOWED_NETWORKS` (siehe oben) gilt die Beschränkung auch für
+die Posting-API und die Admin-Seite, für Tokens ebenso. Von unterwegs postet die Redaktion dann
+nur über das VPN, und die Adresse des n8n-Servers muss in der Liste stehen. Der Live-Stream für
+Leser ist kein Redaktions-Endpunkt und bleibt von überall erreichbar.
+
+**Live-Aktualisierung und Reverse Proxy:** Angemeldete Leser bekommen neue Einträge über
+Server-Sent Events (`GET /api/v1/plugins/liveblog/streams/<id>`, `text/event-stream`), Gäste laden
+neu. Eine solche Anfrage bleibt bis zu 30 Minuten offen; alle 30 Sekunden sendet die App einen
+Kommentar als Heartbeat, danach verbindet der Browser neu und holt Verpasstes nach.
+
+- **Puffern:** Der Proxy darf die Antwort nicht puffern. Caddy leitet `text/event-stream` von
+  selbst sofort weiter (auch mit `encode`), dafür ist nichts einzustellen. Bei nginx für diesen
+  Pfad `proxy_buffering off;` und `proxy_read_timeout` über 30 Sekunden setzen.
+- **Zeitlimits:** Cloudflare trennt Verbindungen nach rund 100 Sekunden ohne Daten; der Heartbeat
+  liegt darunter. Eigene Proxy-Timeouts müssen ebenfalls länger als 30 Sekunden sein.
+- **HTTP/2:** Über HTTP/1.1 öffnen Browser höchstens sechs Verbindungen je Host, und jeder offene
+  Tab mit Liveblog belegt eine. Der Proxy sollte zum Browser HTTP/2 sprechen (Caddy tut das).
+- **Neu laden der Proxy-Konfiguration** beendet offene Streams; die Browser verbinden neu.
+- **Eine Instanz:** Die Streams liegen im Speicher der App (`LiveblogHub`). Mehrere Instanzen
+  hinter einem Load-Balancer würden nur eigene Änderungen live zustellen (wie beim Render-Cache).
+- **Ressourcen:** Jeder Stream belegt eine Verbindung und wenig Speicher, aber keinen Thread und
+  keine Datenbankverbindung. Ab `maxStreams` bzw. `maxStreamsPerUser` antwortet die App mit 429,
+  der Browser gibt auf, und der Leser sieht neue Einträge nach dem Neuladen.
+
+**Rechte und Abmelden:** Die Berechtigung prüft die App beim Aufbau des Streams. Speichern oder
+Löschen des Beitrags beendet seine Streams sofort, auch wenn sich dabei Status, Sichtbarkeit oder
+Format ändern. Andere Änderungen (Zugriffsliste des Beitrags, Gruppenmitgliedschaft, Rolle,
+gesperrtes oder gelöschtes Konto, Abmelden, deaktiviertes Plugin) wirken auf einen offenen Stream erst, wenn er nach
+höchstens 30 Minuten neu verbindet ([asvs.md](asvs.md), V8.3.2). Wer einem Leser sofort den Zugang
+nehmen muss, speichert danach den Beitrag einmal.
+
+**Render-Cache:** Jede Änderung eines Eintrags leert den Render-Cache für Gäste ganz (siehe
+„Caching“). Bei einem viel bespielten Liveblog rendern die nächsten Gastaufrufe also neu.
+
 ## Themes
 
 Eigene Themes liegen je in einem Unterverzeichnis von `deploy/themes/` (oder dem Verzeichnis aus

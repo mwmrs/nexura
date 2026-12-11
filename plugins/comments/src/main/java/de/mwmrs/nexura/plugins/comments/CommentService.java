@@ -9,6 +9,7 @@ import de.mwmrs.nexura.plugin.content.ContentInfo;
 import de.mwmrs.nexura.plugin.security.FormSecurity;
 import de.mwmrs.nexura.plugin.security.RateLimiter;
 import de.mwmrs.nexura.plugin.security.SecurityLog;
+import de.mwmrs.nexura.plugin.text.PlainText;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
 import jakarta.transaction.Transactional;
@@ -100,10 +101,10 @@ public class CommentService {
         if (!settings.enabled() || !content.commentsEnabled()) {
             return reject(user, content, Notice.CLOSED, submission);
         }
-        String body = CommentText.normalize(submission.body());
+        String body = PlainText.normalize(submission.body());
         Notice invalid = body.isEmpty() ? Notice.EMPTY
-                : CommentText.length(body) > settings.maxLength() ? Notice.TOO_LONG
-                : Linkifier.count(body) > settings.maxLinks() ? Notice.TOO_MANY_LINKS
+                : PlainText.length(body) > settings.maxLength() ? Notice.TOO_LONG
+                : PlainText.linkCount(body) > settings.maxLinks() ? Notice.TOO_MANY_LINKS
                 : null;
         if (invalid != null) {
             return reject(user, content, invalid, submission);

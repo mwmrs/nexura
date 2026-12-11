@@ -9,6 +9,7 @@ import de.mwmrs.nexura.plugin.Visitor;
 import de.mwmrs.nexura.plugin.content.ContentAccess;
 import de.mwmrs.nexura.plugin.content.ContentInfo;
 import de.mwmrs.nexura.plugin.security.FormSecurity;
+import de.mwmrs.nexura.plugin.text.PlainText;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -87,7 +88,7 @@ public class CommentsData implements TemplateDataContributor {
                     return new CommentView(row.id(), "comment-" + row.id(), row.authorName(),
                             row.createdAt().atZone(zone).toOffsetDateTime().toString(),
                             row.createdAt().atZone(zone).format(label),
-                            CommentText.paragraphs(row.body()), pending,
+                            ParagraphView.of(PlainText.paragraphs(row.body())), pending,
                             viewerId != null && viewerId.equals(row.userId()),
                             canReply, canReply && Long.valueOf(row.id()).equals(draftParent) ? nonNull(draft) : null,
                             replies);

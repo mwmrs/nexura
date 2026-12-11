@@ -1,7 +1,9 @@
 package de.mwmrs.nexura.plugin.content;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -19,4 +21,16 @@ public interface EditorialAccess {
 
     /** The given content that the visitor sees in the admin; the others are left out. */
     Map<Long, EditorialInfo> describe(Collection<Long> ids);
+
+    /**
+     * The content if the visitor may edit it (SPEC §6.2), in any status except the trash. Empty
+     * otherwise, also for guests and members.
+     */
+    Optional<EditorialInfo> writable(long id);
+
+    /**
+     * Content of the given format that the visitor may edit, except the trash, most recently
+     * changed first, at most {@code limit} items.
+     */
+    List<EditorialInfo> writable(String format, int limit);
 }

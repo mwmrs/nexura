@@ -14,7 +14,7 @@ Erstellen automatisch gegen das Repository geprüft.
 Status: ✅ erfüllt · 🟡 teilweise erfüllt (Rest begründet) · ⚠️ bewusste, begründete Abweichung ·
 ➖ nicht anwendbar · ⏳ offen
 
-Stand: M8.4, 2026-11-27.
+Stand: M8.4, 2026-11-27; ergänzt um den Liveblog (#118) am 2026-12-11.
 
 
 ## Übersicht
@@ -27,8 +27,8 @@ Stand: M8.4, 2026-11-27.
 | [V4 API and Web Service](#v4-api-and-web-service) | 10 | 4 | 0 | 0 | 6 | 0 |
 | [V5 File Handling](#v5-file-handling) | 9 | 7 | 0 | 1 | 1 | 0 |
 | [V6 Authentication](#v6-authentication) | 47 | 29 | 3 | 3 | 12 | 0 |
-| [V7 Session Management](#v7-session-management) | 19 | 16 | 1 | 0 | 2 | 0 |
-| [V8 Authorization](#v8-authorization) | 13 | 10 | 2 | 0 | 1 | 0 |
+| [V7 Session Management](#v7-session-management) | 19 | 14 | 1 | 2 | 2 | 0 |
+| [V8 Authorization](#v8-authorization) | 13 | 9 | 2 | 1 | 1 | 0 |
 | [V9 Self-contained Tokens](#v9-self-contained-tokens) | 7 | 0 | 0 | 0 | 7 | 0 |
 | [V10 OAuth and OIDC](#v10-oauth-and-oidc) | 29 | 0 | 0 | 0 | 29 | 0 |
 | [V11 Cryptography](#v11-cryptography) | 14 | 12 | 0 | 0 | 2 | 0 |
@@ -38,7 +38,7 @@ Stand: M8.4, 2026-11-27.
 | [V15 Secure Coding and Architecture](#v15-secure-coding-and-architecture) | 13 | 12 | 0 | 0 | 1 | 0 |
 | [V16 Security Logging and Error Handling](#v16-security-logging-and-error-handling) | 16 | 15 | 1 | 0 | 0 | 0 |
 | [V17 WebRTC](#v17-webrtc) | 7 | 0 | 0 | 0 | 7 | 0 |
-| **Summe** | **272** | **179** | **8** | **7** | **78** | **0** |
+| **Summe** | **272** | **176** | **8** | **10** | **78** | **0** |
 
 ## Dokumentation, die der ASVS verlangt
 
@@ -60,12 +60,15 @@ einer Liste `errors: [{field, message}]`.
 | Widget- und Theme-Einstellungen | Teilmenge von JSON Schema je Widget bzw. Theme | wie im Schema | `SettingsSchema` |
 | Passwörter | NIST SP 800-63B, siehe „Authentifizierung“ | 12 bis 128 Zeichen | `PasswordPolicy` |
 | Kommentare (Plugin) | reiner Text, nur Angemeldete, Inhalt lesbar und offen, Zeitstempel und Honeypot | Länge und Anzahl je Stunde als Plugin-Einstellung | `CommentService` |
+| Liveblog-Einträge (Plugin, #118) | reiner Text wie Kommentare, nur mit Schreibrecht am Beitrag mit Format `liveblog`, neue nur solange nicht beendet | Länge als Plugin-Einstellung (`maxEntryLength`, 100–20 000, Standard 5000) | `LiveblogService` |
+| Liveblog-Stream (Plugin, #118) | nur Angemeldete mit Leserecht; `after` und `Last-Event-ID` nur als Zahl (ungültig: Wert der Seite) | `maxStreams` insgesamt, `maxStreamsPerUser`, darüber 429; höchstens 30 Minuten je Stream | `LiveblogStreamResource`, `LiveblogHub` |
 | HTTP | Body | 11 MiB je Anfrage (Uploads 10 MiB, Upload-Teile 8 MiB) | `quarkus.http.limits.max-body-size` |
 
 Grenzen je Benutzer und global: Anmeldedrosselung je Konto und IP-Hash („Authentifizierung“),
 Upload-Rate je Benutzer (`UploadThrottle`), höchstens 3 offene Uploads in Teilen je Benutzer und
 4 Teile gleichzeitig im Speicher (`MediaUploads`), ein Bild-Worker für die ganze Installation, höchstens
-`max-concurrent` Passwort-Hashes gleichzeitig, Kommentar-Rate je Benutzer.
+`max-concurrent` Passwort-Hashes gleichzeitig, Kommentar-Rate je Benutzer, offene Liveblog-Streams
+insgesamt und je Benutzer.
 
 ### Uploads
 
@@ -152,6 +155,7 @@ fallen. Das Inventar wird bei jeder Änderung an Kryptografie oder Secrets mit a
 | Von | Nach | Protokoll | Zweck |
 |---|---|---|---|
 | Browser | Reverse Proxy | HTTPS (TLS 1.2/1.3) | Website, Admin, API |
+| Browser (angemeldet) | Reverse Proxy → App | HTTPS, Server-Sent Events (`text/event-stream`, lange GET-Anfrage mit Sitzungs-Cookie, Heartbeat alle 30 s, höchstens 30 Minuten) | Liveblog-Einträge ohne Neuladen (#118); keine WebSockets |
 | Reverse Proxy | App `:8080` (nur `127.0.0.1` bzw. Netz `edge`) | HTTP | Weiterleitung |
 | App | PostgreSQL `:5432` (Netz `internal`) | PostgreSQL-Protokoll, SCRAM | Daten (Rollen `nexura_app`, `nexura_migrator`) |
 | App | Garage `:3900` (Netz `internal`) | S3 über HTTP, Signatur v4 | Medien (Bucket `media`) |
@@ -194,7 +198,9 @@ Drosselung), Bildverarbeitung (ein Worker, Warteschlange mit 503, Zeit- und Spei
 Render-Cache), KI-Vorschläge (nur Admins, eine Anfrage je Klick, Zeitlimit, Bild über den
 Bildverarbeitungs-Worker), KI-Lauf im Hintergrund (nur Admins, höchstens einer offen, eine Anfrage
 nach der anderen mit Mindestabstand, Kostenlimit je Lauf vor jeder Anfrage geprüft, 429 mit
-`Retry-After`, Pause bei 401/402, fehlenden Kosten und Fehlerserien), Seitenaufbau (Render-Cache für Gäste), Sitemap (höchstens 50 000 Adressen), Importer
+`Retry-After`, Pause bei 401/402, fehlenden Kosten und Fehlerserien), Seitenaufbau (Render-Cache für Gäste), Liveblog-Streams (offene Verbindungen insgesamt und je
+Benutzer begrenzt, 429 darüber, abgerissene werden beim Heartbeat oder an der Grenze aufgeräumt,
+höchstens 30 Minuten; eine Änderung wird einmal je Liveblog geladen, nicht je Stream), Sitemap (höchstens 50 000 Adressen), Importer
 (nur von der Kommandozeile).
 
 ### Protokollierung
@@ -266,7 +272,7 @@ Anforderungstexte: [V2 im ASVS 5.0.0](https://github.com/OWASP/ASVS/blob/v5.0.0/
 | V2.3.2 | 2 | ✅ | Grenzen wie dokumentiert umgesetzt und getestet (`LoginThrottleTest`, `ContentApiTest.listIsPagedAndValidated`, `CommentsTest`). |
 | V2.3.3 | 2 | ✅ | Schreibvorgänge je Service in einer Transaktion; Importer je Schritt (Medien je Medium); Auditlog in eigener Transaktion. |
 | V2.3.4 | 2 | ✅ | Optimistisches Locking mit `If-Match` (428/409) für Inhalte, Terme, Benutzer, Gruppen, Menüs; Zeilensperren für Benutzer (`ContentApiTest.createReadAndUpdateWithOptimisticLocking`). |
-| V2.4.1 | 2 | ✅ | Drosselung für Anmeldung, zweiten Faktor, Reset und Token (`LoginThrottle`), Rate-Limits für Uploads und Kommentare, Grenzen für Listen und Suche; KI-Lauf mit Mindestabstand und Kostenlimit (#101). |
+| V2.4.1 | 2 | ✅ | Drosselung für Anmeldung, zweiten Faktor, Reset und Token (`LoginThrottle`), Rate-Limits für Uploads und Kommentare, Grenzen für Listen und Suche; KI-Lauf mit Mindestabstand und Kostenlimit (#101); offene Liveblog-Streams insgesamt und je Benutzer (#118, `LiveblogStreamTest.aUserHasAtMostTheConfiguredNumberOfStreams`). |
 
 ### V3 Web Frontend Security
 
@@ -300,13 +306,13 @@ Anforderungstexte: [V4 im ASVS 5.0.0](https://github.com/OWASP/ASVS/blob/v5.0.0/
 
 | ID | L | Status | Umsetzung, Nachweis oder Begründung |
 |---|---|---|---|
-| V4.1.1 | 1 | ✅ | Jede Antwort mit Body setzt einen passenden `Content-Type` (HTML/XML mit `charset=UTF-8`, JSON als `application/json`/`application/problem+json`, das laut RFC 8259 UTF-8 ist). |
+| V4.1.1 | 1 | ✅ | Jede Antwort mit Body setzt einen passenden `Content-Type` (HTML/XML mit `charset=UTF-8`, JSON als `application/json`/`application/problem+json`, das laut RFC 8259 UTF-8 ist; der Liveblog-Stream als `text/event-stream`, laut HTML-Standard immer UTF-8). |
 | V4.1.2 | 2 | ✅ | Umleitung von HTTP auf HTTPS nur am Reverse Proxy für Browser; die App selbst lauscht nur intern (docs/operations.md). |
 | V4.1.3 | 2 | ✅ | Weiterleitungs-Header zählen nur von vertrauenswürdigen Proxies (`ClientAddress`, `ClientAddressTest`, `AdminNetworksTest.forwardedHeadersCountOnlyFromTrustedProxies`). |
 | V4.2.1 | 2 | ✅ | Netty/Vert.x verarbeitet HTTP/1.1 mit Content-Length/Chunked nach RFC 9112; der Reverse Proxy normalisiert vorgelagert. ZAP-Regeln ohne Befund. |
 | V4.3.1 | 2 | ➖ | Kein GraphQL. |
 | V4.3.2 | 2 | ➖ | Kein GraphQL. |
-| V4.4.1 | 1 | ➖ | Keine WebSockets (Vite-Dev-Server nur im Entwicklungsmodus). |
+| V4.4.1 | 1 | ➖ | Keine WebSockets (Vite-Dev-Server nur im Entwicklungsmodus). Der Liveblog-Stream (#118) ist Server-Sent Events über gewöhnliches HTTPS: eine GET-Anfrage unter `/api/v1/*` mit Sitzungs-Cookie, Origin- und Rollenprüfung wie jede andere ([security.md](security.md#umgesetzte-maßnahmen-118-liveblog)). |
 | V4.4.2 | 2 | ➖ | Keine WebSockets. |
 | V4.4.3 | 2 | ➖ | Keine WebSockets. |
 | V4.4.4 | 2 | ➖ | Keine WebSockets. |
@@ -396,8 +402,8 @@ Anforderungstexte: [V7 im ASVS 5.0.0](https://github.com/OWASP/ASVS/blob/v5.0.0/
 | V7.2.4 | 1 | ✅ | Neue Sitzungs-ID nach Passwort, zweitem Faktor und 2FA-Einrichtung (`LoginFlowTest.secondFactorRotatesTheSessionAndCodesCannotBeReused`). Re-Auth innerhalb einer Sitzung erneuert nur den Zeitstempel. |
 | V7.3.1 | 2 | ✅ | Leerlauf 60 min (`AccountTest.sessionsEndAfterIdleAndAbsoluteTimeout`). |
 | V7.3.2 | 2 | ✅ | Absolut 12 h (`AccountTest.sessionsEndAfterIdleAndAbsoluteTimeout`). |
-| V7.4.1 | 1 | ✅ | Abmelden und Ablauf löschen die Sitzung serverseitig (`LoginFlowTest.logoutEndsTheSession`). |
-| V7.4.2 | 1 | ✅ | Sperren oder Löschen eines Benutzers beendet alle Sitzungen und widerruft seine API-Tokens (`UserManager`, `UserApiTest`, `ApiTokenTest.revokingWorksSinglyAndThroughAccountChanges`). |
+| V7.4.1 | 1 | ⚠️ | Abmelden und Ablauf löschen die Sitzung serverseitig (`LoginFlowTest.logoutEndsTheSession`); danach nimmt die App keine Anfrage mit ihr mehr an. Ausnahme seit #118: Ein schon offener Liveblog-Stream läuft bis zu seinem Ende weiter, höchstens 30 Minuten; Begründung und Ausgleich unter V8.3.2. |
+| V7.4.2 | 1 | ⚠️ | Sperren oder Löschen eines Benutzers beendet alle Sitzungen und widerruft seine API-Tokens (`UserManager`, `UserApiTest`, `ApiTokenTest.revokingWorksSinglyAndThroughAccountChanges`). Ausnahme seit #118: Ein schon offener Liveblog-Stream des Benutzers läuft bis zu seinem Ende weiter, höchstens 30 Minuten; Begründung und Ausgleich unter V8.3.2. |
 | V7.4.3 | 2 | ✅ | Passwortänderung beendet alle anderen, Reset alle Sitzungen; „überall sonst abmelden“ steht immer zur Verfügung (`AccountTest`, `PasswordResetTest`). Beide entziehen auch vertrauenswürdigen Geräten das Vertrauen (Passwort: allen, „überall sonst“: allen anderen; `TrustedDeviceTest`). |
 | V7.4.4 | 2 | ✅ | Abmelden auf der Konto-Seite, die jede Theme-Seite im Kopf verlinkt, und im Benutzermenü des Admins. |
 | V7.4.5 | 2 | 🟡 | Admins beenden alle Sitzungen eines Benutzers (`UserApiTest.sessionsUnlockAndTwoFactorReset`); für alle Benutzer zugleich gibt es keine Funktion (Betrieb: Tabellen `session`, `trusted_device` und `api_token` leeren, docs/operations.md). Das Beenden der Sitzungen eines Benutzers widerruft auch seine API-Tokens. |
@@ -422,7 +428,7 @@ Anforderungstexte: [V8 im ASVS 5.0.0](https://github.com/OWASP/ASVS/blob/v5.0.0/
 | V8.2.3 | 2 | ✅ | Feldrechte in `ContentEditor`/`UserManager`; DTOs statt Entities (ArchUnit `TEMPLATE_DATA_HAS_NO_ENTITIES`), `ContentApiTest`. |
 | V8.2.4 | 3 | 🟡 | L3: optionale Netzbeschränkung für Admin und Redaktions-API (`AdminNetworksTest`); keine weiteren adaptiven Merkmale (Gerät, Ort). |
 | V8.3.1 | 1 | ✅ | Alle Prüfungen serverseitig in `core`. |
-| V8.3.2 | 3 | ✅ | L3: Rolle und Sperre werden bei jeder Anfrage aus der Datenbank gelesen (serverseitige Sitzung), Änderungen wirken sofort (`UserApiTest`). |
+| V8.3.2 | 3 | ⚠️ | L3: Rolle und Sperre werden bei jeder Anfrage aus der Datenbank gelesen (serverseitige Sitzung), Änderungen wirken sofort (`UserApiTest`). Ausnahme seit #118 (Entscheidung 11.12.2026): Ein Liveblog-Stream prüft das Leserecht nur beim Aufbau. Speichern oder Löschen des Beitrags (Status, Sichtbarkeit, Format) beendet seine Streams sofort (`LiveblogContentEvents`); Änderungen der Zugriffsliste des Beitrags, Gruppen-, Rollen- und Kontoänderungen, Abmelden und Abschalten des Plugins wirken erst beim Wiederverbinden, nach höchstens 30 Minuten (`LiveblogHub.MAX_AGE`). Ausgleich: Der Stream liefert nur Einträge dieses einen Beitrags, den der Leser beim Aufbau lesen durfte, nur an Angemeldete; der Betrieb kann den Zugang sofort nehmen, indem er den Beitrag speichert ([operations.md](operations.md#liveblog)). |
 | V8.3.3 | 3 | ✅ | L3: Prüfungen immer mit dem anfragenden Benutzer; Plugins nutzen `ContentAccess`/`EditorialAccess` mit dem Besucher. |
 | V8.4.1 | 2 | ➖ | Keine Mandantenfähigkeit (eine Website je Installation). |
 | V8.4.2 | 3 | 🟡 | L3: Admin mit 2FA-Pflicht, Re-Auth für kritische Änderungen, optionaler Netzbeschränkung und Auditlog; keine Prüfung des Gerätezustands. |
@@ -560,7 +566,7 @@ Anforderungstexte: [V15 im ASVS 5.0.0](https://github.com/OWASP/ASVS/blob/v5.0.0
 | V15.1.2 | 2 | ✅ | CycloneDX-SBOM für Backend und Admin (CI-Artefakt), Abhängigkeiten nur aus Maven Central und npm, Enforcer gegen SNAPSHOTs und für Konvergenz; SBOM und Provenance auch als Attestation am veröffentlichten Image. |
 | V15.1.3 | 2 | ✅ | Ressourcenintensive Funktionen unter „Abhängigkeiten“ (Abschnitt „Aufwändige Funktionen“). |
 | V15.2.1 | 1 | ✅ | Trivy und `npm audit` brechen den Build bei kritischen Funden, ein Image mit kritischen Funden wird nicht veröffentlicht; Dependabot hält Versionen aktuell. |
-| V15.2.2 | 2 | ✅ | Grenzen für Argon2 (`max-concurrent`), vips (Worker, Zeit, Speicher), Uploads, Listen, Suche, Render-Cache (`PasswordHasherTest`, `MediaApiTest`). |
+| V15.2.2 | 2 | ✅ | Grenzen für Argon2 (`max-concurrent`), vips (Worker, Zeit, Speicher), Uploads, Listen, Suche, Render-Cache, Liveblog-Streams (`PasswordHasherTest`, `MediaApiTest`, `LiveblogStreamTest`). |
 | V15.2.3 | 2 | ✅ | Seed-Daten, Test-Plugin und Swagger UI sind nicht im Produktions-Image (Flyway-Orte zur Build-Zeit, Testklassen, `swagger-ui.always-include=false`). |
 | V15.3.1 | 1 | ✅ | API-Antworten sind DTOs mit den nötigen Feldern; Templates erhalten View-Records (ArchUnit `TEMPLATE_DATA_HAS_NO_ENTITIES`). |
 | V15.3.2 | 2 | ✅ | Einziger ausgehender HTTP-Aufruf an Dritte ist OpenRouter (#101): fester Endpunkt, Weiterleitungen aus (`Redirect.NEVER`), Antwort höchstens 1 MiB, Zeitlimit; S3 intern mit festem Endpunkt. |

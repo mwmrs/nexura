@@ -236,6 +236,44 @@ Das Referenz-Plugin für alle Schnittstellen (SPEC §9):
 - **Tests:** `CommentsTest`, `CommentModerationTest` (Rollen, Statuswechsel, Löschen,
   Benachrichtigung) und `Moderation.test.ts`.
 
+### `liveblog`
+
+Fortlaufende Einträge zu Beiträgen mit dem Format `liveblog` (SPEC §5.2, §12). Standardmäßig aus.
+
+- **Website:** Partial `partials/liveblog` nach dem Inhalt, neueste Einträge oben, Anker je
+  Eintrag, Kennzeichnung „Beendet“. Felder für Themes: [themes.md](themes.md#liveblog).
+- **Posten:** Admin-Seite *Liveblog* (`/admin/plugin/liveblog/post`, aufs Handy ausgelegt) für
+  alle Redaktionsrollen: Liveblog wählen, Text eingeben, senden; die letzten Einträge bearbeiten
+  oder löschen; den Liveblog beenden und wieder öffnen. Alles verlangt das Schreibrecht am
+  Beitrag (SPEC §6.2), sonst 404. Ein beendeter Liveblog nimmt keine neuen Einträge an (409),
+  Korrekturen bleiben möglich.
+- **API** (auch mit API-Token, SPEC §13.6, z. B. für n8n): `GET /api/v1/plugins/liveblog/blogs`,
+  `GET …/blogs/{id}`, `POST …/blogs/{id}/entries` mit `{"body": …}` (201), `PUT …/entries/{entryId}`,
+  `DELETE …/entries/{entryId}`, `PUT …/blogs/{id}/closed` mit `{"closed": true|false}`. Ohne
+  `If-Match`: Die letzte Korrektur gilt. Leerer oder zu langer Text (Einstellung
+  `maxEntryLength`) ergibt 422.
+- **Live:** `GET /api/v1/plugins/liveblog/streams/{id}?after=` (Server-Sent Events, nur für
+  Angemeldete, die den Beitrag lesen dürfen; sonst 401 bzw. 404). Neue, geänderte und gelöschte
+  Einträge kommen als `entry`/`delete`, das Beenden als `closed`; `Last-Event-ID` holt Verpasstes
+  nach. Grenzen: `maxStreams` gleichzeitig (Standard 200) und `maxStreamsPerUser` (4), darüber 429.
+  Heartbeat alle 30 s, nach 30 Minuten verbindet der Browser neu. Speichern (Status,
+  Sichtbarkeit, Vererbung, Format) oder Löschen des Beitrags beendet seine Streams, damit die
+  Rechte beim Wiederverbinden neu geprüft werden; andere Rechteänderungen (Zugriffsliste des
+  Beitrags, Gruppen, Konten, Sitzungen) wirken spätestens nach diesen 30 Minuten. Geschlossene
+  Verbindungen zählen nicht mit (beim Erreichen einer Grenze wird aufgeräumt). Die Streams liegen
+  im Speicher einer Instanz (`LiveblogHub`). Ereignisse für Themes:
+  [themes.md](themes.md#liveblog).
+- **Text:** reiner Text wie bei Kommentaren (`plugin.text.PlainText`): Absätze durch Leerzeilen,
+  `http(s)`-Links werden erkannt, alles wird beim Ausgeben escaped. Keine Bilder, keine Embeds.
+- **Render-Cache:** Jede Änderung meldet sich über `SiteCache`; das leert den ganzen Cache für
+  Gäste (SPEC §8.3). Bei einem viel bespielten Liveblog heißt das: nach jedem Eintrag rendern die
+  nächsten Gastaufrufe neu.
+- **Daten:** `plg_liveblog_blog` (Zustand und Änderungszähler je Liveblog) und
+  `plg_liveblog_entry`. Jede Änderung sperrt die Zeile des Liveblogs und nimmt die nächste Nummer;
+  gelöschte Einträge bleiben ohne Text als Markierung stehen. Löschen, Beenden und Wiederöffnen
+  stehen im Auditlog.
+- **Tests:** `LiveblogTest`, `LiveblogStreamTest` und `Liveblog.test.ts`.
+
 ## Checkliste für ein neues Plugin
 
 1. Modul `plugins/<id>/` mit Jandex-Index, Deskriptor und `ArchitectureTest`; in `app/pom.xml`

@@ -859,6 +859,57 @@ a {
   color: var(--color-muted);
 }
 
+.nx-liveblog {
+  @apply mt-8 flex flex-col gap-4 border-t pt-6;
+  border-color: var(--color-border);
+}
+
+.nx-liveblog-header {
+  @apply flex flex-wrap items-center gap-3;
+}
+
+.nx-liveblog-title {
+  @apply m-0 text-2xl font-bold tracking-tight;
+}
+
+.nx-liveblog-status {
+  @apply rounded-full px-2 py-0.5 text-xs font-semibold;
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 1px var(--color-muted);
+}
+
+.nx-liveblog-entries {
+  @apply m-0 flex list-none flex-col gap-6 p-0;
+}
+
+.nx-liveblog-entry {
+  @apply border-l-2 pl-4 sm:pl-6;
+  border-color: var(--color-primary);
+}
+
+.nx-liveblog-meta {
+  @apply flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm;
+  color: var(--color-muted);
+}
+
+.nx-liveblog-time {
+  @apply text-base font-bold;
+  color: var(--color-text);
+}
+
+.nx-liveblog-author {
+  @apply font-semibold;
+}
+
+.nx-liveblog-text p {
+  @apply my-2 break-words;
+}
+
+.nx-liveblog-empty {
+  @apply m-0;
+  color: var(--color-muted);
+}
+
 .nx-totp-qr {
   @apply m-0 w-56 max-w-full self-center;
 }

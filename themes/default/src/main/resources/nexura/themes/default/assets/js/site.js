@@ -76,4 +76,100 @@
   updateCharts();
   new MutationObserver(updateCharts).observe(document.documentElement,
     { attributes: true, attributeFilter: ['data-color-scheme'] });
+
+  // Liveblog (plugin liveblog): new, changed and deleted entries without reloading, for signed-in
+  // readers (the server renders the stream's address only for them). Each event carries the whole
+  // entry, so it replaces the one with the same ID or is inserted by its time. Without this script,
+  // reloading the page shows the news.
+  const liveblog = document.querySelector('.nx-liveblog[data-liveblog-stream]');
+  if (liveblog && 'EventSource' in window) {
+    const entries = liveblog.querySelector('.nx-liveblog-entries');
+    const empty = liveblog.querySelector('.nx-liveblog-empty');
+    const status = liveblog.querySelector('.nx-liveblog-status');
+    const after = Number(liveblog.dataset.liveblogAfter) || 0;
+    const source = new EventSource(`${liveblog.dataset.liveblogStream}?after=${after}`);
+    const read = (event) => {
+      try {
+        const data = JSON.parse(event.data);
+        return data && Number.isInteger(data.id) ? data : null;
+      } catch {
+        return null;
+      }
+    };
+    const element = (tag, className, text) => {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined) node.textContent = String(text);
+      return node;
+    };
+    const render = (entry) => {
+      const anchor = `eintrag-${entry.id}`;
+      const item = element('li', 'nx-liveblog-entry');
+      item.id = anchor;
+      item.dataset.created = String(Date.parse(entry.createdIso) || 0);
+      const article = element('article');
+      const meta = element('header', 'nx-liveblog-meta');
+      const link = element('a', 'nx-liveblog-time');
+      link.href = `#${anchor}`;
+      const time = element('time', null, entry.timeLabel);
+      time.dateTime = String(entry.createdIso);
+      link.append(time);
+      meta.append(link, ' ', element('span', 'nx-liveblog-date', entry.dateLabel), ' ',
+        element('span', 'nx-liveblog-author', entry.authorName));
+      if (entry.edited) meta.append(' ', element('span', 'nx-liveblog-edited', 'bearbeitet'));
+      const text = element('div', 'nx-liveblog-text');
+      for (const paragraph of entry.paragraphs || []) {
+        const p = element('p');
+        (paragraph.lines || []).forEach((line, index) => {
+          if (index > 0) p.append(element('br'));
+          for (const segment of line.segments || []) {
+            if (segment.href && /^https?:\/\//i.test(segment.href)) {
+              const a = element('a', null, segment.text);
+              a.href = segment.href;
+              a.rel = 'noopener';
+              p.append(a);
+            } else {
+              p.append(String(segment.text ?? ''));
+            }
+          }
+        });
+        text.append(p);
+      }
+      article.append(meta, text);
+      item.append(article);
+      return item;
+    };
+    const created = (item) => Number(item.dataset.created
+      || Date.parse(item.querySelector('time')?.getAttribute('datetime') ?? '') || 0);
+    const refresh = () => {
+      const any = entries.children.length > 0;
+      entries.hidden = !any;
+      if (empty) empty.hidden = any;
+    };
+    source.addEventListener('entry', (event) => {
+      const entry = read(event);
+      if (!entry) return;
+      const item = render(entry);
+      const existing = document.getElementById(item.id);
+      if (existing && existing.parentElement === entries) {
+        existing.replaceWith(item);
+      } else {
+        const when = created(item);
+        const later = [...entries.children].find((other) => created(other) < when);
+        entries.insertBefore(item, later ?? null);
+      }
+      refresh();
+    });
+    source.addEventListener('delete', (event) => {
+      const entry = read(event);
+      const existing = entry && document.getElementById(`eintrag-${entry.id}`);
+      if (existing && existing.parentElement === entries) existing.remove();
+      refresh();
+    });
+    source.addEventListener('closed', () => {
+      source.close();
+      liveblog.classList.add('is-closed');
+      if (status) status.hidden = false;
+    });
+  }
 })();

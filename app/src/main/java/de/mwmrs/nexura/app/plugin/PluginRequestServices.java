@@ -23,6 +23,7 @@ import io.vertx.ext.web.RoutingContext;
 import jakarta.enterprise.context.RequestScoped;
 import java.time.Duration;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -95,6 +96,16 @@ public class PluginRequestServices implements Visitor, ContentAccess, EditorialA
     @Override
     public Map<Long, EditorialInfo> describe(Collection<Long> ids) {
         return editorial.describe(viewers.viewer(), ids);
+    }
+
+    @Override
+    public Optional<EditorialInfo> writable(long id) {
+        return editorial.writable(viewers.viewer(), id);
+    }
+
+    @Override
+    public List<EditorialInfo> writable(String format, int limit) {
+        return editorial.writable(viewers.viewer(), format, limit);
     }
 
     @Override
