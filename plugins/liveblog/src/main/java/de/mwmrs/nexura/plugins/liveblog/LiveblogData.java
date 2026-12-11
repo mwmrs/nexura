@@ -1,35 +1,30 @@
 package de.mwmrs.nexura.plugins.liveblog;
 
 import de.mwmrs.nexura.plugin.PageContext;
-import de.mwmrs.nexura.plugin.SiteSettingsInfo;
 import de.mwmrs.nexura.plugin.TemplateDataContributor;
 import de.mwmrs.nexura.plugin.content.ContentAccess;
 import de.mwmrs.nexura.plugin.content.ContentInfo;
-import de.mwmrs.nexura.plugin.text.PlainText;
 import jakarta.enterprise.context.ApplicationScoped;
-import java.time.ZoneId;
-import java.time.ZonedDateTime;
-import java.time.format.DateTimeFormatter;
-import java.time.format.FormatStyle;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
 /**
  * Template data {@code liveblog} for single posts with the format {@code liveblog} that the visitor
- * may read. It depends on the page alone, so guest pages can be cached; every change of a liveblog
- * reports to {@code SiteCache}. Not in previews.
+ * may read. For guests it depends on the page alone, so their pages can be cached; every change of
+ * a liveblog reports to {@code SiteCache}. Signed-in visitors also get the stream of an open
+ * liveblog. Not in previews.
  */
 @ApplicationScoped
 public class LiveblogData implements TemplateDataContributor {
 
     private final ContentAccess contents;
-    private final SiteSettingsInfo site;
+    private final EntryViews views;
     private final LiveblogRepository repository;
 
-    LiveblogData(ContentAccess contents, SiteSettingsInfo site, LiveblogRepository repository) {
+    LiveblogData(ContentAccess contents, EntryViews views, LiveblogRepository repository) {
         this.contents = contents;
-        this.site = site;
+        this.views = views;
         this.repository = repository;
     }
 
@@ -44,18 +39,15 @@ public class LiveblogData implements TemplateDataContributor {
             return Map.of();
         }
         long contentId = found.get().id();
-        boolean closed = repository.blog(contentId).map(LiveblogRepository.Blog::closed).orElse(false);
-        ZoneId zone = site.timezone();
-        DateTimeFormatter time = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(site.locale());
-        DateTimeFormatter date = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(site.locale());
+        Optional<LiveblogRepository.Blog> blog = repository.blog(contentId);
+        boolean closed = blog.map(LiveblogRepository.Blog::closed).orElse(false);
         List<EntryView> entries = repository.entries(contentId, LiveblogRepository.LIMIT).stream()
-                .map(entry -> {
-                    ZonedDateTime created = entry.createdAt().atZone(zone);
-                    return new EntryView(entry.id(), "eintrag-" + entry.id(), entry.authorName(),
-                            created.toOffsetDateTime().toString(), created.format(time), created.format(date),
-                            entry.updatedAt() != null, ParagraphView.of(PlainText.paragraphs(entry.body())));
-                })
+                .map(views::of)
                 .toList();
-        return Map.of("liveblog", new LiveblogView(closed, entries.size(), entries));
+        // signed-in visitors only: their pages are never cached, and the stream needs a session
+        StreamView stream = closed || !page.viewer().signedIn() ? null
+                : new StreamView(Liveblog.STREAMS + "/" + contentId,
+                        blog.map(LiveblogRepository.Blog::lastSeq).orElse(0L));
+        return Map.of("liveblog", new LiveblogView(closed, entries.size(), entries, stream));
     }
 }

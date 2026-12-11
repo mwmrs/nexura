@@ -95,7 +95,8 @@ class LiveblogTest {
         assertTrue(html.contains("<a href=\"https://example.org/wahl\" rel=\"noopener\">https://example.org/wahl</a>."),
                 html);
         assertTrue(html.contains("<p>Zweiter Absatz</p>"), html);
-        assertFalse(html.contains("nx-liveblog-status"), "not closed");
+        assertTrue(html.contains("<span class=\"nx-liveblog-status\" hidden>Beendet</span>"), "not closed");
+        assertFalse(html.contains("data-liveblog-stream"), "no stream for guests");
 
         ExtractableResponse<Response> detail = author.get(API + "/" + post);
         assertEquals(List.of(second, first), longs(detail.jsonPath().getList("entries.id")));

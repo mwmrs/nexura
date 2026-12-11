@@ -9,6 +9,7 @@ import de.mwmrs.nexura.plugin.content.EditorialInfo;
 import de.mwmrs.nexura.plugin.security.SecurityLog;
 import de.mwmrs.nexura.plugin.text.PlainText;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Event;
 import jakarta.transaction.Transactional;
 import jakarta.validation.constraints.NotNull;
 import jakarta.ws.rs.ClientErrorException;
@@ -69,9 +70,12 @@ public class LiveblogService {
     private final PluginSettings pluginSettings;
     private final SiteCache siteCache;
     private final SecurityLog securityLog;
+    private final Event<LiveblogChanged> changed;
 
     LiveblogService(Visitor visitor, EditorialAccess editorial, LiveblogRepository repository,
-            PluginSettings pluginSettings, SiteCache siteCache, SecurityLog securityLog) {
+            PluginSettings pluginSettings, SiteCache siteCache, SecurityLog securityLog,
+            Event<LiveblogChanged> changed) {
+        this.changed = changed;
         this.visitor = visitor;
         this.editorial = editorial;
         this.repository = repository;
@@ -118,7 +122,7 @@ public class LiveblogService {
         }
         long seq = repository.nextSeq(contentId);
         long id = repository.insert(contentId, user.id(), authorName(user), body, seq);
-        siteCache.changed("liveblog " + contentId + " entry " + id);
+        changed(contentId, "entry " + id);
         return item(repository.entry(contentId, id).orElseThrow());
     }
 
@@ -131,7 +135,7 @@ public class LiveblogService {
         LiveblogRepository.Entry entry = repository.entry(contentId, entryId).orElseThrow(NotFoundException::new);
         if (!entry.body().equals(body)) {
             repository.update(entryId, body, repository.nextSeq(contentId));
-            siteCache.changed("liveblog " + contentId + " entry " + entryId + " changed");
+            changed(contentId, "entry " + entryId + " changed");
         }
         return item(repository.entry(contentId, entryId).orElseThrow());
     }
@@ -143,7 +147,7 @@ public class LiveblogService {
         repository.lock(contentId);
         repository.entry(contentId, entryId).orElseThrow(NotFoundException::new);
         repository.delete(entryId, repository.nextSeq(contentId));
-        siteCache.changed("liveblog " + contentId + " entry " + entryId + " deleted");
+        changed(contentId, "entry " + entryId + " deleted");
         securityLog.record(Liveblog.ID, "liveblog_entry_deleted", Map.of("content", contentId, "entry", entryId));
     }
 
@@ -158,11 +162,17 @@ public class LiveblogService {
         if (repository.lock(contentId).closed() != closed) {
             repository.nextSeq(contentId);
             repository.setClosed(contentId, closed, user.id());
-            siteCache.changed("liveblog " + contentId + (closed ? " closed" : " reopened"));
+            changed(contentId, closed ? "closed" : "reopened");
             securityLog.record(Liveblog.ID, closed ? "liveblog_closed" : "liveblog_reopened",
                     Map.of("content", contentId));
         }
         return detail(contentId);
+    }
+
+    /** Reports a change to the render cache and, after the commit, to the open streams. */
+    private void changed(long contentId, String what) {
+        siteCache.changed("liveblog " + contentId + " " + what);
+        changed.fire(new LiveblogChanged(contentId));
     }
 
     /** The signed-in staff member; 403 for members (the endpoints let only staff roles in anyway). */

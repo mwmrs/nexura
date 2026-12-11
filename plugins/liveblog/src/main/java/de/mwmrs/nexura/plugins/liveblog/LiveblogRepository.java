@@ -34,6 +34,10 @@ class LiveblogRepository {
             Instant updatedAt, long seq) {
     }
 
+    /** A change since a given number: an entry as it is now, or the marker of a deleted one. */
+    record Change(Entry entry, boolean deleted) {
+    }
+
     /** Number of entries and the time of the newest one. */
     record Stats(long count, Instant newest) {
     }
@@ -120,6 +124,21 @@ class LiveblogRepository {
                 .setParameter(2, contentId)
                 .getResultList();
         return rows.stream().findFirst().map(LiveblogRepository::entry);
+    }
+
+    /** Entries changed after the given change number (deleted ones as markers), oldest change first. */
+    List<Change> changes(long contentId, long afterSeq) {
+        @SuppressWarnings("unchecked")
+        List<Object[]> rows = entityManager.createNativeQuery("""
+                        SELECT id, content_id, user_id, author_name, body, created_at, updated_at, seq, deleted_at
+                        FROM plg_liveblog_entry
+                        WHERE content_id = ?1 AND seq > ?2
+                        ORDER BY seq
+                        LIMIT""" + " " + LIMIT)
+                .setParameter(1, contentId)
+                .setParameter(2, afterSeq)
+                .getResultList();
+        return rows.stream().map(r -> new Change(entry(r), r[8] != null)).toList();
     }
 
     /** Number of entries and the newest per liveblog, for the given posts. */

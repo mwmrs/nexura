@@ -8,7 +8,8 @@ import java.util.List;
  *
  * @param closed whether the liveblog is closed (no new entries)
  * @param count  number of entries
+ * @param stream the live stream for signed-in visitors while the liveblog is open; null otherwise
  */
 @TemplateData
-public record LiveblogView(boolean closed, int count, List<EntryView> entries) {
+public record LiveblogView(boolean closed, int count, List<EntryView> entries, StreamView stream) {
 }

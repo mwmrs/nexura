@@ -14,6 +14,22 @@
         "default": 5000,
         "minimum": 100,
         "maximum": 20000
+      },
+      "maxStreams": {
+        "type": "integer",
+        "title": "Gleichzeitige Live-Verbindungen",
+        "description": "Höchstens so viele Leser bekommen neue Einträge zugleich ohne Neuladen; weitere laden neu.",
+        "default": 200,
+        "minimum": 1,
+        "maximum": 5000
+      },
+      "maxStreamsPerUser": {
+        "type": "integer",
+        "title": "Live-Verbindungen pro Benutzer",
+        "description": "Zum Beispiel mehrere offene Tabs.",
+        "default": 4,
+        "minimum": 1,
+        "maximum": 20
       }
     },
     "additionalProperties": false

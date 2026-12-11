@@ -926,3 +926,4 @@ button:hover, .nx-button:hover { background: var(--heading); border-color: var(-
 .nx-liveblog-author { font-weight: 700; }
 .nx-liveblog-text p { margin: 0.5rem 0; overflow-wrap: anywhere; }
 .nx-liveblog-empty { margin: 0; color: var(--meta); }
+.nx-liveblog [hidden] { display: none; }

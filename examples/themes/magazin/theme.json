@@ -1,7 +1,7 @@
 {
   "name": "magazin",
   "title": "Nexura Magazin",
-  "version": "1.8.5",
+  "version": "1.8.6",
   "menuLocations": { "primary": "Hauptmenü", "footer": "Fußzeile", "social": "Social Media" },
   "regions": {
     "ticker": "Laufband",

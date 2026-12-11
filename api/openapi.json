@@ -4264,6 +4264,49 @@
         } ]
       }
     },
+    "/api/v1/plugins/liveblog/streams/{contentId}" : {
+      "get" : {
+        "parameters" : [ {
+          "name" : "contentId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "after",
+          "in" : "query",
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64",
+            "default" : 0
+          }
+        }, {
+          "name" : "Last-Event-ID",
+          "in" : "header",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "summary" : "Stream",
+        "tags" : [ "Liveblog Stream Resource" ],
+        "security" : [ {
+          "SecurityScheme" : [ ]
+        } ]
+      }
+    },
     "/api/v1/plugins/{id}" : {
       "put" : {
         "parameters" : [ {

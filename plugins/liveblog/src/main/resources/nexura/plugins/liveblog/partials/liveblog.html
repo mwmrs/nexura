@@ -5,13 +5,12 @@
   {#include partials/liveblog /}
 !}
 {#if liveblog?? && !preview}
-<section id="liveblog" class="nx-liveblog{#if liveblog.closed} is-closed{/if}" aria-labelledby="liveblog-title">
+<section id="liveblog" class="nx-liveblog{#if liveblog.closed} is-closed{/if}" aria-labelledby="liveblog-title"{#if liveblog.stream??} data-liveblog-stream="{liveblog.stream.url}" data-liveblog-after="{liveblog.stream.after}"{/if}>
   <header class="nx-liveblog-header">
     <h2 id="liveblog-title" class="nx-liveblog-title">Liveblog</h2>
-    {#if liveblog.closed}<span class="nx-liveblog-status">Beendet</span>{/if}
+    <span class="nx-liveblog-status"{#if !liveblog.closed} hidden{/if}>Beendet</span>
   </header>
-  {#if liveblog.entries}
-  <ol class="nx-liveblog-entries">
+  <ol class="nx-liveblog-entries"{#if !liveblog.entries} hidden{/if}{#if liveblog.stream??} aria-live="polite"{/if}>
     {#for e in liveblog.entries}
     <li id="{e.anchor}" class="nx-liveblog-entry">
       <article>
@@ -28,8 +27,6 @@
     </li>
     {/for}
   </ol>
-  {#else}
-  <p class="nx-liveblog-empty">Noch keine Einträge.</p>
-  {/if}
+  {#if !liveblog.entries}<p class="nx-liveblog-empty">Noch keine Einträge.</p>{/if}
 </section>
 {/if}
