@@ -4,6 +4,7 @@ import de.mwmrs.nexura.core.schema.SettingsSchema;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * A widget type (SPEC §10.6): supplies the data for the partial {@code widgets/<id>.html} and
@@ -31,6 +32,15 @@ public interface WidgetType {
     /** Checks settings that depend on the theme, e.g. a menu location or a display style. */
     default List<String> checkAgainstTheme(Map<String, Object> settings, ThemeFacts theme) {
         return List.of();
+    }
+
+    /**
+     * Names of the string settings a theme may take from its own settings ({@code settingsFrom} in
+     * {@code theme.json}). Their values are only known at runtime, so this may only name settings
+     * that {@link #checkAgainstTheme} does not check and that {@link #data} looks up safely.
+     */
+    default Set<String> settingsFromTheme() {
+        return Set.of();
     }
 
     /**

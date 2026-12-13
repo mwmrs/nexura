@@ -28,6 +28,17 @@ public class Themes {
         changed.fire(new ThemesChanged(name));
     }
 
+    /** Saves settings of a theme, as JSON, and activates it with them. */
+    public void activate(String name, String settings) {
+        QuarkusTransaction.requiringNew().run(() -> entityManager
+                .createNativeQuery("INSERT INTO theme (name, settings) VALUES (?1, CAST(?2 AS jsonb))"
+                        + " ON CONFLICT (name) DO UPDATE SET settings = EXCLUDED.settings")
+                .setParameter(1, name)
+                .setParameter(2, settings)
+                .executeUpdate());
+        activate(name);
+    }
+
     /** Back to the default theme without saved settings. */
     public void reset() {
         QuarkusTransaction.requiringNew().run(() -> entityManager.createNativeQuery("DELETE FROM theme")

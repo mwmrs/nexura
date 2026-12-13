@@ -214,6 +214,14 @@ public class ContentService {
             hql.append(" and c.authorId = :author");
             parameters.put("author", filter.authorId());
         }
+        if (!filter.formats().isEmpty()) {
+            hql.append(" and c.format in :formats");
+            parameters.put("formats", filter.formats());
+        }
+        if (filter.publishedAfter() != null) {
+            hql.append(" and c.publishedAt >= :after");
+            parameters.put("after", filter.publishedAfter());
+        }
         if (!filter.excluded().isEmpty()) {
             hql.append(" and c.id not in :excluded");
             parameters.put("excluded", filter.excluded());

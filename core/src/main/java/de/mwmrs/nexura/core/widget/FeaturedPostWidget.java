@@ -8,13 +8,16 @@ import de.mwmrs.nexura.core.schema.SettingsSchema;
 import de.mwmrs.nexura.core.term.TermService;
 import de.mwmrs.nexura.core.view.ViewMapper;
 import jakarta.enterprise.context.ApplicationScoped;
+import java.time.Clock;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * A lead post: the chosen post if the viewer may read it, otherwise the newest readable post
- * (optionally from one category or tag). With {@code unique}, posts other {@code unique} widgets
+ * (optionally from one category or tag, with
+ * certain formats or up to a maximum age). With {@code unique}, posts other {@code unique} widgets
  * have already shown are skipped, and the lead post is not repeated further down.
  */
 @ApplicationScoped
@@ -25,15 +28,18 @@ public class FeaturedPostWidget implements WidgetType {
               'post':{'type':'string','maxLength':200,'title':'Beitrag (Slug)'},
               'category':{'type':'string','maxLength':200,'title':'Kategorie (Slug)'},
               'tag':{'type':'string','maxLength':200,'title':'Schlagwort (Slug)'},
+              'format':{'type':'string','maxLength':200,'title':'Formate (Codes, durch Komma getrennt)'},
+              'maxAgeHours':{'type':'integer','minimum':0,'maximum':8760,'default':0,'title':'Höchstalter in Stunden (0: unbegrenzt)'},
               'unique':{'type':'boolean','default':false,'title':'Keine Beiträge, die schon weiter oben stehen'}}}""");
 
     private final ContentService contentService;
-    private final TermFilters termFilters;
+    private final PostFilters postFilters;
     private final ViewMapper viewMapper;
 
-    FeaturedPostWidget(ContentService contentService, TermService termService, ViewMapper viewMapper) {
+    FeaturedPostWidget(ContentService contentService, TermService termService, ViewMapper viewMapper,
+            Clock clock) {
         this.contentService = contentService;
-        this.termFilters = new TermFilters(termService);
+        this.postFilters = new PostFilters(termService, clock);
         this.viewMapper = viewMapper;
     }
 
@@ -45,6 +51,16 @@ public class FeaturedPostWidget implements WidgetType {
     @Override
     public SettingsSchema settingsSchema() {
         return SCHEMA;
+    }
+
+    @Override
+    public List<String> checkAgainstTheme(Map<String, Object> settings, ThemeFacts theme) {
+        return PostFilters.checkFormats(settings);
+    }
+
+    @Override
+    public Set<String> settingsFromTheme() {
+        return Set.of("post", "category", "tag");
     }
 
     @Override
@@ -62,7 +78,7 @@ public class FeaturedPostWidget implements WidgetType {
             post = Optional.of(found.content());
         }
         if (post.isEmpty()) {
-            Optional<ContentFilter> filter = termFilters.from(settings)
+            Optional<ContentFilter> filter = postFilters.from(settings)
                     .map(f -> unique ? f.excluding(context.shown().ids()) : f);
             post = filter.flatMap(f -> contentService.latestPost(context.viewer(), f));
         }

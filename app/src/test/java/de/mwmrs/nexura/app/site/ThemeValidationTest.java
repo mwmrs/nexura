@@ -83,7 +83,12 @@ class ThemeValidationTest {
             "broken-noindex  | templates/index.html is missing",
             "broken-style    | defaultWidgets.sidebar[1].settings.style: 'carousel' is neither built in nor declared",
             "broken-styles   | widgetStyles.recent-posts: invalid style name \"Big Story\"",
-            "broken-styles   | widgetStyles.slider: unknown widget type"})
+            "broken-styles   | widgetStyles.slider: unknown widget type",
+            "broken-sources  | defaultWidgets.sidebar[0].settings.format: unknown content format: gossip",
+            "broken-sources  | defaultWidgets.sidebar[1].settingsFrom.style: cannot come from a theme setting",
+            "broken-sources  | defaultWidgets.sidebar[2].settingsFrom.tag: 'missing' is not a string setting",
+            "broken-sources  | defaultWidgets.sidebar[3].settingsFrom.tag: 'long' needs a maxLength of at most 200",
+            "broken-sources  | defaultWidgets.sidebar[4].settingsFrom: must be an object"})
     void invalidThemesAreRejected(String theme, String error) {
         ThemeException e = assertThrows(ThemeException.class, () -> themes.load(theme));
         assertTrue(e.getMessage().contains(error), e.getMessage());
