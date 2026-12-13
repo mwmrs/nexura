@@ -16,7 +16,7 @@ class PermalinksTest {
 
     private static SiteSettings site(String pattern) {
         return new SiteSettings("t", "", ZoneId.of("Europe/Berlin"), Locale.GERMANY, "posts", "none", 10, pattern,
-                "default");
+                "default", null);
     }
 
     private static Content post() {

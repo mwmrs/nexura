@@ -6,6 +6,7 @@ import de.mwmrs.nexura.core.render.EmbedConsent;
 import de.mwmrs.nexura.core.editing.ContentPreviews;
 import de.mwmrs.nexura.core.site.SiteDocument;
 import de.mwmrs.nexura.core.site.SiteDocuments;
+import de.mwmrs.nexura.core.site.SiteIcons;
 import de.mwmrs.nexura.core.site.SiteResult;
 import de.mwmrs.nexura.core.site.SiteService;
 import de.mwmrs.nexura.core.term.Taxonomy;
@@ -49,6 +50,7 @@ public class SiteResource {
     private final SiteDocuments documents;
     private final RenderCache cache;
     private final EmbedConsent embedConsent;
+    private final SiteIcons icons;
 
     @Context
     UriInfo uri;
@@ -57,7 +59,8 @@ public class SiteResource {
     Request request;
 
     SiteResource(SiteService site, ContentPreviews previews, ViewerResolver viewers, SiteResponses responses,
-            SiteDocuments documents, RenderCache cache, EmbedConsent embedConsent) {
+            SiteDocuments documents, RenderCache cache, EmbedConsent embedConsent, SiteIcons icons) {
+        this.icons = icons;
         this.cache = cache;
         this.embedConsent = embedConsent;
         this.site = site;
@@ -187,6 +190,31 @@ public class SiteResource {
     @Produces(MediaType.WILDCARD)
     public Response securityTxt() {
         return document(documents::securityTxt);
+    }
+
+    /**
+     * The site icon under the addresses that browsers and iOS ask for on their own, so themes need
+     * no {@code <link>}. The type is that of the image, also for {@code favicon.ico}.
+     */
+    @GET
+    @Path("favicon.ico")
+    @Produces(MediaType.WILDCARD)
+    public Response favicon() {
+        return responses.icon(icons.icon(), request);
+    }
+
+    @GET
+    @Path("apple-touch-icon.png")
+    @Produces(MediaType.WILDCARD)
+    public Response appleTouchIcon() {
+        return favicon();
+    }
+
+    @GET
+    @Path("apple-touch-icon-precomposed.png")
+    @Produces(MediaType.WILDCARD)
+    public Response precomposedAppleTouchIcon() {
+        return favicon();
     }
 
     /** Posts under the permalink pattern and hierarchical pages (trailing slashes: {@link RedirectFilter}). */

@@ -1092,7 +1092,7 @@
       },
       "MediaUsage" : {
         "type" : "object",
-        "required" : [ "items", "total", "hidden", "photoUsers" ],
+        "required" : [ "items", "total", "hidden", "photoUsers", "siteIcon" ],
         "properties" : {
           "items" : {
             "type" : "array",
@@ -1111,6 +1111,9 @@
           "photoUsers" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "siteIcon" : {
+            "type" : "boolean"
           }
         }
       },
@@ -1595,6 +1598,14 @@
           },
           "noindex" : {
             "type" : "boolean"
+          }
+        }
+      },
+      "SiteIcon" : {
+        "type" : "object",
+        "properties" : {
+          "mediaId" : {
+            "$ref" : "#/components/schemas/UUID"
           }
         }
       },
@@ -4710,6 +4721,71 @@
         "tags" : [ "Redirect Api" ],
         "security" : [ {
           "SecurityScheme" : [ "admin", "editor" ]
+        } ]
+      }
+    },
+    "/api/v1/site-icon" : {
+      "put" : {
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SiteIcon"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SiteIcon"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Update",
+        "tags" : [ "Site Icon Api" ],
+        "security" : [ {
+          "SecurityScheme" : [ "admin" ]
+        } ]
+      },
+      "get" : {
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SiteIcon"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "summary" : "Get",
+        "tags" : [ "Site Icon Api" ],
+        "security" : [ {
+          "SecurityScheme" : [ "admin" ]
         } ]
       }
     },

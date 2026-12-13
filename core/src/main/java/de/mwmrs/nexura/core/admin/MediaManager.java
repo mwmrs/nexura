@@ -26,6 +26,8 @@ import de.mwmrs.nexura.core.media.StockFilenames;
 import de.mwmrs.nexura.core.media.UnusableFileException;
 import de.mwmrs.nexura.core.media.UnusableFileException.Reason;
 import de.mwmrs.nexura.core.media.UploadThrottle;
+import de.mwmrs.nexura.core.setting.Setting;
+import de.mwmrs.nexura.core.setting.SiteSettings;
 import de.mwmrs.nexura.core.user.AppUser;
 import de.mwmrs.nexura.core.plugin.PluginEvents;
 import de.mwmrs.nexura.plugin.event.MediaUploaded;
@@ -195,7 +197,7 @@ public class MediaManager {
                         Long.class)
                 .setParameter("media", media.id)
                 .getSingleResult();
-        return new MediaUsage(items, total, all - total, photoUsers);
+        return new MediaUsage(items, total, all - total, photoUsers, isSiteIcon(media));
     }
 
     /**
@@ -318,7 +320,7 @@ public class MediaManager {
 
     /**
      * Deletes softly; the file stays in the bucket. Refused while content refers to the medium
-     * (SPEC §5.4) or a user has it as author photo.
+     * (SPEC §5.4), a user has it as author photo or it is the icon of the website.
      */
     @Transactional
     public void delete(Viewer viewer, Client client, UUID id, long expectedVersion) {
@@ -333,7 +335,7 @@ public class MediaManager {
                         + " + (SELECT count(*) FROM app_user WHERE photo_media_id = ?1)")
                 .setParameter(1, media.id)
                 .getSingleResult()).longValue();
-        if (references > 0) {
+        if (references > 0 || isSiteIcon(media)) {
             throw new MediaInUseException();
         }
         media.deletedAt = OffsetDateTime.now(clock);
@@ -344,6 +346,11 @@ public class MediaManager {
     }
 
     // Internals
+
+    private boolean isSiteIcon(Media media) {
+        Setting icon = entityManager.find(Setting.class, SiteSettings.ICON);
+        return icon != null && icon.value.asLong() == media.id;
+    }
 
     /** Media the viewer may see in the library; never deleted ones. */
     private Condition visible(Viewer viewer) {

@@ -8,7 +8,8 @@ public final class ReservedPaths {
 
     public static final Set<String> SEGMENTS = Set.of("admin", "api", "q", "theme-assets", "media", "login",
             "logout", "account", "password-reset", "invite", "search", "feed", "preview", "category", "tag",
-            "author", "page", "sitemap.xml", "robots.txt", ".well-known");
+            "author", "page", "sitemap.xml", "robots.txt", ".well-known",
+            "favicon.ico", "apple-touch-icon.png", "apple-touch-icon-precomposed.png");
 
     /** Never looked up in the {@code redirect} table. */
     public static final Set<String> UNREDIRECTED = Set.of("admin", "api", "q", "theme-assets", "media");

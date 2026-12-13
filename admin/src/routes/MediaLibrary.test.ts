@@ -89,7 +89,7 @@ describe('MediaLibrary', () => {
     const url = `/media/${ID}/original.mp3`;
     const requests = stubApi((_request, path) =>
       path.pathname.endsWith('/usage')
-        ? Response.json({ items: [], total: 0, hidden: 0, photoUsers: 0 })
+        ? Response.json({ items: [], total: 0, hidden: 0, photoUsers: 0, siteIcon: false })
         : page([
             medium({
               filename: 'folge.mp3',
@@ -291,6 +291,7 @@ describe('MediaLibrary', () => {
           total: 1,
           hidden: 2,
           photoUsers: 1,
+          siteIcon: true,
         });
       }
       if (request.method === 'PUT') {
@@ -307,6 +308,7 @@ describe('MediaLibrary', () => {
     expect(within(dialog).getByText(/Beitragsbild/)).toBeInTheDocument();
     expect(within(dialog).getByText(/Dazu kommen 2 weitere Inhalte/)).toBeInTheDocument();
     expect(within(dialog).getByText('Autorenfoto eines Benutzers.')).toBeInTheDocument();
+    expect(within(dialog).getByText('Website-Symbol.')).toBeInTheDocument();
 
     await fireEvent.input(within(dialog).getByLabelText('Alternativtext'), {
       target: { value: ' Möwen am Strand ' },
@@ -327,7 +329,7 @@ describe('MediaLibrary', () => {
     signIn('editor');
     const requests = stubApi((request, url) => {
       if (url.pathname.endsWith('/usage')) {
-        return Response.json({ items: [], total: 0, hidden: 1, photoUsers: 0 });
+        return Response.json({ items: [], total: 0, hidden: 1, photoUsers: 0, siteIcon: false });
       }
       if (request.method === 'DELETE') {
         return problem(409, { type: 'urn:nexura:problem:media-in-use' });
@@ -353,7 +355,7 @@ describe('MediaLibrary', () => {
     signIn('author');
     stubApi((_, url) =>
       url.pathname.endsWith('/usage')
-        ? Response.json({ items: [], total: 0, hidden: 0, photoUsers: 0 })
+        ? Response.json({ items: [], total: 0, hidden: 0, photoUsers: 0, siteIcon: false })
         : page([medium({ permissions: { write: false, delete: false } })]),
     );
     show();
@@ -416,7 +418,7 @@ describe('MediaLibrary', () => {
     signIn('admin');
     const requests = stubApi((request, path) => {
       if (path.pathname.endsWith('/usage')) {
-        return Response.json({ items: [], total: 0, hidden: 0, photoUsers: 0 });
+        return Response.json({ items: [], total: 0, hidden: 0, photoUsers: 0, siteIcon: false });
       }
       return request.method === 'PUT'
         ? Response.json({ changed: 1 })
@@ -445,7 +447,7 @@ describe('MediaLibrary', () => {
     signIn('admin');
     const requests = stubApi((request, path) => {
       if (path.pathname.endsWith('/usage')) {
-        return Response.json({ items: [], total: 0, hidden: 0, photoUsers: 0 });
+        return Response.json({ items: [], total: 0, hidden: 0, photoUsers: 0, siteIcon: false });
       }
       if (path.pathname.endsWith('/alt-suggestion')) {
         return Response.json({ alt: 'Junge mit Torte' });
@@ -458,7 +460,9 @@ describe('MediaLibrary', () => {
 
     await fireEvent.click(await screen.findByRole('button', { name: /strand\.jpg/ }));
     const dialog = await screen.findByRole('dialog');
-    await fireEvent.click(within(dialog).getByRole('button', { name: 'Alternativtext vorschlagen' }));
+    await fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Alternativtext vorschlagen' }),
+    );
     const field = within(dialog).getByLabelText('Alternativtext') as HTMLInputElement;
     await vi.waitFor(() => expect(field.value).toBe('Junge mit Torte'));
     expect(within(dialog).getByText('Vorschlag der KI')).toBeInTheDocument();
@@ -474,7 +478,7 @@ describe('MediaLibrary', () => {
     signIn('admin');
     const requests = stubApi((request, path) => {
       if (path.pathname.endsWith('/usage')) {
-        return Response.json({ items: [], total: 0, hidden: 0, photoUsers: 0 });
+        return Response.json({ items: [], total: 0, hidden: 0, photoUsers: 0, siteIcon: false });
       }
       if (path.pathname.endsWith('/alt-suggestion')) {
         return Response.json({ alt: 'Junge mit Torte' });
@@ -487,7 +491,9 @@ describe('MediaLibrary', () => {
 
     await fireEvent.click(await screen.findByRole('button', { name: /strand\.jpg/ }));
     const dialog = await screen.findByRole('dialog');
-    await fireEvent.click(within(dialog).getByRole('button', { name: 'Alternativtext vorschlagen' }));
+    await fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Alternativtext vorschlagen' }),
+    );
     const field = within(dialog).getByLabelText('Alternativtext') as HTMLInputElement;
     await vi.waitFor(() => expect(field.value).toBe('Junge mit Torte'));
     await fireEvent.input(field, { target: { value: 'Julian mit Torte' } });
@@ -504,14 +510,16 @@ describe('MediaLibrary', () => {
     me.ai = { key: false, model: false };
     stubApi((_request, path) =>
       path.pathname.endsWith('/usage')
-        ? Response.json({ items: [], total: 0, hidden: 0, photoUsers: 0 })
+        ? Response.json({ items: [], total: 0, hidden: 0, photoUsers: 0, siteIcon: false })
         : page([medium({ aiAllowed: true })]),
     );
     show();
 
     await fireEvent.click(await screen.findByRole('button', { name: /strand\.jpg/ }));
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByRole('button', { name: 'Alternativtext vorschlagen' })).toBeDisabled();
+    expect(
+      within(dialog).getByRole('button', { name: 'Alternativtext vorschlagen' }),
+    ).toBeDisabled();
     expect(within(dialog).getByText('Kein OpenRouter-API-Key hinterlegt.')).toBeInTheDocument();
   });
 
@@ -519,7 +527,7 @@ describe('MediaLibrary', () => {
     signIn('admin');
     stubApi((_request, path) => {
       if (path.pathname.endsWith('/usage')) {
-        return Response.json({ items: [], total: 0, hidden: 0, photoUsers: 0 });
+        return Response.json({ items: [], total: 0, hidden: 0, photoUsers: 0, siteIcon: false });
       }
       if (path.pathname.endsWith('/alt-suggestion')) {
         return problem(502, { type: 'urn:nexura:problem:ai-no-credits' });
@@ -530,7 +538,9 @@ describe('MediaLibrary', () => {
 
     await fireEvent.click(await screen.findByRole('button', { name: /strand\.jpg/ }));
     const dialog = await screen.findByRole('dialog');
-    await fireEvent.click(within(dialog).getByRole('button', { name: 'Alternativtext vorschlagen' }));
+    await fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Alternativtext vorschlagen' }),
+    );
     expect(
       await within(dialog).findByText('Das OpenRouter-Guthaben ist aufgebraucht.'),
     ).toBeInTheDocument();
@@ -540,7 +550,7 @@ describe('MediaLibrary', () => {
     signIn('editor');
     stubApi((_request, path) =>
       path.pathname.endsWith('/usage')
-        ? Response.json({ items: [], total: 0, hidden: 0, photoUsers: 0 })
+        ? Response.json({ items: [], total: 0, hidden: 0, photoUsers: 0, siteIcon: false })
         : page([medium({ aiAllowed: true, alt: undefined })]),
     );
     show();
