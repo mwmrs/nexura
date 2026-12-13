@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.mwmrs.nexura.app.testing.Accounts;
 import de.mwmrs.nexura.app.testing.Browser;
+import de.mwmrs.nexura.app.testing.Fixtures;
 import de.mwmrs.nexura.app.testing.Themes;
 import de.mwmrs.nexura.core.access.Role;
 import de.mwmrs.nexura.core.auth.Tokens;
@@ -40,6 +41,9 @@ class ThemeApiTest {
 
     @Inject
     Themes themes;
+
+    @Inject
+    Fixtures fixtures;
 
     private static long adminId;
     private static Browser admin;
@@ -115,6 +119,18 @@ class ThemeApiTest {
         ExtractableResponse<Response> active = editor.get(ACTIVE);
         assertEquals(200, active.statusCode());
         assertEquals("default", active.jsonPath().getString("name"));
+    }
+
+    /** A new installation has no setting {@code theme.active}; only the seed data brings one. */
+    @Test
+    void theFirstActivationOfANewInstallationCreatesTheSetting() {
+        fixtures.sql("DELETE FROM setting WHERE key = 'theme.active'");
+        long id = accounts.create(P + "first", Role.ADMIN, true);
+        Browser first = accounts.signedIn(P + "first", id);
+        ExtractableResponse<Response> activated = first.api("PUT", ACTIVE, Map.of("name", "plain"), null);
+        assertEquals(200, activated.statusCode(), activated.asString());
+        assertEquals("plain", first.get(ACTIVE).jsonPath().getString("name"));
+        assertEquals(1, accounts.events(id, "theme_activated"));
     }
 
     @Test

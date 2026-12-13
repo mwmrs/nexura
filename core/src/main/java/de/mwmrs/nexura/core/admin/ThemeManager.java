@@ -95,13 +95,17 @@ public class ThemeManager {
         auth.requireFreshReauth(actor);
 
         Setting setting = entityManager.find(Setting.class, ACTIVE_SETTING, LockModeType.PESSIMISTIC_WRITE);
-        if (setting == null) {
+        boolean created = setting == null;
+        if (created) {
             setting = new Setting();
             setting.key = ACTIVE_SETTING;
-            entityManager.persist(setting);
         }
         setting.value = json.getNodeFactory().textNode(name);
         setting.updatedBy = actor.userId();
+        if (created) {
+            // Only now: the INSERT takes the values the entity has here.
+            entityManager.persist(setting);
+        }
         entityManager.flush();
         events.record(Type.THEME_ACTIVATED, actor.userId(), ipHasher.hash(client.ip()),
                 Map.of("theme", name, "previous", previous));
