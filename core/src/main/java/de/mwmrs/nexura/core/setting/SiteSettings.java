@@ -10,6 +10,7 @@ import java.util.Locale;
  * @param frontPagePublic  {@code posts}, {@code widgets} or a page ID
  * @param frontPageMembers {@code none}, {@code posts}, {@code widgets} or a page ID
  * @param postPattern      one of the patterns in {@link #POST_PATTERNS}
+ * @param iconMediaId      internal ID of the image used as site icon, null for none
  */
 public record SiteSettings(
         String title,
@@ -20,7 +21,11 @@ public record SiteSettings(
         String frontPageMembers,
         int postsPerPage,
         String postPattern,
-        String activeTheme) {
+        String activeTheme,
+        Long iconMediaId) {
+
+    /** Key of the site icon; the value is the internal media ID. */
+    public static final String ICON = "site.icon";
 
     public static final String PATTERN_DATE = "/{yyyy}/{mm}/{slug}";
     public static final String PATTERN_SLUG = "/{slug}";

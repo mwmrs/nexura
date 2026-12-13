@@ -3,6 +3,7 @@
   import { fieldErrors, ifMatch, problemMessage, send, type Problem } from '../lib/api/problem';
   import type { components } from '../lib/api/schema';
   import { t } from '../lib/i18n';
+  import PhotoField from '../lib/media/PhotoField.svelte';
   import { Resource } from '../lib/resource.svelte';
   import SchemaForm from '../lib/settings/SchemaForm.svelte';
   import {
@@ -15,15 +16,27 @@
   import Alert from '../lib/ui/Alert.svelte';
 
   type ThemeDetail = components['schemas']['ThemeDetail'];
+  type SiteIcon = components['schemas']['SiteIcon'];
   type ThemeList = components['schemas']['ThemeList'];
 
   const list = new Resource<ThemeList>();
+  const icon = new Resource<SiteIcon>();
+  let iconId = $state<string | null>(null);
+  let iconError = $state('');
   let fields = $state<Record<string, SettingField[]>>({});
   let values = $state<Record<string, Record<string, SettingValue | null>>>({});
   let problems = $state<Record<string, Problem | null>>({});
   let message = $state('');
   let error = $state('');
   let busy = $state<string | null>(null);
+
+  $effect(() => {
+    void icon
+      .load(() => api.GET('/api/v1/site-icon'))
+      .then(() => {
+        iconId = icon.value?.mediaId ?? null;
+      });
+  });
 
   $effect(() => {
     void list
@@ -61,6 +74,25 @@
       );
     }
     fill(updated);
+  }
+
+  /** Saved at once; a refused image goes back to the previous one. */
+  async function saveIcon(next: string | null) {
+    const outcome = await send(
+      api.PUT('/api/v1/site-icon', { body: { mediaId: next ?? undefined } }),
+    );
+    if (!outcome.ok) {
+      iconId = icon.value?.mediaId ?? null;
+      iconError = fieldErrors(outcome.problem).mediaId ?? '';
+      message = '';
+      error = problemMessage(outcome.problem);
+      return;
+    }
+    icon.value = outcome.data;
+    iconId = outcome.data.mediaId ?? null;
+    iconError = '';
+    error = '';
+    message = t('common.saved');
   }
 
   async function activate(theme: ThemeDetail) {
@@ -104,6 +136,20 @@
 
 <Alert kind="success" {message} />
 <Alert message={error} />
+
+{#if icon.failed}
+  <Alert message={t('common.loadFailed')} />
+{:else if icon.value}
+  <div class="mb-4">
+    <PhotoField
+      bind:value={iconId}
+      texts="siteIcon"
+      error={iconError}
+      hint={t('siteIcon.hint')}
+      onchange={(value) => void saveIcon(value)}
+    />
+  </div>
+{/if}
 
 {#if list.failed}
   <Alert message={t('common.loadFailed')} />

@@ -103,6 +103,22 @@ public class MediaDelivery {
         });
     }
 
+    /**
+     * The original of an image that everyone may see, by its internal ID and whoever asks; empty if
+     * it is deleted, protected or no image.
+     */
+    public Optional<File> publicImage(long id) {
+        return entityManager.createQuery("from Media m where m.id = :id and m.deletedAt is null"
+                        + " and m.visibility = :public", Media.class)
+                .setParameter("id", id)
+                .setParameter("public", MediaVisibility.PUBLIC)
+                .getResultStream()
+                .findFirst()
+                .filter(media -> media.format.isImage())
+                .flatMap(media -> storage.get(media.storageKey)
+                        .map(data -> file(media, data, media.format, "original")));
+    }
+
     /** A part of audio or video; empty if the object is missing. */
     public Optional<byte[]> part(File file, ByteRange.Part part) {
         return storage.getRange(file.storageKey(), part.from(), part.to());

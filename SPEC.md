@@ -235,7 +235,7 @@ Laufende Uploads in Teilen (siehe 11): `id` (wird `public_id`), `user_id`, `file
 ### 5.3 System
 
 **`setting`**: `key` (PK), `value` (`jsonb`), `updated_at`, `updated_by`.
-Beispiele: `site.title`, `site.tagline`, `site.timezone`, `site.locale`, `reading.front_page_public` (`posts` | `widgets` | Page-ID), `reading.front_page_members` (`none` | `posts` | `widgets` | Page-ID), `reading.posts_per_page`, `permalink.post_pattern`, `theme.active`, `theme.settings.<theme>`, `security.*`.
+Beispiele: `site.title`, `site.tagline`, `site.icon` (interne Medien-ID des Website-Symbols), `site.timezone`, `site.locale`, `reading.front_page_public` (`posts` | `widgets` | Page-ID), `reading.front_page_members` (`none` | `posts` | `widgets` | Page-ID), `reading.posts_per_page`, `permalink.post_pattern`, `theme.active`, `theme.settings.<theme>`, `security.*`.
 
 **`redirect`**: `id`, `source_path` (unique), `target_path`, `content_id`, `status_code` (301 | 302 | 410), `hits`, `created_at`.
 
@@ -354,6 +354,7 @@ Der Inhalt eines Beitrags ist ein ProseMirror-JSON-Dokument. Unterstützte Knote
 | `/password-reset`, `/invite/{token}` | Passwort zurücksetzen, Einladung annehmen |
 | `/feed` | RSS 2.0 der neuesten öffentlichen Beiträge; zusätzlich `/category/{slug}/feed` |
 | `/sitemap.xml`, `/robots.txt`, `/.well-known/security.txt` | automatisch erzeugt |
+| `/favicon.ico`, `/apple-touch-icon.png`, `/apple-touch-icon-precomposed.png` | Website-Symbol (Abschnitt 15, Design), mit dem Medientyp des Bildes; 404 ohne Symbol |
 | `/media/{publicId}/{variante}` | Medienauslieferung (siehe 11) |
 | `/theme-assets/{theme}/{version}/…` | statische Theme-Dateien, lange Cache-Dauer |
 | `/preview/{token}` | Vorschau unveröffentlichter Inhalte, Token kurzlebig und an den Benutzer gebunden |
@@ -714,6 +715,7 @@ Die genauen Algorithmen gegen den WordPress-Quellcode (`wp-includes/pluggable.ph
 - *Präzisiert in M6.1:* `plugins` nur für Admins: `GET /api/v1/plugins` listet die installierten Plugins mit Name, Version, Beschreibung, Zustand, Einstellungen und deren Schema; `PUT /api/v1/plugins/{id}` mit `If-Match` speichert `enabled` und `settings` zusammen. Ungültige Einstellungen ergeben 422 mit den Feldern `settings.<name>`; Aktivieren oder Deaktivieren ohne frische Re-Authentifizierung 403 `urn:nexura:problem:reauth-required`.
 - *Präzisiert in M6.4:* `auth/me` nennt zusätzlich `pluginPages` (Admin-Seiten aktivierter Plugins für die Rolle, Abschnitt 12). Das Plugin `comments` bietet `GET /api/v1/plugins/comments/moderation?status=pending|approved|spam|trash&page=` (25 je Seite, mit `counts` je Status und `canDelete`), `PUT /api/v1/plugins/comments/moderation/{id}` mit `{"status": …}` und `DELETE /api/v1/plugins/comments/moderation/{id}`; Rechte siehe Abschnitt 9. Ein unbekannter Status ergibt 400 (beim Ändern) bzw. 404 (beim Auflisten).
 - *Ergänzt am 04.12.2026:* `GET /api/v1/overview` (Rollen ab `contributor`) liefert die Zahlen der Übersicht (15): Beiträge und Seiten je Status, Medien je Art, Kategorien und Schlagwörter, jeweils nur, was der Betrachter in den Listen des Admins sieht (gezählt mit denselben Bedingungen in der Abfrage). Für `admin` und `editor` zusätzlich belegter Speicher, Bilder ohne Alternativtext und Weiterleitungen; nur für `admin` Konten (aktive je Rolle, deaktivierte, gesperrte, offene Einladungen, Gruppen) und `system` (Version, Commit und Build-Zeit des Servers, Start, Java, PostgreSQL, Schema-Version, Objektspeicher mit Endpunkt, Bucket und Erreichbarkeit, aktives Theme, Plugins). Für andere Rollen fehlen diese Teile.
+- *Ergänzt am 13.12.2026:* `GET` und `PUT /api/v1/site-icon` (nur `admin`, ohne `If-Match`: die letzte Änderung gilt) mit `{"mediaId"}`, leer entfernt das Website-Symbol. Erlaubt ist ein öffentliches PNG oder JPEG, 180 bis 1024 Pixel je Seite und quadratisch (höchstens 5 % Abweichung), sonst 422. `GET /api/v1/media/{id}/usage` nennt `siteIcon`; das Bild lässt sich nicht löschen, solange es als Symbol dient.
 - Jeder Endpunkt deklariert seine Berechtigung explizit; Objektberechtigungen laufen über `AccessControl`.
 - OpenAPI wird von SmallRye erzeugt, als `api/openapi.yaml` exportiert und eingecheckt; die Typen des Admin-Clients werden daraus generiert. In Produktion ist die OpenAPI-/Swagger-UI nicht erreichbar.
 
@@ -733,7 +735,7 @@ Ausgeliefert unter `/admin`, nur für Rollen ab `contributor`. Oberfläche zunä
 - **Plugin-Seiten**, z. B. **Kommentare** (Moderation) aus dem Plugin `comments`. *Präzisiert in M6.4:* Menüeinträge und Kacheln kommen aus `pluginPages` (Abschnitt 12). Die Moderation zeigt Reiter je Status mit Anzahl, Aktionen je Kommentar und für die Auswahl; endgültiges Löschen mit Bestätigung nur für Admins und Editoren in *Spam* und *Papierkorb*.
 - **Benutzer und Gruppen:** anlegen, einladen, Rolle, Gruppenmitgliedschaft, sperren, Sitzungen beenden, 2FA zurücksetzen (mit Re-Auth und Auditlog). *Ergänzt vor M8:* Autorenfoto je Benutzer.
 - **Mein Profil** *(ergänzt vor M8)*: im Benutzermenü für alle Redaktionsmitglieder; zeigt Name, Benutzername und Rolle und setzt das eigene Autorenfoto (5.1) aus der Mediathek, sofort gespeichert.
-- **Design:** Theme auswählen, Theme-Einstellungen. Bereiche und Widgets folgen mit dem Layout-Editor (siehe 10.6). *Präzisiert in M6.4:* Designs und Plugins stehen in zugeklappten Abschnitten; zugeklappt sind Name, Version und Zustand zu sehen.
+- **Design:** Theme auswählen, Theme-Einstellungen. Bereiche und Widgets folgen mit dem Layout-Editor (siehe 10.6). *Präzisiert in M6.4:* Designs und Plugins stehen in zugeklappten Abschnitten; zugeklappt sind Name, Version und Zustand zu sehen. *Ergänzt am 13.12.2026:* Darüber steht das **Website-Symbol** (Favicon), gewählt aus der Mediathek oder hochgeladen und sofort gespeichert. Es gehört zur Website und bleibt beim Theme-Wechsel; Themes müssen nichts dafür tun.
 - **Plugins:** Liste, aktivieren/deaktivieren, Einstellungen. *Präzisiert in M6.1:* nur für Admins; je Plugin Name, Version, Beschreibung, Zustand, Schalter und ein aus dem Schema erzeugtes Einstellungsformular (Ja/Nein, Zahl, Text, Auswahl).
 - **Einstellungen:** Allgemein, Lesen (inkl. beider Startseiten), Permalinks, Sicherheit; Plugin-Einstellungen (z. B. Kommentare) unter Plugins.
 - **Sicherheitsprotokoll** (nur Admin): Filterbare Ansicht von `security_event`.

@@ -492,6 +492,14 @@ Ein eigenes Theme übernimmt das mit zwei Zeilen:
 
 Die Markensymbole stammen aus Simple Icons (CC0 1.0).
 
+## Website-Symbol (Favicon)
+
+Das Symbol für Browser-Tab und iOS-Startbildschirm gehört zur Website, nicht zum Theme. Admins
+setzen es unter **Design → Website-Symbol**. Nexura liefert es unter `/favicon.ico`,
+`/apple-touch-icon.png` und `/apple-touch-icon-precomposed.png` aus; diese Adressen fragen Browser
+und iOS von selbst an. Themes brauchen deshalb kein `<link rel="icon">`. Setzt ein Theme trotzdem
+eines, zeigen Browser das Symbol des Themes statt des eingestellten.
+
 ## Hell/Dunkel-Schalter
 
 Die Themes `default`, `magazin` und FamZ haben im Kopf einen Schalter zwischen hellem und dunklem
@@ -555,7 +563,8 @@ Stand 2026-11-05 (Lighthouse 13.5.0, Dev-Modus, Standard-Theme):
 | alle außer Suche, mobil und Desktop | 100 | 100 | 96 | 97–100 |
 | Suche, mobil und Desktop | 100 | 54 (`noindex`, gewollt) | 96 | 97–100 |
 
-Die 96 bei Best Practices kommen von `/favicon.ico` (404): Das Standard-Theme bringt kein Favicon mit.
+Die 96 bei Best Practices kamen von `/favicon.ico` (404). Seit dem 13.12.2026 liefert Nexura dort das
+Website-Symbol aus (siehe unten); ohne gesetztes Symbol bleibt es beim 404.
 Eigene Themes sollten mit demselben Skript geprüft werden; Links im Fließtext brauchen neben der
 Farbe eine Unterstreichung (WCAG 1.4.1).
 

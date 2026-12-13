@@ -195,6 +195,12 @@ const RULES: [RegExp, (match: RegExpMatchArray) => string][] = [
   [/^must not lead back to the source$/, () => 'darf nicht wieder zum alten Pfad führen.'],
   [/^must be an image$/, () => 'muss ein Bild sein.'],
   [/^must be public$/, () => 'muss öffentlich sein.'],
+  [/^must be a PNG or JPEG image$/, () => 'muss ein PNG- oder JPEG-Bild sein.'],
+  [/^must be square$/, () => 'muss quadratisch sein.'],
+  [
+    /^must be between (\d+) and (\d+) pixels wide and high$/,
+    (m) => `muss zwischen ${m[1]} und ${m[2]} Pixel breit und hoch sein.`,
+  ],
   // Settings of plugins and themes (SettingsSchema)
   [/^required$/, () => 'ist erforderlich.'],
   [/^unknown setting$/, () => 'ist keine bekannte Einstellung.'],

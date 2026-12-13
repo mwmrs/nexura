@@ -2,6 +2,7 @@ package de.mwmrs.nexura.app.site;
 
 import de.mwmrs.nexura.core.cache.CachedPage;
 import de.mwmrs.nexura.core.config.NexuraConfig;
+import de.mwmrs.nexura.core.media.MediaDelivery;
 import de.mwmrs.nexura.core.site.SiteResult;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.ws.rs.core.EntityTag;
@@ -74,5 +75,22 @@ public class SiteResponses {
                     .build();
         }
         return shared(document.get(), request);
+    }
+
+    /**
+     * The site icon: the same public image for everyone, cached only as long as pages, because the
+     * address stays when the icon changes.
+     */
+    Response icon(Optional<MediaDelivery.File> icon, Request request) {
+        if (icon.isEmpty()) {
+            return Response.status(Response.Status.NOT_FOUND).header(HttpHeaders.CACHE_CONTROL, NO_STORE).build();
+        }
+        EntityTag tag = new EntityTag(icon.get().etag());
+        Response.ResponseBuilder notModified = request.evaluatePreconditions(tag);
+        return (notModified != null ? notModified
+                : Response.ok(icon.get().data(), icon.get().format().mimeType()))
+                .tag(tag)
+                .header(HttpHeaders.CACHE_CONTROL, publicCache)
+                .build();
     }
 }

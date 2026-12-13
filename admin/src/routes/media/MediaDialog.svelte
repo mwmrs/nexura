@@ -399,8 +399,11 @@
                       : t('media.usagePhoto', { count: String(usage.value.photoUsers) })}
                   </p>
                 {/if}
+                {#if usage.value.siteIcon}
+                  <p class="mb-1 text-sm">{t('media.usageSiteIcon')}</p>
+                {/if}
                 {#if usage.value.items.length === 0 && usage.value.hidden === 0}
-                  {#if usage.value.photoUsers === 0}
+                  {#if usage.value.photoUsers === 0 && !usage.value.siteIcon}
                     <p class="text-sm text-gray-600">{t('media.unused')}</p>
                   {/if}
                 {:else}

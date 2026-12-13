@@ -38,6 +38,7 @@ public class SettingsService {
         int postsPerPage = values.containsKey("reading.posts_per_page")
                 && values.get("reading.posts_per_page").canConvertToInt()
                 ? values.get("reading.posts_per_page").asInt() : 10;
+        JsonNode icon = values.get(SiteSettings.ICON);
         return new SiteSettings(
                 text(values, "site.title", "Nexura"),
                 text(values, "site.tagline", ""),
@@ -47,7 +48,8 @@ public class SettingsService {
                 text(values, "reading.front_page_members", "none"),
                 Math.clamp(postsPerPage, 1, 100),
                 pattern,
-                text(values, "theme.active", "default"));
+                text(values, "theme.active", "default"),
+                icon != null && icon.canConvertToLong() ? icon.asLong() : null);
     }
 
     private static String text(Map<String, JsonNode> values, String key, String fallback) {

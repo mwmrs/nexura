@@ -403,6 +403,7 @@ export const de = {
   'media.usageFeatured': 'Beitragsbild',
   'media.usagePhoto': 'Autorenfoto von {count} Benutzern.',
   'media.usagePhotoOne': 'Autorenfoto eines Benutzers.',
+  'media.usageSiteIcon': 'Website-Symbol.',
   'media.usageHidden': 'Dazu kommen {count} weitere Inhalte, die Sie nicht sehen können.',
   'media.usageHiddenOne': 'Dazu kommt ein weiterer Inhalt, den Sie nicht sehen können.',
   'media.usageOnlyHidden': 'Verwendet in {count} Inhalten, die Sie nicht sehen können.',
@@ -650,6 +651,13 @@ export const de = {
   'theme.title': 'Design',
   'theme.intro':
     'Das Theme bestimmt, wie die Website aussieht. Neben dem eingebauten Standard-Theme stehen hier die Themes aus dem Theme-Verzeichnis des Servers. Zum Aktivieren müssen Sie sich erneut bestätigen.',
+  'siteIcon.title': 'Website-Symbol',
+  'siteIcon.none': 'Kein Website-Symbol.',
+  'siteIcon.choose': 'Auswählen oder hochladen …',
+  'siteIcon.change': 'Ändern …',
+  'siteIcon.pick': 'Website-Symbol wählen',
+  'siteIcon.hint':
+    'Erscheint im Browser-Tab und als Symbol auf dem Startbildschirm von iPhone und iPad, unabhängig vom Theme. Ein öffentliches, quadratisches PNG- oder JPEG-Bild mit 180 bis 1024 Pixeln Seitenlänge. Browser zeigen eine Änderung erst nach einer Weile.',
   'theme.active': 'Aktiv',
   'theme.builtIn': 'Eingebaut',
   'theme.installed': 'Installiert',
