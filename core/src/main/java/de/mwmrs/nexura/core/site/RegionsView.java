@@ -29,7 +29,7 @@ final class RegionsView extends AbstractMap<String, Boolean> implements RegionCo
 
     private static final Logger LOG = Logger.getLogger(RegionsView.class);
 
-    private record Visible(WidgetInstance instance, Object data) {
+    private record Visible(WidgetInstance instance, Map<String, Object> settings, Object data) {
     }
 
     private final Theme theme;
@@ -70,10 +70,24 @@ final class RegionsView extends AbstractMap<String, Boolean> implements RegionCo
     private List<Visible> visible(String region) {
         return resolved.computeIfAbsent(region, r -> theme.widgets().getOrDefault(r, List.of()).stream()
                 .filter(instance -> instance.display().appliesTo(context.viewer()))
-                .map(instance -> instance.type().data(context, instance.settings())
-                        .map(data -> new Visible(instance, data)))
+                .map(this::resolve)
                 .flatMap(Optional::stream)
                 .toList());
+    }
+
+    /**
+     * Data for the instance with the values from the theme settings. If they lead to nothing (a
+     * mistyped slug, a topic without readable posts), the instance shows what its preset shows.
+     */
+    private Optional<Visible> resolve(WidgetInstance instance) {
+        Map<String, Object> settings = instance.settings(theme.settings());
+        Optional<Visible> visible = load(instance, settings);
+        return visible.isPresent() || settings.equals(instance.settings()) ? visible
+                : load(instance, instance.settings());
+    }
+
+    private Optional<Visible> load(WidgetInstance instance, Map<String, Object> settings) {
+        return instance.type().data(context, settings).map(data -> new Visible(instance, settings, data));
     }
 
     private String render(Visible widget) {
@@ -86,7 +100,7 @@ final class RegionsView extends AbstractMap<String, Boolean> implements RegionCo
         TemplateInstance rendering = template.instance();
         baseData.forEach(rendering::data);
         rendering.data("widget", new WidgetView(instance.type().id(), "nx-widget-" + instance.id(),
-                instance.settings(), instance.type().moreUrl(instance.settings()).orElse(null)));
+                widget.settings(), instance.type().moreUrl(widget.settings()).orElse(null)));
         if (instance.type().dataName() != null) {
             rendering.data(instance.type().dataName(), widget.data());
         }

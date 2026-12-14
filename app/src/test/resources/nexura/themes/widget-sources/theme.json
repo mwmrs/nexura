@@ -1,0 +1,23 @@
+{
+  "name": "widget-sources",
+  "version": "1",
+  "regions": {
+    "front-page": "Startseite"
+  },
+  "defaultWidgets": {
+    "front-page": [
+      { "type": "featured-post", "settings": { "unique": true }, "settingsFrom": { "post": "leadPost", "tag": "leadTopic" } },
+      { "type": "recent-posts", "settings": { "title": "Mehr", "count": 4, "unique": true }, "settingsFrom": { "tag": "leadTopic" } },
+      { "type": "recent-posts", "settings": { "title": "Eil", "count": 24, "format": "breaking", "maxAgeHours": 12 } },
+      { "type": "recent-posts", "settings": { "title": "Meinung", "count": 24, "format": "commentary, analysis" } }
+    ]
+  },
+  "settings": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "leadPost": { "type": "string", "maxLength": 200, "default": "" },
+      "leadTopic": { "type": "string", "maxLength": 200, "default": "" }
+    }
+  }
+}

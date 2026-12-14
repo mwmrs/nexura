@@ -32,6 +32,7 @@ nennt alle gefundenen Probleme:
 - Namen von Menü-Orten, Bereichen und Layout-Varianten bestehen aus Kleinbuchstaben, Ziffern und Bindestrichen.
 - Zu jeder Layout-Variante gibt es das Template `single-layout-<name>.html` (Beiträge) bzw. `page-layout-<name>.html` (Seiten).
 - `defaultWidgets` nennt nur deklarierte Bereiche und bekannte Widget-Typen. Die Einstellungen passen zum Schema des Typs, `display` ist `all`, `guests` oder `members`.
+- `settingsFrom` je Widget (optional) übernimmt Werte aus den Theme-Einstellungen, siehe „Werte aus den Theme-Einstellungen“ unter „Bereiche und Widgets“.
 - `widgetStyles` (optional) nennt je Widget-Typ die zusätzlichen Darstellungen des Themes, z. B. `{"recent-posts": ["focus", "headlines"]}` (Kleinbuchstaben, Ziffern, Bindestriche). Ein `style` in `defaultWidgets` muss eingebaut oder hier deklariert sein.
 - `settings` nutzt nur die unterstützte Schema-Teilmenge (siehe unten).
 
@@ -333,8 +334,8 @@ Widget-Typen in v1:
 | `site-branding` | `showTagline` (Standard `true`) | – (nutzt `site`) |
 | `menu` | `location` (Pflicht, ein Menü-Ort des Themes) | `items` |
 | `search` | `label` | – |
-| `recent-posts` | `title`, `count` (1–24, Standard 5), `offset` (0–24, Standard 0: so viele der neuesten Beiträge überspringen), `category`, `tag` (Slugs), `style` (`list`, `cards`, `hero` oder eine Darstellung aus `widgetStyles`), `moreLink` (Link zum Archiv von `category`/`tag`), `unique` (siehe unten) | `posts` (Einträge wie bei `posts.items`) |
-| `featured-post` | `post` (Slug), `category`, `tag`, `unique` | `post` (wie ein Eintrag von `posts.items`) |
+| `recent-posts` | `title`, `count` (1–24, Standard 5), `offset` (0–24, Standard 0: so viele der neuesten Beiträge überspringen), `category`, `tag` (Slugs), `format`, `maxAgeHours` (siehe unten), `style` (`list`, `cards`, `hero` oder eine Darstellung aus `widgetStyles`), `moreLink` (Link zum Archiv von `category`/`tag`), `unique` (siehe unten) | `posts` (Einträge wie bei `posts.items`) |
+| `featured-post` | `post` (Slug), `category`, `tag`, `format`, `maxAgeHours`, `unique` | `post` (wie ein Eintrag von `posts.items`) |
 | `categories`, `tags` | `title`, `showCount` (Standard `true`), `limit` (0–200, 0 = alle), `days` (nur Beiträge der letzten Tage, 0 = alle), `halfLife` (Halbwertszeit in Tagen, 0 = keine), `order` (`name`, `weight`), `style` (`list`, `cloud`) | `terms` (mit `count` und `level`) |
 
 Ein Widget ohne Daten (z. B. keine lesbaren Beiträge) wird nicht angezeigt. Jedes Widget-Partial
@@ -359,6 +360,32 @@ Klassen `nx-term-level-1` bis `nx-term-level-5`, nie ein `style`-Attribut. Die A
 ohne Änderung an Inhalten voran; im Render-Cache bleibt eine Seite höchstens so lange wie seine
 Lebensdauer (`nexura.site.cache.render.*`). Vorschlag für ein Nachrichtenportal: `limit` 20,
 `days` 180, `halfLife` 30, `order` `weight`, `style` `cloud`, `showCount` `false` (so im Magazin-Theme).
+
+**Format und Alter:** `format` beschränkt auf Beiträge mit einem der genannten Formate, mehrere
+durch Komma getrennt, z. B. `commentary,opinion,analysis` für einen Meinungsblock. Die Codes
+stehen oben bei `format`; ein unbekannter ist ein Startfehler. `maxAgeHours` (0–8760, Standard 0:
+unbegrenzt) zeigt nur Beiträge, die höchstens so viele Stunden alt sind. Ein Eil-Banner ist damit
+`recent-posts` mit `"format": "breaking", "maxAgeHours": 12, "count": 1`; ohne passenden Beitrag
+entfällt das Widget. Läuft das Alter ab, ändert sich kein Inhalt, also leert sich auch der
+Render-Cache nicht: Gäste sehen den Beitrag höchstens so viel länger, wie Seiten im Render-Cache
+und in vorgelagerten Caches leben (Standard je 5 Minuten).
+
+**Werte aus den Theme-Einstellungen:** Mit `settingsFrom` bestimmt ein Admin unter „Design“, was
+ein Widget zeigt, ohne dass sich `theme.json` ändert:
+
+```json
+{ "type": "featured-post", "settings": { "unique": true },
+  "settingsFrom": { "post": "leadPost", "tag": "leadTopic" } }
+```
+
+Links steht die Einstellung des Widgets, rechts die des Themes. Möglich sind bei `recent-posts`
+`title`, `category` und `tag`, bei `featured-post` `post`, `category` und `tag`; die
+Theme-Einstellung ist ein `string` mit einem `maxLength`, das nicht über dem des Widgets liegt
+(Slugs 200, `title` 100). Alles andere ist ein Startfehler. Ist die Einstellung leer, gilt der Wert aus
+`settings`. Findet das Widget mit den übernommenen Werten nichts (vertippter Slug, Thema ohne
+lesbare Beiträge), zeigt es, was es ohne sie zeigen würde. Wie überall sehen Besucher nur
+Beiträge, die sie lesen dürfen: Einen Beitrag auszuwählen gibt ihn nicht frei. Sind `category`
+und `tag` beide gesetzt, gilt `category`.
 
 **Keine Dopplungen:** Widgets mit `unique` lassen Beiträge weg, die ein anderes Widget mit
 `unique` auf derselben Seite schon gezeigt hat. Maßgeblich ist die Reihenfolge, in der die

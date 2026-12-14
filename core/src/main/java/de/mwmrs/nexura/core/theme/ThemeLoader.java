@@ -73,24 +73,6 @@ final class ThemeLoader {
             layouts.put(entry.getKey(), variants);
         });
 
-        ThemeFacts facts = new ThemeFacts(menuLocations.keySet(),
-                widgetStyles(json.path("widgetStyles"), widgetTypes, errors));
-        Map<String, List<WidgetInstance>> widgets = new LinkedHashMap<>();
-        json.path("defaultWidgets").fields().forEachRemaining(entry -> {
-            String region = entry.getKey();
-            if (!regions.containsKey(region)) {
-                errors.add("defaultWidgets." + region + ": region is not declared");
-                return;
-            }
-            List<WidgetInstance> instances = new ArrayList<>();
-            int index = 0;
-            for (JsonNode widget : entry.getValue()) {
-                String where = "defaultWidgets." + region + "[" + index + "]";
-                widget(widget, region, index++, where, widgetTypes, facts, errors).ifPresent(instances::add);
-            }
-            widgets.put(region, List.copyOf(instances));
-        });
-
         Map<String, Object> settings = Map.of();
         SettingsSchema schema = NO_SETTINGS;
         if (json.has("settings")) {
@@ -107,6 +89,26 @@ final class ThemeLoader {
             }
         }
 
+        ThemeFacts facts = new ThemeFacts(menuLocations.keySet(),
+                widgetStyles(json.path("widgetStyles"), widgetTypes, errors));
+        JsonNode themeSettings = schema.json().path("properties");
+        Map<String, List<WidgetInstance>> widgets = new LinkedHashMap<>();
+        json.path("defaultWidgets").fields().forEachRemaining(entry -> {
+            String region = entry.getKey();
+            if (!regions.containsKey(region)) {
+                errors.add("defaultWidgets." + region + ": region is not declared");
+                return;
+            }
+            List<WidgetInstance> instances = new ArrayList<>();
+            int index = 0;
+            for (JsonNode widget : entry.getValue()) {
+                String where = "defaultWidgets." + region + "[" + index + "]";
+                widget(widget, region, index++, where, widgetTypes, facts, themeSettings, errors)
+                        .ifPresent(instances::add);
+            }
+            widgets.put(region, List.copyOf(instances));
+        });
+
         if (!files.exists("templates/index.html")) {
             errors.add("templates/index.html is missing");
         }
@@ -119,7 +121,7 @@ final class ThemeLoader {
     }
 
     private static Optional<WidgetInstance> widget(JsonNode widget, String region, int index, String where,
-            WidgetTypes widgetTypes, ThemeFacts facts, List<String> errors) {
+            WidgetTypes widgetTypes, ThemeFacts facts, JsonNode themeSettings, List<String> errors) {
         Optional<WidgetType> type = widgetTypes.find(widget.path("type").asText());
         if (type.isEmpty()) {
             errors.add(where + ": unknown widget type '" + widget.path("type").asText() + "'");
@@ -142,7 +144,42 @@ final class ThemeLoader {
             return Optional.empty();
         }
         return Optional.of(new WidgetInstance(region + "-" + (index + 1), region, type.get(), settings.values(),
+                settingsFrom(widget.path("settingsFrom"), where + ".settingsFrom", type.get(), themeSettings, errors),
                 display.get()));
+    }
+
+    /**
+     * {@code settingsFrom}: widget settings whose value comes from a theme setting. Saved theme
+     * settings are validated only against the theme's schema, so that schema must not allow
+     * anything the widget's would reject.
+     */
+    private static Map<String, String> settingsFrom(JsonNode node, String where, WidgetType type,
+            JsonNode themeSettings, List<String> errors) {
+        Map<String, String> sources = new LinkedHashMap<>();
+        if (node.isMissingNode()) {
+            return sources;
+        }
+        if (!node.isObject()) {
+            errors.add(where + ": must be an object");
+            return sources;
+        }
+        JsonNode widgetSettings = type.settingsSchema().json().path("properties");
+        node.fields().forEachRemaining(entry -> {
+            String name = entry.getKey();
+            String source = entry.getValue().asText();
+            JsonNode property = themeSettings.path(source);
+            int limit = widgetSettings.path(name).path("maxLength").asInt(Integer.MAX_VALUE);
+            if (!type.settingsFromTheme().contains(name)) {
+                errors.add(where + "." + name + ": cannot come from a theme setting");
+            } else if (!property.path("type").asText().equals("string")) {
+                errors.add(where + "." + name + ": '" + source + "' is not a string setting of the theme");
+            } else if (property.path("maxLength").asInt(Integer.MAX_VALUE) > limit) {
+                errors.add(where + "." + name + ": '" + source + "' needs a maxLength of at most " + limit);
+            } else {
+                sources.put(name, source);
+            }
+        });
+        return sources;
     }
 
     /** {@code widgetStyles}: extra display styles per widget type, implemented by the theme's partials. */
