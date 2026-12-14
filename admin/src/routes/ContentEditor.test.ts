@@ -179,6 +179,43 @@ describe('ContentEditor', () => {
     expect(await put.json()).toMatchObject({ title: 'Neuer Titel', body: DOC, status: 'draft' });
   });
 
+  it('has no unsaved changes after saving although the server reorders the JSON', async () => {
+    signIn('editor');
+    // Like jsonb: shorter keys first, so "text" comes before "type".
+    const stored = {
+      type: 'doc',
+      content: [{ type: 'paragraph', content: [{ text: 'Hallo Welt', type: 'text' }] }],
+    };
+    const requests = api((request) =>
+      request.method === 'PUT'
+        ? Response.json(detail({ title: 'Neuer Titel', body: stored, version: 5 }))
+        : Response.json(detail({ body: stored })),
+    );
+    const router = show('/admin/posts/7', { id: '7' });
+    const title = await screen.findByLabelText('Titel');
+    await screen.findByText('Hallo Welt');
+
+    await fireEvent.input(title, { target: { value: 'Neuer Titel' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(await screen.findByText('Gespeichert.')).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal('confirm', confirm);
+    expect(router.leaveGuard?.()).toBe(true);
+    expect(confirm).not.toHaveBeenCalled();
+    expect(screen.queryByText('Ungespeicherte Änderungen')).toBeNull();
+
+    // Still noticed: a change after the save.
+    await fireEvent.input(title, { target: { value: 'Noch neuer' } });
+    expect(router.leaveGuard?.()).toBe(false);
+    // Leaving the page must not autosave an unchanged text.
+    await fireEvent.input(title, { target: { value: 'Neuer Titel' } });
+    cleanup();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(requests.filter((r) => r.url.endsWith('/autosave') && r.method === 'PUT')).toEqual([]);
+  });
+
   it('saves the format of a post', async () => {
     signIn('editor');
     const requests = api((request) =>

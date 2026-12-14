@@ -260,7 +260,11 @@ export class ContentDraft {
       if (outcome.ok) {
         const detail = outcome.data;
         if (snapshot(this.form) === sent) {
+          // The text editor keeps running, so its own form of the text stays: the server's JSON
+          // has another key order (jsonb) and would make the editor's next update look unsaved.
+          const body = this.form.body;
           this.#fill(detail);
+          this.adopt(body);
         } else {
           // Typed on while saving: keep the newer input, it is still unsaved.
           this.detail = detail;
@@ -349,11 +353,11 @@ export class ContentDraft {
   }
 
   /**
-   * The editor's own form of the text it was given (load, restore). It can differ from the
+   * The editor's own form of the text it was given (load, restore, save). It can differ from the
    * stored JSON (mark order, dropped null attributes) without being a change, so it replaces the
    * text in the saved and autosaved states it matched.
    */
-  adopt(doc: JSONContent): void {
+  adopt(doc: JSONContent | null): void {
     const given = JSON.stringify(this.form.body);
     const saved = JSON.parse(this.#saved) as Form;
     if (JSON.stringify(saved.body) === given) {
