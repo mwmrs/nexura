@@ -31,3 +31,23 @@ mvn -Psbom package    # zusätzlich CycloneDX-SBOM in target/
 ## Starten
 
 Siehe [docs/operations.md](docs/operations.md).
+
+## Sicherheitslücken melden
+
+Bitte vertraulich und nicht als öffentliches Issue, siehe [SECURITY.md](SECURITY.md).
+
+## Lizenz
+
+Copyright (C) 2026 M. Wiemers
+
+Nexura steht unter der [GNU Affero General Public License, Version 3](LICENSE)
+(`AGPL-3.0-only`). Wer eine veränderte Fassung über ein Netzwerk anbietet, muss deren Nutzern den
+Quelltext zugänglich machen (Abschnitt 13). Nexura kommt ohne jede Gewährleistung.
+
+Nicht unter dieser Lizenz stehen mitgelieferte Inhalte Dritter:
+
+| Inhalt | Lizenz |
+|---|---|
+| Schriften in `examples/themes/magazin/` | [SIL Open Font License 1.1](examples/themes/magazin/FONTS-LICENSE.txt) |
+| Fotos in `examples/seed-media/` | [Unsplash-Lizenz](examples/seed-media/README.md) |
+| Liste häufiger Passwörter in `core/` | [MIT](core/src/main/resources/nexura/auth/common-passwords.LICENSE) |

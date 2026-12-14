@@ -2,6 +2,7 @@
   "name": "nexura-admin",
   "version": "1.2.1-SNAPSHOT",
   "private": true,
+  "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
     "gen:api": "openapi-typescript ../api/openapi.yaml -o src/lib/api/schema.d.ts",
