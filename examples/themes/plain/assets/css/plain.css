@@ -285,15 +285,26 @@ textarea { width: 100%; font: inherit; color: inherit; background: var(--bg); bo
 .nx-alert { border-left: 4px solid var(--accent); padding: 0.5rem 0.75rem; }
 .nx-alert-error { border-color: #b91c1c; }
 
-/* Liveblog (plugin liveblog) */
+/* Liveblog (plugin liveblog): "Das Wichtigste in Kürze", then the entries on a timeline */
 .nx-liveblog { margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }
 .nx-liveblog-header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.75rem; margin-bottom: 1rem; }
 .nx-liveblog-title { margin: 0; }
 .nx-liveblog-status { border: 1px solid var(--muted); padding: 0 0.4rem; font-family: var(--font-ui); font-size: 0.8rem; }
-.nx-liveblog-entries { list-style: none; margin: 0; padding: 0; }
-.nx-liveblog-entry { margin: 0 0 1.5rem; padding-left: 1rem; border-left: 2px solid var(--accent); }
-.nx-liveblog-meta { font-family: var(--font-ui); font-size: 0.9rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 0 0.75rem; }
+.nx-liveblog-highlights { margin: 0 0 1.75rem; padding: 0.75rem 1rem; border: 1px solid var(--line); }
+.nx-liveblog-highlights-title { margin: 0 0 0.5rem; font-size: 1.1rem; }
+.nx-liveblog-highlights ul { margin: 0; padding-left: 1.25rem; }
+.nx-liveblog-highlights li { margin: 0.25rem 0; }
+.nx-liveblog-entries { position: relative; list-style: none; margin: 0; padding: 0; }
+.nx-liveblog-entries::before { content: ""; position: absolute; top: 0.5rem; bottom: 0; left: calc(0.3125rem - 1px); width: 2px; background: var(--line); }
+.nx-liveblog-entry { position: relative; margin: 0 0 1.75rem; padding-left: 1.75rem; }
+.nx-liveblog-entry::before { content: ""; position: absolute; left: 0; top: 0.35rem; width: 0.625rem; height: 0.625rem; border-radius: 50%; background: var(--muted); }
+.nx-liveblog-entry.is-highlighted::before { background: var(--accent); }
+.nx-liveblog-meta { font-family: var(--font-ui); font-size: 0.9rem; color: var(--muted); display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.75rem; }
+.nx-liveblog-label { font-weight: 700; color: var(--text); text-transform: uppercase; letter-spacing: 0.04em; font-size: 0.8rem; }
+.nx-liveblog-label.is-highlighted { color: var(--accent); }
 .nx-liveblog-time { font-weight: 700; color: var(--text); }
-.nx-liveblog-text p { margin: 0.4rem 0; overflow-wrap: anywhere; }
+.nx-liveblog-entry-title { margin: 0.4rem 0 0; font-size: 1.2rem; }
+.nx-liveblog-text p, .nx-liveblog-text ul { margin: 0.4rem 0; overflow-wrap: anywhere; }
+.nx-liveblog-author { margin: 0.5rem 0 0; font-family: var(--font-ui); font-size: 0.9rem; color: var(--muted); }
 .nx-liveblog-empty { margin: 0; color: var(--muted); }
 .nx-liveblog [hidden] { display: none; }

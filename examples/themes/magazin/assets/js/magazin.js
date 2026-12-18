@@ -65,69 +65,127 @@
   new MutationObserver(updateCharts).observe(document.documentElement,
     { attributes: true, attributeFilter: ['data-color-scheme'] });
 
-  // Liveblog (plugin liveblog): new, changed and deleted entries without reloading, for signed-in
-  // readers (the server renders the stream's address only for them). Each event carries the whole
-  // entry as HTML, so it replaces the one with the same ID or is inserted by its time; the box
-  // "Das Wichtigste in Kürze" follows. Without this script, reloading the page shows the news.
-  const liveblog = document.querySelector('.nx-liveblog[data-liveblog-stream]');
-  if (liveblog && 'EventSource' in window) {
-    const entries = liveblog.querySelector('.nx-liveblog-entries');
-    const empty = liveblog.querySelector('.nx-liveblog-empty');
-    const status = liveblog.querySelector('.nx-liveblog-status');
-    const after = Number(liveblog.dataset.liveblogAfter) || 0;
-    const source = new EventSource(`${liveblog.dataset.liveblogStream}?after=${after}`);
-    const read = (event) => {
-      try {
-        const data = JSON.parse(event.data);
-        return data && typeof data === 'object' ? data : null;
-      } catch {
-        return null;
-      }
+  // Liveblog (plugin liveblog). Without this script the page shows absolute times, whole entries
+  // and, after a reload, the news; it only improves on that.
+  const liveblog = document.querySelector('.nx-liveblog');
+  if (liveblog) {
+    // Times relative to now ("Vor 5 Minuten", "Heute 09:46 Uhr"), refreshed every minute; the
+    // server renders absolute ones, because relative ones would go stale in the page cache.
+    const clock = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit' });
+    const full = new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
+    const dayStart = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+    const relative = (time) => {
+      const when = new Date(time.getAttribute('datetime') ?? '');
+      if (Number.isNaN(when.getTime())) return;
+      const now = new Date();
+      const minutes = Math.floor((now.getTime() - when.getTime()) / 60000);
+      const days = Math.round((dayStart(now) - dayStart(when)) / 86400000);
+      let label = null;
+      if (minutes < 1 && minutes > -2) label = 'Gerade eben';
+      else if (minutes >= 1 && minutes < 60) label = minutes === 1 ? 'Vor 1 Minute' : `Vor ${minutes} Minuten`;
+      else if (days === 0) label = `Heute ${clock.format(when)} Uhr`;
+      else if (days === 1) label = `Gestern ${clock.format(when)} Uhr`;
+      if (!time.dataset.absolute) time.dataset.absolute = time.textContent;
+      time.textContent = label ?? time.dataset.absolute;
+      time.title = full.format(when);
+      const date = time.closest('.nx-liveblog-meta')?.querySelector('.nx-liveblog-date');
+      if (date) date.hidden = label !== null;
     };
-    // The server renders entries and the box with the theme's partials (liveblog-entry,
-    // liveblog-highlights) and escapes every value; a template element never runs scripts.
-    const parse = (html) => {
-      const template = document.createElement('template');
-      template.innerHTML = String(html ?? '');
-      return template.content.firstElementChild;
+    const times = () => liveblog.querySelectorAll('.nx-liveblog-time time').forEach(relative);
+
+    // Long entries show their beginning and a button for the rest.
+    const collapse = (item) => {
+      const text = item.querySelector('.nx-liveblog-text');
+      if (!text || text.classList.contains('is-collapsible')) return;
+      // collapsed to 12rem (theme CSS), but only if that hides a good part of the text
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+      if (text.scrollHeight <= 17 * rem) return;
+      text.id = `${item.id}-text`;
+      text.classList.add('is-collapsible', 'is-collapsed');
+      const more = document.createElement('button');
+      more.type = 'button';
+      more.className = 'nx-liveblog-more';
+      more.setAttribute('aria-controls', text.id);
+      const set = (collapsed) => {
+        text.classList.toggle('is-collapsed', collapsed);
+        more.setAttribute('aria-expanded', String(!collapsed));
+        more.textContent = collapsed ? 'Mehr anzeigen' : 'Weniger anzeigen';
+      };
+      more.addEventListener('click', () => set(!text.classList.contains('is-collapsed')));
+      set(true);
+      text.after(more);
     };
-    const created = (item) => Date.parse(item.querySelector('time')?.getAttribute('datetime') ?? '') || 0;
-    const refresh = () => {
-      const any = entries.children.length > 0;
-      entries.hidden = !any;
-      if (empty) empty.hidden = any;
+    const enhance = (item) => {
+      item.querySelectorAll('.nx-liveblog-time time').forEach(relative);
+      collapse(item);
     };
-    source.addEventListener('entry', (event) => {
-      const entry = read(event);
-      if (!entry || !Number.isInteger(entry.id)) return;
-      const item = parse(entry.html);
-      if (!item || item.id !== `eintrag-${entry.id}`) return;
-      const existing = document.getElementById(item.id);
-      if (existing && existing.parentElement === entries) {
-        existing.replaceWith(item);
-      } else {
-        const when = created(item);
-        const later = [...entries.children].find((other) => created(other) < when);
-        entries.insertBefore(item, later ?? null);
-      }
-      refresh();
-    });
-    source.addEventListener('delete', (event) => {
-      const entry = read(event);
-      const existing = entry && Number.isInteger(entry.id) && document.getElementById(`eintrag-${entry.id}`);
-      if (existing && existing.parentElement === entries) existing.remove();
-      refresh();
-    });
-    source.addEventListener('highlights', (event) => {
-      const data = read(event);
-      const box = data && parse(data.html);
-      const current = liveblog.querySelector('.nx-liveblog-highlights');
-      if (box && current && box.classList.contains('nx-liveblog-highlights')) current.replaceWith(box);
-    });
-    source.addEventListener('closed', () => {
-      source.close();
-      liveblog.classList.add('is-closed');
-      if (status) status.hidden = false;
-    });
+    liveblog.querySelectorAll('.nx-liveblog-entry').forEach(enhance);
+    setInterval(times, 60000);
+
+    // New, changed and deleted entries without reloading, for signed-in readers (the server
+    // renders the stream's address only for them). Each event carries the whole entry as HTML, so
+    // it replaces the one with the same ID or is inserted by its time; the box "Das Wichtigste in
+    // Kürze" follows.
+    if (liveblog.dataset.liveblogStream && 'EventSource' in window) {
+      const entries = liveblog.querySelector('.nx-liveblog-entries');
+      const empty = liveblog.querySelector('.nx-liveblog-empty');
+      const status = liveblog.querySelector('.nx-liveblog-status');
+      const after = Number(liveblog.dataset.liveblogAfter) || 0;
+      const source = new EventSource(`${liveblog.dataset.liveblogStream}?after=${after}`);
+      const read = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          return data && typeof data === 'object' ? data : null;
+        } catch {
+          return null;
+        }
+      };
+      // The server renders entries and the box with the theme's partials (liveblog-entry,
+      // liveblog-highlights) and escapes every value; a template element never runs scripts.
+      const parse = (html) => {
+        const template = document.createElement('template');
+        template.innerHTML = String(html ?? '');
+        return template.content.firstElementChild;
+      };
+      const created = (item) => Date.parse(item.querySelector('time')?.getAttribute('datetime') ?? '') || 0;
+      const refresh = () => {
+        const any = entries.children.length > 0;
+        entries.hidden = !any;
+        if (empty) empty.hidden = any;
+      };
+      source.addEventListener('entry', (event) => {
+        const entry = read(event);
+        if (!entry || !Number.isInteger(entry.id)) return;
+        const item = parse(entry.html);
+        if (!item || item.id !== `eintrag-${entry.id}`) return;
+        const existing = document.getElementById(item.id);
+        if (existing && existing.parentElement === entries) {
+          existing.replaceWith(item);
+        } else {
+          const when = created(item);
+          const later = [...entries.children].find((other) => created(other) < when);
+          entries.insertBefore(item, later ?? null);
+        }
+        refresh();
+        enhance(item);
+      });
+      source.addEventListener('delete', (event) => {
+        const entry = read(event);
+        const existing = entry && Number.isInteger(entry.id) && document.getElementById(`eintrag-${entry.id}`);
+        if (existing && existing.parentElement === entries) existing.remove();
+        refresh();
+      });
+      source.addEventListener('highlights', (event) => {
+        const data = read(event);
+        const box = data && parse(data.html);
+        const current = liveblog.querySelector('.nx-liveblog-highlights');
+        if (box && current && box.classList.contains('nx-liveblog-highlights')) current.replaceWith(box);
+      });
+      source.addEventListener('closed', () => {
+        source.close();
+        liveblog.classList.add('is-closed');
+        if (status) status.hidden = false;
+      });
+    }
   }
 })();
