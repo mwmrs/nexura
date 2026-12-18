@@ -1,0 +1,13 @@
+{!
+  "Das Wichtigste in Kürze" of a liveblog (plugin liveblog): the newest entries with a highlighted
+  label, linked to the entry. Hidden while there are none. Data: highlights (anchor, text). The live
+  stream sends it rendered again after every change; it may use nothing else of the page.
+!}
+<aside class="nx-liveblog-highlights" aria-labelledby="liveblog-highlights-title"{#if !highlights} hidden{/if}>
+  <h3 id="liveblog-highlights-title" class="nx-liveblog-highlights-title">Das Wichtigste in Kürze</h3>
+  <ul>
+    {#for h in highlights}
+    <li><a href="#{h.anchor}">{h.text}</a></li>
+    {/for}
+  </ul>
+</aside>

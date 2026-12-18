@@ -19,6 +19,8 @@ function detail(overrides: Record<string, unknown> = {}) {
     url: '/2026/12/wahlabend',
     closed: false,
     maxLength: 20,
+    labels: ['Eilmeldung', 'Wichtig', 'Update'],
+    highlightLabels: ['Eilmeldung', 'Wichtig'],
     entries: [entry],
     ...overrides,
   });
@@ -69,6 +71,52 @@ describe('Liveblog', () => {
     expect(new URL(post.url).pathname).toBe('/api/v1/plugins/liveblog/blogs/5/entries');
     expect(await post.json()).toEqual({ body: 'Erste Hochrechnung' });
     expect(text).toHaveValue('');
+  });
+
+  it('posts title and label and asks for a title in the box', async () => {
+    const requests = stubApi((request) =>
+      request.method === 'POST' ? Response.json(entry, { status: 201 }) : detail(),
+    );
+    open('/admin/plugin/liveblog/post?id=5');
+
+    const label = await screen.findByLabelText('Label');
+    await fireEvent.change(label, { target: { value: 'Wichtig' } });
+    expect(screen.getByText(/Eine Überschrift liest sich dort besser/)).toBeInTheDocument();
+    await fireEvent.input(screen.getByLabelText('Überschrift (optional)'), {
+      target: { value: ' Ergebnis ' },
+    });
+    expect(screen.queryByText(/Eine Überschrift liest sich dort besser/)).toBeNull();
+    await fireEvent.input(screen.getByLabelText('Neuer Eintrag'), {
+      target: { value: 'Das ist **klar**.' },
+    });
+    await fireEvent.click(screen.getByRole('button', { name: 'Senden' }));
+
+    expect(await screen.findByText('Eintrag gepostet.')).toBeInTheDocument();
+    const post = requests.find((r) => r.method === 'POST')!;
+    expect(await post.json()).toEqual({
+      body: 'Das ist **klar**.',
+      title: 'Ergebnis',
+      label: 'Wichtig',
+    });
+    expect(label).toHaveValue('');
+  });
+
+  it('keeps title and label when an entry is edited', async () => {
+    const labelled = { ...entry, title: 'Alt', label: 'Früher' };
+    const requests = stubApi((request) =>
+      request.method === 'PUT' ? Response.json(labelled) : detail({ entries: [labelled] }),
+    );
+    open('/admin/plugin/liveblog/post?id=5');
+
+    expect(await screen.findByText('Alt')).toBeInTheDocument();
+    await fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }));
+    expect(screen.getByDisplayValue('Alt')).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Früher' })).toBeInTheDocument();
+    await fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+
+    await screen.findByText('Eintrag geändert.');
+    const put = requests.find((r) => r.method === 'PUT')!;
+    expect(await put.json()).toEqual({ body: entry.body, title: 'Alt', label: 'Früher' });
   });
 
   it('shows entries as text and blocks texts that are too long', async () => {

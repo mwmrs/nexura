@@ -1,8 +1,10 @@
 {!
-  Entries of a liveblog, newest first (plugin liveblog, SPEC §12). Only on posts with the format
-  liveblog; empty while the plugin is disabled and in previews. Themes include it after the
-  article's content:
+  Entries of a liveblog, newest first, below "Das Wichtigste in Kürze" (plugin liveblog, SPEC §12).
+  Only on posts with the format liveblog; empty while the plugin is disabled and in previews. Themes
+  include it after the article's content:
   {#include partials/liveblog /}
+  The box and each entry are partials of their own (liveblog-highlights, liveblog-entry), which the
+  live stream also sends: themes that change them override those partials, and the stream follows.
 !}
 {#if liveblog?? && !preview}
 <section id="liveblog" class="nx-liveblog{#if liveblog.closed} is-closed{/if}" aria-labelledby="liveblog-title"{#if liveblog.stream??} data-liveblog-stream="{liveblog.stream.url}" data-liveblog-after="{liveblog.stream.after}"{/if}>
@@ -10,21 +12,10 @@
     <h2 id="liveblog-title" class="nx-liveblog-title">Liveblog</h2>
     <span class="nx-liveblog-status"{#if !liveblog.closed} hidden{/if}>Beendet</span>
   </header>
+  {#include partials/liveblog-highlights highlights=liveblog.highlights /}
   <ol class="nx-liveblog-entries"{#if !liveblog.entries} hidden{/if}{#if liveblog.stream??} aria-live="polite"{/if}>
     {#for e in liveblog.entries}
-    <li id="{e.anchor}" class="nx-liveblog-entry">
-      <article>
-        <header class="nx-liveblog-meta">
-          <a class="nx-liveblog-time" href="#{e.anchor}"><time datetime="{e.createdIso}">{e.timeLabel}</time></a>
-          <span class="nx-liveblog-date">{e.dateLabel}</span>
-          <span class="nx-liveblog-author">{e.authorName}</span>
-          {#if e.edited}<span class="nx-liveblog-edited">bearbeitet</span>{/if}
-        </header>
-        <div class="nx-liveblog-text">
-          {#for p in e.paragraphs}<p>{#for l in p.lines}{#for s in l.segments}{#if s.href??}<a href="{s.href}" rel="noopener">{s.text}</a>{#else}{s.text}{/if}{/for}{#if l_hasNext}<br>{/if}{/for}</p>{/for}
-        </div>
-      </article>
-    </li>
+    {#include partials/liveblog-entry entry=e /}
     {/for}
   </ol>
   {#if !liveblog.entries}<p class="nx-liveblog-empty">Noch keine Einträge.</p>{/if}

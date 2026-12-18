@@ -25,7 +25,8 @@ import java.util.Set;
  * Posting to liveblogs (SPEC §12), for the admin page and API tokens. Everything needs the right
  * to edit the post (SPEC §6.2), and the post must have the format {@code liveblog}; other posts are
  * answered like missing ones (404). A closed liveblog takes no new entries (409), but its entries
- * can still be corrected or deleted. Invalid text is answered with 422.
+ * can still be corrected or deleted. Invalid text, an overlong title or a label that the settings do
+ * not offer is answered with 422; an entry keeps its label when the setting drops it.
  */
 @ApplicationScoped
 public class LiveblogService {
@@ -43,19 +44,31 @@ public class LiveblogService {
     /**
      * A liveblog with its newest entries, newest first.
      *
-     * @param maxLength the most characters of an entry (setting {@code maxEntryLength})
+     * @param maxLength       the most characters of an entry (setting {@code maxEntryLength})
+     * @param labels          the labels to choose from
+     * @param highlightLabels the labels whose entries appear in "Das Wichtigste in Kürze"
      */
     public record BlogDetail(@NotNull Long id, @NotNull String title, @NotNull String status, @NotNull String url,
-            @NotNull Boolean closed, @NotNull Integer maxLength, @NotNull List<EntryItem> entries) {
+            @NotNull Boolean closed, @NotNull Integer maxLength, @NotNull List<String> labels,
+            @NotNull List<String> highlightLabels, @NotNull List<EntryItem> entries) {
     }
 
-    /** An entry as the admin page and the API show it. */
-    public record EntryItem(@NotNull Long id, @NotNull String body, @NotNull String authorName,
-            @NotNull Instant createdAt, Instant updatedAt) {
+    /** An entry as the admin page and the API show it; {@code body} is the markup as written. */
+    public record EntryItem(@NotNull Long id, @NotNull String body, String title, String label,
+            @NotNull String authorName, @NotNull Instant createdAt, Instant updatedAt) {
     }
 
-    /** The text of a new or changed entry. */
-    public record EntryInput(String body) {
+    /**
+     * A new or changed entry. {@code body} is plain text with a little markup (links
+     * {@code [Text](https://…)}, {@code **bold**}, {@code *italic*}, lists with {@code - });
+     * {@code title} and {@code label} are optional, the label one of the blog's {@code labels}.
+     */
+    public record EntryInput(String body, String title, String label) {
+
+        /** Text only, e.g. from older API clients. */
+        public EntryInput(String body) {
+            this(body, null, null);
+        }
     }
 
     /** Closes ({@code true}) or reopens a liveblog. */
@@ -108,20 +121,21 @@ public class LiveblogService {
         EditorialInfo post = liveblog(contentId);
         boolean closed = repository.blog(contentId).map(LiveblogRepository.Blog::closed).orElse(false);
         List<EntryItem> entries = repository.entries(contentId, RECENT).stream().map(LiveblogService::item).toList();
-        return new BlogDetail(post.id(), post.title(), post.status(), post.url(), closed,
-                Liveblog.Settings.of(pluginSettings).maxEntryLength(), entries);
+        Liveblog.Settings settings = Liveblog.Settings.of(pluginSettings);
+        return new BlogDetail(post.id(), post.title(), post.status(), post.url(), closed, settings.maxEntryLength(),
+                settings.choices(), settings.highlightLabels(), entries);
     }
 
     @Transactional
     public EntryItem create(long contentId, EntryInput input) {
         PluginUser user = staff();
         liveblog(contentId);
-        String body = text(input);
+        LiveblogRepository.Text text = text(input, null);
         if (repository.lock(contentId).closed()) {
             throw new ClientErrorException(Response.Status.CONFLICT);
         }
         long seq = repository.nextSeq(contentId);
-        long id = repository.insert(contentId, user.id(), authorName(user), body, seq);
+        long id = repository.insert(contentId, user.id(), authorName(user), text, seq);
         changed(contentId, "entry " + id);
         return item(repository.entry(contentId, id).orElseThrow());
     }
@@ -130,11 +144,11 @@ public class LiveblogService {
     public EntryItem update(long contentId, long entryId, EntryInput input) {
         staff();
         liveblog(contentId);
-        String body = text(input);
         repository.lock(contentId);
         LiveblogRepository.Entry entry = repository.entry(contentId, entryId).orElseThrow(NotFoundException::new);
-        if (!entry.body().equals(body)) {
-            repository.update(entryId, body, repository.nextSeq(contentId));
+        LiveblogRepository.Text text = text(input, entry.label());
+        if (!text.equals(new LiveblogRepository.Text(entry.body(), entry.title(), entry.label()))) {
+            repository.update(entryId, text, repository.nextSeq(contentId));
             changed(contentId, "entry " + entryId + " changed");
         }
         return item(repository.entry(contentId, entryId).orElseThrow());
@@ -191,13 +205,26 @@ public class LiveblogService {
                 .orElseThrow(NotFoundException::new);
     }
 
-    /** The normalized text; 422 if it is empty or too long. */
-    private String text(EntryInput input) {
+    /**
+     * The normalized text, title and label; 422 if the text is empty or too long, the title too
+     * long or the label not offered. {@code currentLabel}, the label the entry has, stays allowed.
+     */
+    private LiveblogRepository.Text text(EntryInput input, String currentLabel) {
+        Liveblog.Settings settings = Liveblog.Settings.of(pluginSettings);
         String body = PlainText.normalize(input == null ? null : input.body());
-        if (body.isEmpty() || PlainText.length(body) > Liveblog.Settings.of(pluginSettings).maxEntryLength()) {
+        if (body.isEmpty() || PlainText.length(body) > settings.maxEntryLength()) {
             throw new ClientErrorException(422);
         }
-        return body;
+        String title = input.title() == null ? ""
+                : PlainText.normalize(input.title()).replaceAll("\\s+", " ");
+        if (PlainText.length(title) > Liveblog.TITLE_LENGTH) {
+            throw new ClientErrorException(422);
+        }
+        String label = input.label() == null ? "" : input.label().strip();
+        if (!label.isEmpty() && !label.equals(currentLabel) && !settings.choices().contains(label)) {
+            throw new ClientErrorException(422);
+        }
+        return new LiveblogRepository.Text(body, title.isEmpty() ? null : title, label.isEmpty() ? null : label);
     }
 
     private static String authorName(PluginUser user) {
@@ -206,6 +233,7 @@ public class LiveblogService {
     }
 
     private static EntryItem item(LiveblogRepository.Entry entry) {
-        return new EntryItem(entry.id(), entry.body(), entry.authorName(), entry.createdAt(), entry.updatedAt());
+        return new EntryItem(entry.id(), entry.body(), entry.title(), entry.label(), entry.authorName(),
+                entry.createdAt(), entry.updatedAt());
     }
 }

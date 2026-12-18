@@ -107,7 +107,13 @@ class LiveblogStreamTest {
         assertEquals("2", entry.id);
         assertTrue(entry.data.contains("\"id\":" + second), entry.data);
         assertTrue(entry.data.contains("\"anchor\":\"eintrag-" + second + "\""), entry.data);
-        assertTrue(entry.data.contains("\"href\":\"https://example.org\""), entry.data);
+        assertTrue(entry.data.contains("\"html\":\"<li id=\\\"eintrag-" + second + "\\\""), entry.data);
+        assertTrue(entry.data.contains("<a href=\\\"https://example.org\\\" rel=\\\"noopener\\\">example.org</a>"),
+                entry.data);
+        Event highlights = events.next("highlights");
+        assertNull(highlights.id);
+        assertTrue(highlights.data.contains("nx-liveblog-highlights") && highlights.data.contains(" hidden>"),
+                "no highlighted entry yet: " + highlights.data);
         events.close();
 
         assertEquals(200, author.api("PUT", API + "/" + post + "/entries/" + first, Map.of("body", "Erster, korrigiert"),
@@ -117,10 +123,26 @@ class LiveblogStreamTest {
         Events resumed = connect(reader, post, 1, "2");
         Event edited = resumed.next("entry");
         assertEquals("3", edited.id);
-        assertTrue(edited.data.contains("Erster, korrigiert") && edited.data.contains("\"edited\":true"), edited.data);
+        assertTrue(edited.data.contains("Erster, korrigiert") && edited.data.contains("bearbeitet"), edited.data);
         Event deleted = resumed.next("delete");
         assertEquals("4", deleted.id);
         assertTrue(deleted.data.contains("\"id\":" + second), deleted.data);
+        resumed.next("highlights");
+    }
+
+    @Test
+    void highlightedEntriesUpdateTheBoxLive() throws Exception {
+        long post = liveblog(Visibility.PUBLIC);
+        Events events = connect(reader, post, 0, null);
+        assertEquals(200, events.status);
+        ExtractableResponse<Response> created = author.api("POST", API + "/" + post + "/entries",
+                Map.of("body", "Text", "title", "Ergebnis <da>", "label", "Wichtig"), null);
+        assertEquals(201, created.statusCode(), created.asString());
+        Event entry = events.next("entry");
+        assertTrue(entry.data.contains("nx-liveblog-label is-highlighted\\\">Wichtig</span>"), entry.data);
+        Event highlights = events.next("highlights");
+        assertTrue(highlights.data.contains(">Ergebnis &lt;da&gt;</a>") && !highlights.data.contains(" hidden>"),
+                highlights.data);
     }
 
     @Test

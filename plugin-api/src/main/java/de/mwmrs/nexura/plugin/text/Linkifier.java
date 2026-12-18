@@ -14,7 +14,7 @@ import java.util.regex.Pattern;
  */
 final class Linkifier {
 
-    private static final Pattern URL = Pattern.compile("(?i)\\bhttps?://[^\\s<>\"'`]+");
+    static final Pattern URL = Pattern.compile("(?i)\\bhttps?://[^\\s<>\"'`]+");
     private static final String TRAILING = ".,;:!?*'\"";
 
     /** The line as text segments ({@code href} null) and link segments. */
@@ -72,7 +72,8 @@ final class Linkifier {
         return text.chars().filter(c -> c == close).count() > text.chars().filter(c -> c == open).count();
     }
 
-    private static boolean valid(String link) {
+    /** Whether the address is an absolute {@code http(s)} address with a host. */
+    static boolean valid(String link) {
         try {
             URI uri = new URI(link);
             String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);

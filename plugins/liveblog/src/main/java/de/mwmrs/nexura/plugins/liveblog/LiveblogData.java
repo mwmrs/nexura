@@ -1,6 +1,7 @@
 package de.mwmrs.nexura.plugins.liveblog;
 
 import de.mwmrs.nexura.plugin.PageContext;
+import de.mwmrs.nexura.plugin.PluginSettings;
 import de.mwmrs.nexura.plugin.TemplateDataContributor;
 import de.mwmrs.nexura.plugin.content.ContentAccess;
 import de.mwmrs.nexura.plugin.content.ContentInfo;
@@ -21,11 +22,14 @@ public class LiveblogData implements TemplateDataContributor {
     private final ContentAccess contents;
     private final EntryViews views;
     private final LiveblogRepository repository;
+    private final PluginSettings pluginSettings;
 
-    LiveblogData(ContentAccess contents, EntryViews views, LiveblogRepository repository) {
+    LiveblogData(ContentAccess contents, EntryViews views, LiveblogRepository repository,
+            PluginSettings pluginSettings) {
         this.contents = contents;
         this.views = views;
         this.repository = repository;
+        this.pluginSettings = pluginSettings;
     }
 
     @Override
@@ -41,13 +45,15 @@ public class LiveblogData implements TemplateDataContributor {
         long contentId = found.get().id();
         Optional<LiveblogRepository.Blog> blog = repository.blog(contentId);
         boolean closed = blog.map(LiveblogRepository.Blog::closed).orElse(false);
+        Liveblog.Settings settings = Liveblog.Settings.of(pluginSettings);
         List<EntryView> entries = repository.entries(contentId, LiveblogRepository.LIMIT).stream()
-                .map(views::of)
+                .map(entry -> views.of(entry, settings))
                 .toList();
         // signed-in visitors only: their pages are never cached, and the stream needs a session
         StreamView stream = closed || !page.viewer().signedIn() ? null
                 : new StreamView(Liveblog.STREAMS + "/" + contentId,
                         blog.map(LiveblogRepository.Blog::lastSeq).orElse(0L));
-        return Map.of("liveblog", new LiveblogView(closed, entries.size(), entries, stream));
+        return Map.of("liveblog",
+                new LiveblogView(closed, entries.size(), views.highlights(contentId, settings), entries, stream));
     }
 }
