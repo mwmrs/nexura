@@ -1,7 +1,7 @@
 {
   "name": "default",
   "title": "Nexura Default",
-  "version": "1.5.6",
+  "version": "1.5.7",
   "menuLocations": { "primary": "Hauptmenü", "footer": "Fußzeile", "social": "Social Media" },
   "regions": {
     "header": "Kopfzeile",

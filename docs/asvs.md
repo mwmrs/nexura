@@ -14,7 +14,7 @@ Erstellen automatisch gegen das Repository geprüft.
 Status: ✅ erfüllt · 🟡 teilweise erfüllt (Rest begründet) · ⚠️ bewusste, begründete Abweichung ·
 ➖ nicht anwendbar · ⏳ offen
 
-Stand: M8.4, 2026-11-27; ergänzt um den Liveblog (#118) am 2026-12-11.
+Stand: M8.4, 2026-11-27; ergänzt um den Liveblog (#118) am 2026-12-11 und den Liveblog als Ticker (#127) am 2026-12-18.
 
 
 ## Übersicht
@@ -60,7 +60,7 @@ einer Liste `errors: [{field, message}]`.
 | Widget- und Theme-Einstellungen | Teilmenge von JSON Schema je Widget bzw. Theme | wie im Schema | `SettingsSchema` |
 | Passwörter | NIST SP 800-63B, siehe „Authentifizierung“ | 12 bis 128 Zeichen | `PasswordPolicy` |
 | Kommentare (Plugin) | reiner Text, nur Angemeldete, Inhalt lesbar und offen, Zeitstempel und Honeypot | Länge und Anzahl je Stunde als Plugin-Einstellung | `CommentService` |
-| Liveblog-Einträge (Plugin, #118) | reiner Text wie Kommentare, nur mit Schreibrecht am Beitrag mit Format `liveblog`, neue nur solange nicht beendet | Länge als Plugin-Einstellung (`maxEntryLength`, 100–20 000, Standard 5000) | `LiveblogService` |
+| Liveblog-Einträge (Plugin, #118, #127) | Text mit kleinem Markup (`Markup`), nur mit Schreibrecht am Beitrag mit Format `liveblog`, neue nur solange nicht beendet; Label nur aus der Liste der Einstellungen (unverändert erlaubt), Überschrift einzeilig normalisiert | Länge als Plugin-Einstellung (`maxEntryLength`, 100–20 000, Standard 5000), Überschrift 200, Label 40 Zeichen (auch als `CHECK` in der Tabelle) | `LiveblogService` |
 | Liveblog-Stream (Plugin, #118) | nur Angemeldete mit Leserecht; `after` und `Last-Event-ID` nur als Zahl (ungültig: Wert der Seite) | `maxStreams` insgesamt, `maxStreamsPerUser`, darüber 429; höchstens 30 Minuten je Stream | `LiveblogStreamResource`, `LiveblogHub` |
 | HTTP | Body | 11 MiB je Anfrage (Uploads 10 MiB, Upload-Teile 8 MiB) | `quarkus.http.limits.max-body-size` |
 
@@ -243,7 +243,7 @@ Anforderungstexte: [V1 im ASVS 5.0.0](https://github.com/OWASP/ASVS/blob/v5.0.0/
 | V1.3.2 | 1 | ✅ | Kein `eval` im Admin und in den Themes (CSP ohne `unsafe-eval`); Qute-Templates kommen nur aus dem Theme, nie aus Benutzereingaben. |
 | V1.3.3 | 2 | ✅ | Längen- und Zeichengrenzen vor gefährlichen Kontexten: Slugs (Muster), Anzeigenamen ohne Steuerzeichen, Dateinamen (`MediaManager`), Log-Zeilen (`RefusalLog`). |
 | V1.3.4 | 2 | ✅ | SVG wird nicht angenommen (Dateisignatur-Allowlist, `FileSignature`; `MediaApiTest`). |
-| V1.3.5 | 2 | ✅ | Kein Markdown, BBCode oder benutzerdefiniertes CSS; Kommentare sind reiner Text; Theme-Einstellungen gegen `SettingsSchema`. |
+| V1.3.5 | 2 | ✅ | Kein Markdown-Renderer, kein BBCode, kein benutzerdefiniertes CSS; Kommentare sind reiner Text. Liveblog-Einträge (#127) verstehen ein kleines eigenes Markup (`Markup`: Links nur `http(s)` mit Host, fett, kursiv, Listen), das nur Text-Segmente liefert, die Qute escaped; kein HTML, kein `RawString` (`MarkupTest`, `LiveblogTest.titleLabelAndMarkupAppearEscaped`). Theme-Einstellungen gegen `SettingsSchema`. |
 | V1.3.6 | 2 | ✅ | Die App ruft keine Adressen aus Benutzereingaben ab (Embeds ohne oEmbed, `EmbedsTest`); einzige ausgehende Verbindungen: PostgreSQL, Garage, SMTP aus der Konfiguration und `openrouter.ai` (Adresse fest im Code, #101). |
 | V1.3.7 | 2 | ✅ | Templates nur aus Theme-Dateien (`ThemeTemplateLocator`), nie aus Inhalten oder Einstellungen; Themes werden nicht im Admin bearbeitet. |
 | V1.3.8 | 2 | ➖ | Kein JNDI-Lookup mit Benutzerdaten. |
@@ -281,7 +281,7 @@ Anforderungstexte: [V3 im ASVS 5.0.0](https://github.com/OWASP/ASVS/blob/v5.0.0/
 | ID | L | Status | Umsetzung, Nachweis oder Begründung |
 |---|---|---|---|
 | V3.2.1 | 1 | ✅ | Korrekte `Content-Type`-Header, `nosniff` überall, API nur JSON, Medien mit `Content-Disposition` und PDFs, Audio und Video mit `CSP: sandbox` (`MediaDeliveryTest`). |
-| V3.2.2 | 1 | ✅ | Admin (Svelte) ohne `{@html}` (`csp.test.ts`); Theme-Skripte setzen nur Text und Attribute. |
+| V3.2.2 | 1 | ✅ | Admin (Svelte) ohne `{@html}` (`csp.test.ts`); Theme-Skripte setzen nur Text und Attribute. Ausnahme seit #127: Das Liveblog-Skript setzt vom eigenen Server gerenderte, von Qute escapte Partials über ein `<template>`-Element ein (führt keine Skripte aus, CSP ohne Inline-Skripte) und prüft das Wurzelelement (`LiveblogStreamTest`). |
 | V3.3.1 | 1 | ✅ | Alle Cookies `Secure` mit `__Host-`-Präfix (`SessionCookies`; `LoginFlowTest.memberSignsInWithPassword`). |
 | V3.3.2 | 2 | ✅ | Sitzung, Pre-Session und vertrauenswürdiges Gerät `SameSite=Strict`; Token-Cookie für Mail-Links bewusst `Lax` (begründet in „Offene Punkte aus M2“). |
 | V3.3.3 | 2 | ✅ | `__Host-nexura-session`, `__Host-nexura-pre`, `__Host-nexura-token`, `__Host-nexura-device` (`TrustedDeviceTest`); keine weiteren Cookies (Hell/Dunkel in `localStorage`). |

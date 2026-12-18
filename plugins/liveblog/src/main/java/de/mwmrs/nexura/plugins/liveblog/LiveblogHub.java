@@ -28,8 +28,10 @@ import org.jboss.logging.Logger;
  *
  * <p>Every change of a liveblog (see {@link LiveblogChanged}) goes after the commit to its streams.
  * Each stream remembers the last change number it sent; a change is sent as the entry's whole
- * current state ({@code entry}) or as the marker of a deleted one ({@code delete}), so that sending
- * it twice does no harm. A closed liveblog sends {@code closed} and ends its streams.
+ * current state ({@code entry}, with the rendered partial {@code liveblog-entry}) or as the marker of
+ * a deleted one ({@code delete}), so that sending it twice does no harm. After them, a stream gets
+ * "Das Wichtigste in Kürze" rendered again ({@code highlights}, without an ID). A closed liveblog
+ * sends {@code closed} and ends its streams.
  */
 @ApplicationScoped
 public class LiveblogHub {
@@ -40,6 +42,17 @@ public class LiveblogHub {
 
     /** A deleted entry. */
     public record Removed(long id, String anchor) {
+    }
+
+    /**
+     * A new or changed entry: {@code html} is the rendered partial {@code liveblog-entry}, whose
+     * values Qute escaped; {@code createdIso} places it among the others.
+     */
+    public record Posted(long id, String anchor, String createdIso, String html) {
+    }
+
+    /** "Das Wichtigste in Kürze": the rendered partial {@code liveblog-highlights}. */
+    public record Highlights(String html) {
     }
 
     /** An open stream. Its fields after the constructor's are guarded by the instance itself. */
@@ -65,14 +78,20 @@ public class LiveblogHub {
     private final Map<Long, Integer> perUser = new HashMap<>();
     private final LiveblogChanges changes;
     private final EntryViews views;
+    private final LiveblogHtml html;
     private final Vertx vertx;
     private int total;
     private long timer = -1;
 
-    LiveblogHub(LiveblogChanges changes, EntryViews views, Vertx vertx) {
+    LiveblogHub(LiveblogChanges changes, EntryViews views, LiveblogHtml html, Vertx vertx) {
         this.changes = changes;
         this.views = views;
+        this.html = html;
         this.vertx = vertx;
+    }
+
+    /** A change, rendered once for all streams. */
+    private record Rendered(long seq, String name, Object data) {
     }
 
     @PostConstruct
@@ -133,7 +152,20 @@ public class LiveblogHub {
             }
         }
         LiveblogChanges.Changes found = changes.since(contentId, from);
-        targets.forEach(subscription -> send(subscription, found));
+        List<Rendered> rendered = found.items().stream().map(this::render).toList();
+        Highlights highlights = found.items().isEmpty() ? null
+                : new Highlights(html.highlights(found.highlights()));
+        targets.forEach(subscription -> send(subscription, found, rendered, highlights));
+    }
+
+    private Rendered render(LiveblogRepository.Change change) {
+        long id = change.entry().id();
+        if (change.deleted()) {
+            return new Rendered(change.entry().seq(), "delete", new Removed(id, EntryViews.anchor(id)));
+        }
+        EntryView view = views.of(change.entry());
+        return new Rendered(change.entry().seq(), "entry",
+                new Posted(id, view.anchor(), view.createdIso(), html.entry(view)));
     }
 
     /** Ends all streams of the liveblog; browsers reconnect, and the access check runs again. */
@@ -144,30 +176,38 @@ public class LiveblogHub {
         }
     }
 
-    private void send(Subscription subscription, LiveblogChanges.Changes found) {
+    private void send(Subscription subscription, LiveblogChanges.Changes found, List<Rendered> rendered,
+            Highlights highlights) {
         synchronized (subscription) {
             if (subscription.done) {
                 return;
             }
-            for (LiveblogRepository.Change change : found.items()) {
-                long seq = change.entry().seq();
-                if (seq <= subscription.lastSeq) {
+            boolean sent = false;
+            for (Rendered change : rendered) {
+                if (change.seq() <= subscription.lastSeq) {
                     continue;
                 }
-                OutboundSseEvent.Builder event = subscription.sse.newEventBuilder()
-                        .id(Long.toString(seq))
-                        .mediaType(MediaType.APPLICATION_JSON_TYPE);
-                if (change.deleted()) {
-                    long id = change.entry().id();
-                    event.name("delete").data(Removed.class, new Removed(id, EntryViews.anchor(id)));
-                } else {
-                    event.name("entry").data(EntryView.class, views.of(change.entry()));
-                }
-                emit(subscription, event.build());
+                emit(subscription, subscription.sse.newEventBuilder()
+                        .id(Long.toString(change.seq()))
+                        .mediaType(MediaType.APPLICATION_JSON_TYPE)
+                        .name(change.name())
+                        .data(change.data())
+                        .build());
                 if (subscription.done) {
                     return;
                 }
-                subscription.lastSeq = seq;
+                subscription.lastSeq = change.seq();
+                sent = true;
+            }
+            if (sent && highlights != null) {
+                emit(subscription, subscription.sse.newEventBuilder()
+                        .mediaType(MediaType.APPLICATION_JSON_TYPE)
+                        .name("highlights")
+                        .data(Highlights.class, highlights)
+                        .build());
+                if (subscription.done) {
+                    return;
+                }
             }
             if (found.closed()) {
                 emit(subscription, subscription.sse.newEventBuilder()

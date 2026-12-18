@@ -29,6 +29,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -92,8 +93,7 @@ class LiveblogTest {
         int oldest = html.indexOf("id=\"eintrag-" + first + "\"");
         assertTrue(newest > 0 && oldest > newest, html);
         assertTrue(html.contains("Erste Hochrechnung &lt;b&gt;fett&lt;/b&gt;"), html);
-        assertTrue(html.contains("<a href=\"https://example.org/wahl\" rel=\"noopener\">https://example.org/wahl</a>."),
-                html);
+        assertTrue(html.contains("<a href=\"https://example.org/wahl\" rel=\"noopener\">example.org</a>."), html);
         assertTrue(html.contains("<p>Zweiter Absatz</p>"), html);
         assertTrue(html.contains("<span class=\"nx-liveblog-status\" hidden>Beendet</span>"), "not closed");
         assertFalse(html.contains("data-liveblog-stream"), "no stream for guests");
@@ -101,6 +101,68 @@ class LiveblogTest {
         ExtractableResponse<Response> detail = author.get(API + "/" + post);
         assertEquals(List.of(second, first), longs(detail.jsonPath().getList("entries.id")));
         assertEquals(5000, detail.jsonPath().getInt("maxLength"));
+    }
+
+    @Test
+    void titleLabelAndMarkupAppearEscaped() {
+        long post = liveblog(Visibility.PUBLIC);
+        long entry = create(post, Map.of("title", "  Lage <jetzt>\n ruhig ", "label", "Update", "body",
+                "**Fett** und *kursiv* mit [im Artikel](https://example.org/a?b=1&c=2)\n- eins\n- [x](javascript:alert(1))"));
+
+        ExtractableResponse<Response> detail = author.get(API + "/" + post);
+        assertEquals("Lage <jetzt> ruhig", detail.jsonPath().getString("entries[0].title"));
+        assertEquals("Update", detail.jsonPath().getString("entries[0].label"));
+        assertEquals(List.of("Eilmeldung", "Wichtig", "Update"), detail.jsonPath().getList("labels"));
+
+        String html = given().get(url(post)).then().extract().body().asString();
+        assertTrue(html.contains("<span class=\"nx-liveblog-label\">Update</span>"), html);
+        assertTrue(html.contains("<h3 class=\"nx-liveblog-entry-title\">Lage &lt;jetzt&gt; ruhig</h3>"), html);
+        assertTrue(html.contains("<p><strong>Fett</strong> und <em>kursiv</em> mit "
+                + "<a href=\"https://example.org/a?b=1&amp;c=2\" rel=\"noopener\">im Artikel</a></p>"
+                + "<ul><li>eins</li><li>[x](javascript:alert(1))</li></ul>"), html);
+        assertTrue(html.contains("id=\"eintrag-" + entry + "\" class=\"nx-liveblog-entry\""), html);
+        assertTrue(html.contains("<aside class=\"nx-liveblog-highlights\" aria-labelledby=\"liveblog-highlights-title\" hidden>"),
+                "no highlighted entry: " + html);
+    }
+
+    @Test
+    void theBoxShowsTheNewestHighlightedEntries() {
+        plugins.settings("liveblog", "{\"highlightCount\": 2}");
+        long post = liveblog(Visibility.PUBLIC);
+        long a = create(post, Map.of("title", "Alpha", "label", "Wichtig", "body", "a"));
+        create(post, Map.of("title", "Beta", "label", "Update", "body", "b"));
+        long c = create(post, Map.of("label", "Eilmeldung", "body", "Ohne Überschrift, aber mit [Link](https://example.org) "
+                + "und so viel Text, dass er im Kasten nach einem ganzen Wort gekürzt werden muss, weil er zu lang ist."));
+        long d = create(post, Map.of("title", "Delta", "label", "Wichtig", "body", "d"));
+
+        assertEquals(List.of("eintrag-" + d + "\">Delta", "eintrag-" + c + "\">Ohne Überschrift, aber mit Link und so viel "
+                + "Text, dass er im Kasten nach einem ganzen Wort gekürzt werden muss, weil er…"), box(post));
+        assertTrue(given().get(url(post)).then().extract().body().asString()
+                .contains("class=\"nx-liveblog-entry is-highlighted\""));
+
+        assertEquals(204, author.api("DELETE", API + "/" + post + "/entries/" + d, null, null).statusCode());
+        assertEquals(200, author.api("PUT", API + "/" + post + "/entries/" + c, Map.of("body", "c"), null).statusCode());
+        assertEquals(List.of("eintrag-" + a + "\">Alpha"), box(post));
+    }
+
+    @Test
+    void labelsComeFromTheSettings() {
+        long post = liveblog(Visibility.PUBLIC);
+        long entry = create(post, Map.of("label", "Wichtig", "body", "x"));
+        assertEquals(422, author.api("POST", API + "/" + post + "/entries", Map.of("label", "Erfunden", "body", "x"),
+                null).statusCode());
+        assertEquals(422, author.api("POST", API + "/" + post + "/entries", Map.of("title", "t".repeat(201), "body", "x"),
+                null).statusCode());
+
+        plugins.settings("liveblog", "{\"labels\": \" Neu ,, Neu, Sport \", \"highlightLabels\": \"Top\"}");
+        assertEquals(List.of("Neu", "Sport", "Top"), author.get(API + "/" + post).jsonPath().getList("labels"));
+        assertEquals(422, author.api("POST", API + "/" + post + "/entries", Map.of("label", "Wichtig", "body", "y"),
+                null).statusCode());
+        ExtractableResponse<Response> kept = author.api("PUT", API + "/" + post + "/entries/" + entry,
+                Map.of("label", "Wichtig", "body", "geändert"), null);
+        assertEquals(200, kept.statusCode(), "an entry keeps a label the settings dropped");
+        assertEquals("Wichtig", kept.jsonPath().getString("label"));
+        create(post, Map.of("label", "Top", "body", "z"));
     }
 
     @Test
@@ -263,10 +325,23 @@ class LiveblogTest {
     }
 
     private long create(long post, String body) {
-        ExtractableResponse<Response> created = author.api("POST", API + "/" + post + "/entries", Map.of("body", body),
-                null);
+        return create(post, Map.of("body", body));
+    }
+
+    private long create(long post, Map<String, String> input) {
+        ExtractableResponse<Response> created = author.api("POST", API + "/" + post + "/entries", input, null);
         assertEquals(201, created.statusCode(), created.asString());
         return created.jsonPath().getLong("id");
+    }
+
+    /** The links of "Das Wichtigste in Kürze" as guests see it: anchor and text. */
+    private List<String> box(long post) {
+        String html = given().get(url(post)).then().statusCode(200).extract().body().asString();
+        int start = html.indexOf("<aside class=\"nx-liveblog-highlights\"");
+        String box = html.substring(start, html.indexOf("</aside>", start));
+        assertFalse(box.contains(" hidden>"), box);
+        return Pattern.compile("<a href=\"#(eintrag-\\d+\">[^<]*)</a>").matcher(box).results()
+                .map(match -> match.group(1)).toList();
     }
 
     private String url(long post) {

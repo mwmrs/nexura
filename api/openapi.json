@@ -279,7 +279,7 @@
       },
       "BlogDetail" : {
         "type" : "object",
-        "required" : [ "id", "title", "status", "url", "closed", "maxLength", "entries" ],
+        "required" : [ "id", "title", "status", "url", "closed", "maxLength", "labels", "highlightLabels", "entries" ],
         "properties" : {
           "id" : {
             "type" : "integer",
@@ -300,6 +300,18 @@
           "maxLength" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "labels" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "highlightLabels" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
           },
           "entries" : {
             "type" : "array",
@@ -706,6 +718,12 @@
         "properties" : {
           "body" : {
             "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
           }
         }
       },
@@ -718,6 +736,12 @@
             "format" : "int64"
           },
           "body" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "label" : {
             "type" : "string"
           },
           "authorName" : {

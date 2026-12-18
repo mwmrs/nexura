@@ -240,6 +240,8 @@ components:
       - url
       - closed
       - maxLength
+      - labels
+      - highlightLabels
       - entries
       properties:
         id:
@@ -256,6 +258,14 @@ components:
         maxLength:
           type: integer
           format: int32
+        labels:
+          type: array
+          items:
+            type: string
+        highlightLabels:
+          type: array
+          items:
+            type: string
         entries:
           type: array
           items:
@@ -616,6 +626,10 @@ components:
       properties:
         body:
           type: string
+        title:
+          type: string
+        label:
+          type: string
     EntryItem:
       type: object
       required:
@@ -628,6 +642,10 @@ components:
           type: integer
           format: int64
         body:
+          type: string
+        title:
+          type: string
+        label:
           type: string
         authorName:
           type: string

@@ -240,22 +240,34 @@ Das Referenz-Plugin für alle Schnittstellen (SPEC §9):
 
 Fortlaufende Einträge zu Beiträgen mit dem Format `liveblog` (SPEC §5.2, §12). Standardmäßig aus.
 
-- **Website:** Partial `partials/liveblog` nach dem Inhalt, neueste Einträge oben, Anker je
-  Eintrag, Kennzeichnung „Beendet“. Felder für Themes: [themes.md](themes.md#liveblog).
+- **Website:** Partial `partials/liveblog` nach dem Inhalt: „Das Wichtigste in Kürze“
+  (`partials/liveblog-highlights`), dann die Einträge, neueste oben (`partials/liveblog-entry`:
+  Label, Zeit, Überschrift, Text, Autor), Anker je Eintrag, Kennzeichnung „Beendet“. Felder für
+  Themes: [themes.md](themes.md#liveblog).
+- **Labels und „Das Wichtigste in Kürze“ (#127):** Die Einstellungen `labels` (Auswahl beim Posten,
+  durch Komma getrennt, Standard `Eilmeldung, Wichtig, Update`) und `highlightLabels`
+  (`Eilmeldung, Wichtig`) sind Textfelder, weil Einstellungen nur flache Felder kennen; Labels
+  über 40 Zeichen und doppelte fallen weg. Hervorgehobene Labels sind auch dann wählbar, wenn
+  `labels` sie nicht nennt. Die neuesten `highlightCount` (Standard 5, 0 = aus) Einträge mit einem
+  hervorgehobenen Label stehen oben im Kasten, mit Überschrift oder dem auf 120 Zeichen gekürzten
+  Textanfang.
 - **Posten:** Admin-Seite *Liveblog* (`/admin/plugin/liveblog/post`, aufs Handy ausgelegt) für
   alle Redaktionsrollen: Liveblog wählen, Text eingeben, senden; die letzten Einträge bearbeiten
   oder löschen; den Liveblog beenden und wieder öffnen. Alles verlangt das Schreibrecht am
   Beitrag (SPEC §6.2), sonst 404. Ein beendeter Liveblog nimmt keine neuen Einträge an (409),
   Korrekturen bleiben möglich.
 - **API** (auch mit API-Token, SPEC §13.6, z. B. für n8n): `GET /api/v1/plugins/liveblog/blogs`,
-  `GET …/blogs/{id}`, `POST …/blogs/{id}/entries` mit `{"body": …}` (201), `PUT …/entries/{entryId}`,
-  `DELETE …/entries/{entryId}`, `PUT …/blogs/{id}/closed` mit `{"closed": true|false}`. Ohne
-  `If-Match`: Die letzte Korrektur gilt. Leerer oder zu langer Text (Einstellung
-  `maxEntryLength`) ergibt 422.
+  `GET …/blogs/{id}` (mit `labels` und `highlightLabels`), `POST …/blogs/{id}/entries` mit
+  `{"body": …, "title": …, "label": …}` (201; `title` und `label` optional),
+  `PUT …/entries/{entryId}` mit denselben Feldern (fehlende Überschrift oder fehlendes Label werden
+  entfernt), `DELETE …/entries/{entryId}`, `PUT …/blogs/{id}/closed` mit `{"closed": true|false}`.
+  Ohne `If-Match`: Die letzte Korrektur gilt. Leerer oder zu langer Text (Einstellung
+  `maxEntryLength`), eine Überschrift über 200 Zeichen oder ein nicht angebotenes Label ergibt 422.
 - **Live:** `GET /api/v1/plugins/liveblog/streams/{id}?after=` (Server-Sent Events, nur für
   Angemeldete, die den Beitrag lesen dürfen; sonst 401 bzw. 404). Neue, geänderte und gelöschte
-  Einträge kommen als `entry`/`delete`, das Beenden als `closed`; `Last-Event-ID` holt Verpasstes
-  nach. Grenzen: `maxStreams` gleichzeitig (Standard 200) und `maxStreamsPerUser` (4), darüber 429.
+  Einträge kommen als `entry` (mit dem gerenderten Partial) bzw. `delete`, danach
+  „Das Wichtigste in Kürze“ als `highlights`, das Beenden als `closed`; `Last-Event-ID` holt
+  Verpasstes nach. Grenzen: `maxStreams` gleichzeitig (Standard 200) und `maxStreamsPerUser` (4), darüber 429.
   Heartbeat alle 30 s, nach 30 Minuten verbindet der Browser neu. Speichern (Status,
   Sichtbarkeit, Vererbung, Format) oder Löschen des Beitrags beendet seine Streams, damit die
   Rechte beim Wiederverbinden neu geprüft werden; andere Rechteänderungen (Zugriffsliste des
@@ -263,16 +275,19 @@ Fortlaufende Einträge zu Beiträgen mit dem Format `liveblog` (SPEC §5.2, §12
   Verbindungen zählen nicht mit (beim Erreichen einer Grenze wird aufgeräumt). Die Streams liegen
   im Speicher einer Instanz (`LiveblogHub`). Ereignisse für Themes:
   [themes.md](themes.md#liveblog).
-- **Text:** reiner Text wie bei Kommentaren (`plugin.text.PlainText`): Absätze durch Leerzeilen,
-  `http(s)`-Links werden erkannt, alles wird beim Ausgeben escaped. Keine Bilder, keine Embeds.
+- **Text:** normalisiert wie Kommentare (`plugin.text.PlainText`), dazu ein kleines Markup
+  (`plugin.text.Markup`): Absätze durch Leerzeilen, Listen mit `- `, `**fett**`, `*kursiv*`,
+  Links als `[Text](https://…)`; nackte `http(s)`-Adressen werden zu Links mit ihrem Host als
+  Text. Sternchen zählen nur an Wortgrenzen (`Bürger*innen` bleibt), `\` hebt Markup auf. Andere
+  Adressen als `http(s)` bleiben Text, alles wird beim Ausgeben escaped. Keine Bilder, keine Embeds.
 - **Render-Cache:** Jede Änderung meldet sich über `SiteCache`; das leert den ganzen Cache für
   Gäste (SPEC §8.3). Bei einem viel bespielten Liveblog heißt das: nach jedem Eintrag rendern die
   nächsten Gastaufrufe neu.
 - **Daten:** `plg_liveblog_blog` (Zustand und Änderungszähler je Liveblog) und
-  `plg_liveblog_entry`. Jede Änderung sperrt die Zeile des Liveblogs und nimmt die nächste Nummer;
-  gelöschte Einträge bleiben ohne Text als Markierung stehen. Löschen, Beenden und Wiederöffnen
+  `plg_liveblog_entry` (mit `title` und `label` seit `V2__ticker.sql`). Jede Änderung sperrt die Zeile des Liveblogs und nimmt die nächste Nummer;
+  gelöschte Einträge bleiben ohne Text, Überschrift und Label als Markierung stehen. Löschen, Beenden und Wiederöffnen
   stehen im Auditlog.
-- **Tests:** `LiveblogTest`, `LiveblogStreamTest` und `Liveblog.test.ts`.
+- **Tests:** `LiveblogTest`, `LiveblogStreamTest`, `MarkupTest` und `Liveblog.test.ts`.
 
 ## Checkliste für ein neues Plugin
 

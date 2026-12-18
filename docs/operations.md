@@ -356,14 +356,20 @@ Das mitgelieferte Plugin `liveblog` (#118, standardmäßig aus) hängt an Beitr�
 
 **Einrichten:** Ein Admin aktiviert es unter *Plugins* (mit erneuter Bestätigung). Die Einstellungen
 dort: `maxEntryLength` (Zeichen je Eintrag, Standard 5000), `maxStreams` (gleichzeitige
-Live-Verbindungen insgesamt, 200) und `maxStreamsPerUser` (je Benutzer, 4). Dann einen Beitrag mit
+Live-Verbindungen insgesamt, 200), `maxStreamsPerUser` (je Benutzer, 4), `labels` (Labels zur
+Auswahl, durch Komma getrennt), `highlightLabels` (Labels für „Das Wichtigste in Kürze“) und
+`highlightCount` (Einträge in diesem Kasten, 5; 0 blendet ihn aus). Dann einen Beitrag mit
 dem Format *Liveblog* anlegen und veröffentlichen. Einträge erben seine Sichtbarkeit.
 
 **Posten per Handy:** Die Admin-Seite *Liveblog* (`/admin/plugin/liveblog/post`, auch als Kachel in
-der Übersicht) ist für schmale Bildschirme gebaut: Liveblog wählen, Text eingeben, *Senden*. Darunter
+der Übersicht) ist für schmale Bildschirme gebaut: Liveblog wählen, optional Überschrift und
+Label, Text eingeben, *Senden*. Darunter
 die letzten Einträge zum Korrigieren oder Löschen, dazu *Beenden* und *Wieder öffnen*. Alle
 Redaktionsrollen dürfen das, aber nur mit Schreibrecht am Beitrag. Absätze entstehen durch
-Leerzeilen, Adressen mit `http(s)://` werden zu Links; Bilder und Einbettungen gibt es nicht.
+Leerzeilen, Listen durch Zeilen mit `- `; `**fett**`, `*kursiv*` und `[Linktext](https://…)`
+funktionieren, nackte Adressen mit `http(s)://` werden zu Links mit dem Namen der Website. Bilder
+und Einbettungen gibt es nicht. Einträge mit einem Label wie *Wichtig* erscheinen zusätzlich oben
+unter „Das Wichtigste in Kürze“, dort am besten mit Überschrift.
 
 **Posten per API-Token (z. B. n8n):** Ein Admin stellt für ein Konto mit der Rolle Autor oder
 Mitwirkender unter *Benutzer → API-Tokens* ein Token aus (SPEC §13.6). Damit:
@@ -373,13 +379,14 @@ Mitwirkender unter *Benutzer → API-Tokens* ein Token aus (SPEC §13.6). Damit:
 curl -s -H "Authorization: Bearer $NEXURA_TOKEN" https://example.org/api/v1/plugins/liveblog/blogs
 # Eintrag anlegen (201)
 curl -s -X POST -H "Authorization: Bearer $NEXURA_TOKEN" -H 'Content-Type: application/json' \
-  -d '{"body": "14:30 Uhr: Die Sitzung beginnt.\n\nMehr: https://example.org/programm"}' \
+  -d '{"title": "Die Sitzung beginnt", "label": "Update", "body": "Mehr im [Programm](https://example.org/programm)."}' \
   https://example.org/api/v1/plugins/liveblog/blogs/42/entries
 ```
 
 In n8n ist das ein Knoten *HTTP Request* mit `POST`, Header `Authorization: Bearer …` und JSON-Body
-`{"body": …}`. Antworten: 404 ohne Schreibrecht, bei falscher ID oder anderem Format, 409 bei einem
-beendeten Liveblog, 422 bei leerem oder zu langem Text. Das Token in n8n als Credential ablegen,
+`{"body": …}` (optional `title` und `label`). Antworten: 404 ohne Schreibrecht, bei falscher ID oder
+anderem Format, 409 bei einem beendeten Liveblog, 422 bei leerem oder zu langem Text, zu langer
+Überschrift oder unbekanntem Label. Ein `PUT` auf einen Eintrag ersetzt alle drei Felder. Das Token in n8n als Credential ablegen,
 nicht im Workflow.
 
 **Admin-Netze:** Mit `NEXURA_ADMIN_ALLOWED_NETWORKS` (siehe oben) gilt die Beschränkung auch für

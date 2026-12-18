@@ -8,7 +8,7 @@
     import { BASE, type Router } from '$admin/router.svelte';
     import Alert from '$admin/ui/Alert.svelte';
     import ConfirmDialog from '$admin/ui/ConfirmDialog.svelte';
-    import { TEXT, failure, length } from './liveblog';
+    import { TEXT, entryInput, failure, length } from './liveblog';
 
     type Summary = components['schemas']['BlogSummary'];
     type Detail = components['schemas']['BlogDetail'];
@@ -22,11 +22,15 @@
     const blog = new Resource<Detail>();
     let reloads = $state(0);
     let draft = $state('');
+    let draftTitle = $state('');
+    let draftLabel = $state('');
     let busy = $state(false);
     let message = $state('');
     let error = $state('');
     let editing = $state<number | null>(null);
     let editText = $state('');
+    let editTitle = $state('');
+    let editLabel = $state('');
     let deleting = $state<Entry | null>(null);
     let deleteOpen = $state(false);
     let closeOpen = $state(false);
@@ -48,6 +52,8 @@
     $effect(() => {
         void blogId;
         draft = '';
+        draftTitle = '';
+        draftLabel = '';
         editing = null;
         message = '';
         error = '';
@@ -57,6 +63,14 @@
     const max = $derived(current?.maxLength ?? 0);
     const used = $derived(length(draft));
     const tooLong = $derived(max > 0 && used > max);
+    const labels = $derived(current?.labels ?? []);
+
+    /** Whether the label puts the entry into "Das Wichtigste in Kürze", where it needs a title. */
+    function untitledHighlight(label: string, title: string): boolean {
+        return (
+            label !== '' && (current?.highlightLabels ?? []).includes(label) && title.trim() === ''
+        );
+    }
 
     function outcome(ok: boolean, status: number, done: string) {
         message = ok ? done : '';
@@ -73,12 +87,14 @@
         const result = await send(
             api.POST('/api/v1/plugins/liveblog/blogs/{contentId}/entries', {
                 params: { path: { contentId: current.id } },
-                body: { body: draft },
+                body: entryInput(draft, draftTitle, draftLabel),
             }),
         );
         busy = false;
         if (result.ok) {
             draft = '';
+            draftTitle = '';
+            draftLabel = '';
         }
         outcome(result.ok, result.ok ? 201 : result.problem.status, TEXT.posted);
     }
@@ -92,6 +108,8 @@
     function startEdit(entry: Entry) {
         editing = entry.id;
         editText = entry.body;
+        editTitle = entry.title ?? '';
+        editLabel = entry.label ?? '';
     }
 
     async function save(entry: Entry) {
@@ -102,7 +120,7 @@
         const result = await send(
             api.PUT('/api/v1/plugins/liveblog/blogs/{contentId}/entries/{entryId}', {
                 params: { path: { contentId: current.id, entryId: entry.id } },
-                body: { body: editText },
+                body: entryInput(editText, editTitle, editLabel),
             }),
         );
         busy = false;
@@ -213,6 +231,36 @@
                 <p class="mb-4 text-gray-700">{TEXT.closedHint}</p>
             {:else}
                 <form class="mb-6 flex flex-col gap-2" onsubmit={post}>
+                    <div class="flex flex-col gap-2 sm:flex-row">
+                        <div class="flex grow flex-col gap-1">
+                            <label for="liveblog-title" class="font-semibold">
+                                {TEXT.entryTitle}
+                            </label>
+                            <input
+                                id="liveblog-title"
+                                type="text"
+                                maxlength="200"
+                                class="w-full rounded border border-gray-300 p-2 text-base"
+                                bind:value={draftTitle}
+                            />
+                        </div>
+                        <div class="flex flex-col gap-1">
+                            <label for="liveblog-label" class="font-semibold">{TEXT.label}</label>
+                            <select
+                                id="liveblog-label"
+                                class="rounded border border-gray-300 p-2 text-base"
+                                bind:value={draftLabel}
+                            >
+                                <option value="">{TEXT.noLabel}</option>
+                                {#each labels as label (label)}
+                                    <option value={label}>{label}</option>
+                                {/each}
+                            </select>
+                        </div>
+                    </div>
+                    {#if untitledHighlight(draftLabel, draftTitle)}
+                        <p class="text-sm text-amber-800">{TEXT.highlightNeedsTitle}</p>
+                    {/if}
                     <label for="liveblog-text" class="font-semibold">{TEXT.newEntry}</label>
                     <textarea
                         id="liveblog-text"
@@ -225,7 +273,7 @@
                         id="liveblog-hint"
                         class="flex flex-wrap justify-between gap-2 text-sm text-gray-600"
                     >
-                        <span>{TEXT.shortcut}</span>
+                        <span>{TEXT.shortcut} {TEXT.markup}</span>
                         <span class:text-red-700={tooLong}>
                             {tooLong ? TEXT.tooLong(max) : TEXT.length(used, max)}
                         </span>
@@ -250,8 +298,45 @@
                             </span>
                             · {entry.authorName}
                             {#if entry.updatedAt}· {TEXT.edited}{/if}
+                            {#if entry.label}
+                                · <span class="font-semibold text-gray-900">{entry.label}</span>
+                            {/if}
                         </p>
                         {#if editing === entry.id}
+                            <div class="mb-2 flex flex-col gap-2 sm:flex-row">
+                                <label class="sr-only" for="liveblog-edit-title-{entry.id}">
+                                    {TEXT.entryTitle}
+                                </label>
+                                <input
+                                    id="liveblog-edit-title-{entry.id}"
+                                    type="text"
+                                    maxlength="200"
+                                    placeholder={TEXT.entryTitle}
+                                    class="w-full grow rounded border border-gray-300 p-2 text-base"
+                                    bind:value={editTitle}
+                                />
+                                <label class="sr-only" for="liveblog-edit-label-{entry.id}">
+                                    {TEXT.label}
+                                </label>
+                                <select
+                                    id="liveblog-edit-label-{entry.id}"
+                                    class="rounded border border-gray-300 p-2 text-base"
+                                    bind:value={editLabel}
+                                >
+                                    <option value="">{TEXT.noLabel}</option>
+                                    {#each labels as label (label)}
+                                        <option value={label}>{label}</option>
+                                    {/each}
+                                    {#if entry.label && !labels.includes(entry.label)}
+                                        <option value={entry.label}>{entry.label}</option>
+                                    {/if}
+                                </select>
+                            </div>
+                            {#if untitledHighlight(editLabel, editTitle)}
+                                <p class="mb-2 text-sm text-amber-800">
+                                    {TEXT.highlightNeedsTitle}
+                                </p>
+                            {/if}
                             <label class="sr-only" for="liveblog-edit-{entry.id}">
                                 {TEXT.editEntry}
                             </label>
@@ -277,6 +362,9 @@
                                 </button>
                             </div>
                         {:else}
+                            {#if entry.title}
+                                <p class="mb-1 font-semibold break-words">{entry.title}</p>
+                            {/if}
                             <p class="mb-3 break-words whitespace-pre-line">{entry.body}</p>
                             <div class="flex flex-wrap gap-4">
                                 <button

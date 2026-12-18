@@ -1,0 +1,21 @@
+{!
+  One entry of a liveblog (plugin liveblog). Data: entry (EntryView: label, highlighted, times,
+  title, blocks of lines of segments, authorName). The live stream sends it rendered for new and
+  changed entries; it may use nothing else of the page. Segments are escaped text, optionally bold,
+  italic or a link.
+!}
+<li id="{entry.anchor}" class="nx-liveblog-entry{#if entry.highlighted} is-highlighted{/if}">
+  <article>
+    <header class="nx-liveblog-meta">
+      {#if entry.label??}<span class="nx-liveblog-label{#if entry.highlighted} is-highlighted{/if}">{entry.label}</span>{/if}
+      <a class="nx-liveblog-time" href="#{entry.anchor}"><time datetime="{entry.createdIso}">{entry.timeLabel}</time></a>
+      <span class="nx-liveblog-date">{entry.dateLabel}</span>
+      {#if entry.edited}<span class="nx-liveblog-edited">bearbeitet</span>{/if}
+    </header>
+    {#if entry.title??}<h3 class="nx-liveblog-entry-title">{entry.title}</h3>{/if}
+    <div class="nx-liveblog-text">
+      {#for b in entry.blocks}{#if b.list}<ul>{#else}<p>{/if}{#for l in b.lines}{#if b.list}<li>{/if}{#for s in l.segments}{#if s.strong}<strong>{/if}{#if s.em}<em>{/if}{#if s.href??}<a href="{s.href}" rel="noopener">{s.text}</a>{#else}{s.text}{/if}{#if s.em}</em>{/if}{#if s.strong}</strong>{/if}{/for}{#if b.list}</li>{#else if l_hasNext}<br>{/if}{/for}{#if b.list}</ul>{#else}</p>{/if}{/for}
+    </div>
+    <p class="nx-liveblog-author">{entry.authorName}</p>
+  </article>
+</li>

@@ -1,8 +1,8 @@
 {
   "id": "liveblog",
   "name": "Liveblog",
-  "version": "1.0.0",
-  "description": "Fortlaufende Einträge zu Beiträgen mit dem Format Liveblog, neueste oben, per Handy oder API-Token gepostet (partials/liveblog).",
+  "version": "1.1.0",
+  "description": "Fortlaufende Einträge zu Beiträgen mit dem Format Liveblog, neueste oben, mit Titel, Label und einfachem Markup, per Handy oder API-Token gepostet; die neuesten wichtigen Einträge stehen oben unter „Das Wichtigste in Kürze“ (partials/liveblog, partials/liveblog-entry).",
   "enabledByDefault": false,
   "settings": {
     "type": "object",
@@ -30,11 +30,33 @@
         "default": 4,
         "minimum": 1,
         "maximum": 20
+      },
+      "labels": {
+        "type": "string",
+        "title": "Labels",
+        "description": "Zur Auswahl beim Posten, durch Komma getrennt (je bis 40 Zeichen).",
+        "default": "Eilmeldung, Wichtig, Update",
+        "maxLength": 500
+      },
+      "highlightLabels": {
+        "type": "string",
+        "title": "Labels für „Das Wichtigste in Kürze“",
+        "description": "Einträge mit diesen Labels stehen oben im Kasten, durch Komma getrennt.",
+        "default": "Eilmeldung, Wichtig",
+        "maxLength": 500
+      },
+      "highlightCount": {
+        "type": "integer",
+        "title": "Einträge in „Das Wichtigste in Kürze“",
+        "description": "Die neuesten so vielen; 0 blendet den Kasten aus.",
+        "default": 5,
+        "minimum": 0,
+        "maximum": 20
       }
     },
     "additionalProperties": false
   },
-  "migrations": ["V1__liveblog.sql"],
+  "migrations": ["V1__liveblog.sql", "V2__ticker.sql"],
   "templateKeys": ["liveblog"],
   "adminPages": [
     {

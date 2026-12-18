@@ -914,16 +914,35 @@ button:hover, .nx-button:hover { background: var(--heading); border-color: var(-
 .nx-comment-form textarea { width: 100%; }
 .nx-comment-hint { margin: 0; font-size: 0.85rem; color: var(--meta); }
 
-/* Liveblog (plugin liveblog) */
+/* Liveblog (plugin liveblog): "Das Wichtigste in Kürze", then the entries on a timeline */
 .nx-liveblog { margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }
 .nx-liveblog-header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-bottom: 1rem; }
 .nx-liveblog-title { margin: 0; color: var(--heading); }
 .nx-liveblog-status { background: var(--surface); border-radius: var(--radius); padding: 0 0.5rem; font-size: 0.8rem; font-weight: 700; }
-.nx-liveblog-entries { list-style: none; margin: 0; padding: 0; }
-.nx-liveblog-entry { margin: 0 0 1.75rem; padding-left: 1rem; border-left: 3px solid var(--accent); }
-.nx-liveblog-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.75rem; font-size: 0.875rem; color: var(--meta); }
-.nx-liveblog-time { font-size: 1rem; font-weight: 700; color: var(--heading); }
-.nx-liveblog-author { font-weight: 700; }
-.nx-liveblog-text p { margin: 0.5rem 0; overflow-wrap: anywhere; }
+.nx-liveblog-highlights { margin: 0 0 2rem; padding: 1rem 1.25rem; background: var(--surface); border-radius: var(--radius-box); }
+.nx-liveblog-highlights-title { margin: 0 0 0.75rem; font-family: var(--font-heading); font-size: 1.25rem; color: var(--heading); }
+.nx-liveblog-highlights ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.nx-liveblog-highlights li { position: relative; padding-left: 1.25rem; }
+.nx-liveblog-highlights li::before { content: ""; position: absolute; left: 0; top: 0.55em; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--accent); }
+.nx-liveblog-highlights a { color: var(--heading); text-decoration: none; }
+.nx-liveblog-highlights a:hover, .nx-liveblog-highlights a:focus-visible { text-decoration: underline; }
+.nx-liveblog-entries { position: relative; list-style: none; margin: 0; padding: 0; }
+.nx-liveblog-entries::before { content: ""; position: absolute; top: 0.5rem; bottom: 0; left: calc(0.375rem - 1px); width: 2px; background: var(--line); }
+.nx-liveblog-entry { position: relative; margin: 0 0 2rem; padding-left: 2rem; scroll-margin-top: 5rem; }
+.nx-liveblog-entry::before { content: ""; position: absolute; left: 0; top: 0.3rem; width: 0.75rem; height: 0.75rem; border-radius: 50%; background: var(--meta); box-shadow: 0 0 0 3px var(--bg); }
+.nx-liveblog-entry.is-highlighted::before { background: var(--accent); }
+.nx-liveblog-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; font-size: 0.875rem; color: var(--meta); }
+.nx-liveblog-label { padding: 0.1rem 0.4rem; border-radius: var(--radius); border: 1px solid var(--line); font-size: 0.75rem; font-weight: 700; color: var(--heading); }
+.nx-liveblog-label.is-highlighted { background: #b52a26; border-color: #b52a26; color: #ffffff; }
+.nx-liveblog-time { font-weight: 700; color: var(--meta); text-decoration: none; }
+.nx-liveblog-time:hover { text-decoration: underline; }
+.nx-liveblog-entry-title { margin: 0.5rem 0 0; font-family: var(--font-heading); font-size: 1.35rem; line-height: 1.25; color: var(--heading); }
+.nx-liveblog-text { margin-top: 0.5rem; overflow-wrap: anywhere; }
+.nx-liveblog-text p, .nx-liveblog-text ul { margin: 0.5rem 0; }
+.nx-liveblog-text ul { padding-left: 1.25rem; }
+.nx-liveblog-text.is-collapsed { max-height: 12rem; overflow: hidden; mask-image: linear-gradient(to bottom, #000 70%, transparent); }
+.nx-liveblog-more { margin-top: 0.25rem; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; font-size: 0.875rem; font-weight: 700; color: var(--accent-strong); }
+.nx-liveblog-more:hover { text-decoration: underline; }
+.nx-liveblog-author { margin: 0.75rem 0 0; font-size: 0.875rem; font-weight: 700; color: var(--meta); }
 .nx-liveblog-empty { margin: 0; color: var(--meta); }
 .nx-liveblog [hidden] { display: none; }

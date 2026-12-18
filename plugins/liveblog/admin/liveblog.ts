@@ -15,6 +15,12 @@ export const TEXT = {
   notLive: 'Der Beitrag ist noch nicht veröffentlicht: Leser sehen die Einträge erst danach.',
   newEntry: 'Neuer Eintrag',
   placeholder: 'Was gibt es Neues? Leerzeile = neuer Absatz, Links werden erkannt.',
+  entryTitle: 'Überschrift (optional)',
+  label: 'Label',
+  noLabel: 'Kein Label',
+  highlightNeedsTitle:
+    'Mit diesem Label steht der Eintrag in „Das Wichtigste in Kürze“. Eine Überschrift liest sich dort besser als der Textanfang.',
+  markup: '**fett**, *kursiv*, [Linktext](https://…), Zeilen mit „- “ werden eine Liste.',
   send: 'Senden',
   sending: 'Wird gesendet …',
   shortcut: 'Strg+Enter sendet.',
@@ -44,7 +50,7 @@ export const TEXT = {
     403: 'Dafür fehlt dir die Berechtigung.',
     404: 'Den Liveblog oder Eintrag gibt es nicht mehr, oder du darfst ihn nicht bearbeiten.',
     409: 'Der Liveblog ist beendet und nimmt keine neuen Einträge an.',
-    422: 'Der Text ist leer oder zu lang.',
+    422: 'Der Text ist leer oder zu lang, die Überschrift zu lang oder das Label nicht mehr vorgesehen.',
   } as Record<number, string>,
   failedOther: 'Das hat nicht geklappt. Bitte noch einmal versuchen.',
   tileTitle: 'Liveblog',
@@ -65,4 +71,16 @@ export function failure(status: number): string {
 /** Length in characters as the server counts them (code points). */
 export function length(text: string): number {
   return [...text.trim()].length;
+}
+
+/** An entry for the API: title and label only when given (the server clears omitted ones). */
+export function entryInput(
+  body: string,
+  title: string,
+  label: string,
+): { body: string; title?: string; label?: string } {
+  const input: { body: string; title?: string; label?: string } = { body };
+  if (title.trim()) input.title = title.trim();
+  if (label) input.label = label;
+  return input;
 }
