@@ -271,24 +271,41 @@ es direkt nach dem Inhalt des Artikels ein:
 ```
 
 Das Partial ist leer, wenn das Plugin deaktiviert ist, in der Vorschau und bei Beiträgen ohne das
-Format. Die drei mitgelieferten Themes binden es nach `entry-content` ein. Wer eine eigene
-Darstellung will, überschreibt `partials/liveblog` im Theme; dann mit `{#if liveblog??}` prüfen.
+Format. Die drei mitgelieferten Themes binden es nach `entry-content` ein. Es besteht aus drei
+Teilen, die ein Theme einzeln überschreiben kann:
+
+| Partial | Inhalt | Daten |
+|---|---|---|
+| `partials/liveblog` | Rahmen: Überschrift, „Beendet“, Kasten, Liste, Leer-Hinweis, Attribute für den Stream | `liveblog` (dann mit `{#if liveblog??}` prüfen) |
+| `partials/liveblog-highlights` | „Das Wichtigste in Kürze“ | nur `highlights` |
+| `partials/liveblog-entry` | ein Eintrag (`<li>`) | nur `entry` |
+
+Der Stream sendet `liveblog-entry` und `liveblog-highlights` gerendert (siehe unten). Diese beiden
+dürfen deshalb nichts anderes von der Seite verwenden als ihre Daten, und das Wurzelelement muss
+bleiben: `<li id="{entry.anchor}">` bzw. ein Element mit der Klasse `nx-liveblog-highlights`, das
+ohne Einträge `hidden` ist.
 
 | Feld | Inhalt |
 |---|---|
 | `liveblog.closed` | ob der Liveblog beendet ist (keine neuen Einträge) |
 | `liveblog.count` | Anzahl der Einträge |
-| `liveblog.entries` | Einträge, neueste zuerst: `id`, `anchor` (`eintrag-<id>`), `authorName`, `createdIso` (ISO-8601 mit Offset), `timeLabel` (Uhrzeit, z. B. `14:32`), `dateLabel` (Datum), `edited` (nachträglich geändert), `paragraphs` (Absätze aus Zeilen aus Segmenten mit `text` und, bei Links, `href`) |
+| `liveblog.highlights` | „Das Wichtigste in Kürze“, neueste zuerst: `anchor` und `text` (Überschrift, sonst der gekürzte Textanfang) |
+| `liveblog.entries` | Einträge, neueste zuerst: `id`, `anchor` (`eintrag-<id>`), `authorName`, `createdIso` (ISO-8601 mit Offset), `timeLabel` (Uhrzeit, z. B. `14:32`), `dateLabel` (Datum), `edited` (nachträglich geändert), `title` und `label` (beide optional, mit `??` prüfen), `highlighted` (Label kommt in den Kasten), `blocks` (Absätze oder Listen: `list`, `lines` aus Segmenten mit `text`, `strong`, `em` und, bei Links, `href`) |
 | `liveblog.stream` | nur für Angemeldete und solange der Liveblog offen ist: `url` (Adresse des Streams) und `after` (letzte Änderungsnummer, die die Seite zeigt) |
 
-Einträge sind reiner Text; Links (`http(s)`) erkennt Nexura selbst, das Partial gibt sie mit
-`rel="noopener"` aus. Die Zeitangaben sind absolut (Zeitzone und Sprache der Website), weil Seiten
-für Gäste im Render-Cache liegen. Die Klassen für eigenes CSS: `nx-liveblog` (mit `is-closed`),
-`nx-liveblog-header`, `nx-liveblog-title`, `nx-liveblog-status` („Beendet“),
-`nx-liveblog-entries`, `nx-liveblog-entry`, `nx-liveblog-meta`, `nx-liveblog-time`,
-`nx-liveblog-date`, `nx-liveblog-author`, `nx-liveblog-edited`, `nx-liveblog-text`,
-`nx-liveblog-empty`. Statusmarke, Liste und Leer-Hinweis stehen immer im HTML und werden mit
-`hidden` umgeschaltet; eigenes CSS darf `hidden` nicht mit `display` überstimmen.
+Einträge sind Text mit kleinem Markup, das Nexura in Segmente zerlegt; ein Absatz gibt seine Zeilen
+mit `<br>` aus, eine Liste jede Zeile als `<li>`, Links mit `rel="noopener"`. Die Zeitangaben sind
+absolut (Zeitzone und Sprache der Website), weil Seiten für Gäste im Render-Cache liegen; relative
+Zeiten („Vor 5 Minuten“) setzt erst das Skript des Themes. Die Klassen für eigenes CSS:
+`nx-liveblog` (mit `is-closed`), `nx-liveblog-header`, `nx-liveblog-title`, `nx-liveblog-status`
+(„Beendet“), `nx-liveblog-highlights`, `nx-liveblog-highlights-title`, `nx-liveblog-entries`,
+`nx-liveblog-entry` (mit `is-highlighted`), `nx-liveblog-meta`, `nx-liveblog-label` (mit
+`is-highlighted`), `nx-liveblog-time`, `nx-liveblog-date`, `nx-liveblog-edited`,
+`nx-liveblog-entry-title`, `nx-liveblog-text`, `nx-liveblog-author`, `nx-liveblog-empty`; die
+Skripte der mitgelieferten Themes ergänzen `is-collapsible`/`is-collapsed` am Text und den Knopf
+`nx-liveblog-more` („Mehr anzeigen“). Statusmarke, Kasten, Liste und Leer-Hinweis stehen immer im
+HTML und werden mit `hidden` umgeschaltet; eigenes CSS darf `hidden` nicht mit `display`
+überstimmen.
 
 **Live-Aktualisierung.** Angemeldete Leser bekommen neue, geänderte und gelöschte Einträge ohne
 Neuladen; Gäste laden neu (es gibt keine anonymen Plugin-Endpunkte). Das Partial setzt dafür am
@@ -299,19 +316,24 @@ Herkunft, Sitzungs-Cookie). Der Stream sendet:
 
 | Ereignis | `data` (JSON) | Bedeutung |
 |---|---|---|
-| `entry` | der ganze Eintrag mit denselben Feldern wie `liveblog.entries` | neu oder geändert: den Eintrag mit derselben `id` ersetzen, sonst nach `createdIso` einsortieren (neueste oben) |
+| `entry` | `id`, `anchor`, `createdIso`, `html` (das gerenderte `partials/liveblog-entry` des aktiven Themes) | neu oder geändert: den Eintrag mit derselben `id` ersetzen, sonst nach der Zeit einsortieren (neueste oben) |
 | `delete` | `id`, `anchor` | Eintrag entfernen; unbekannte IDs ignorieren |
+| `highlights` | `html` (das gerenderte `partials/liveblog-highlights`) | nach jeder Runde von Änderungen: den Kasten ersetzen; ohne `id` |
 | `closed` | `{}` | Liveblog beendet: Kennzeichnung zeigen, `EventSource` schließen; der Server beendet den Stream |
 
-Jedes Ereignis trägt die Änderungsnummer als `id`. Bricht die Verbindung ab, verbindet der Browser
-neu und schickt `Last-Event-ID`; der Server liefert alles danach, auch Änderungen und Löschungen.
-Weil jedes `entry` den ganzen Zustand trägt, schadet ein doppelt empfangenes Ereignis nicht. Alle
-30 Sekunden kommt ein Kommentar (Heartbeat), nach 30 Minuten beendet der Server den Stream, und
-der Browser verbindet neu. Antwortet der Server mit 401, 404 oder 429 (zu viele Verbindungen),
-gibt `EventSource` auf; die Seite bleibt beim Stand des Ladens. Texte immer mit `textContent`
-einsetzen und Links nur für `http(s)`-Adressen anlegen, nie `innerHTML`. Das Standard-Theme
-(`assets/js/site.js`) und `magazin` (`assets/js/magazin.js`) zeigen es vor; `plain` hat kein
-JavaScript.
+`entry` und `delete` tragen die Änderungsnummer als `id`. Bricht die Verbindung ab, verbindet der
+Browser neu und schickt `Last-Event-ID`; der Server liefert alles danach, auch Änderungen und
+Löschungen. Weil jedes `entry` den ganzen Zustand trägt, schadet ein doppelt empfangenes Ereignis
+nicht. Alle 30 Sekunden kommt ein Kommentar (Heartbeat), nach 30 Minuten beendet der Server den
+Stream, und der Browser verbindet neu. Antwortet der Server mit 401, 404 oder 429 (zu viele
+Verbindungen), gibt `EventSource` auf; die Seite bleibt beim Stand des Ladens.
+
+Das HTML kommt vom eigenen Server und ist von Qute escaped wie auf der Seite. Das Skript setzt es
+über ein `<template>`-Element ein (`template.innerHTML`, dann `content.firstElementChild`), das
+keine Skripte ausführt, und prüft das Wurzelelement (`id` bzw. Klasse) vor dem Einsetzen; andere
+Daten des Streams nie als HTML einsetzen. Das Standard-Theme (`assets/js/site.js`) und `magazin`
+(`assets/js/magazin.js`) zeigen es vor, zusammen mit relativen Zeiten und „Mehr anzeigen“; `plain`
+hat kein JavaScript.
 
 Das Standard-Theme gibt die Metadaten im Partial `partials/meta` aus (Description, `robots`,
 Canonical, OpenGraph, Twitter-Card, `article:*`); sein Layout bindet es ein, wenn ein Template
